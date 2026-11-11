@@ -227,6 +227,28 @@ check('lua/nul', hd.escapeLua('a\0b'), 'a\\0b');
 check('lua/empty', hd.escapeLua(''), '');
 check('lua/null', hd.escapeLua(null), '');
 
+// focusWorkspaceInPlace: the focus, then a refocus of the cursor's monitor,
+// in a no_warps hold, as one expression; no payload for an id focusWorkspace
+// would refuse.
+const inPlace = hd.focusWorkspaceInPlace(7);
+check('in-place/focus', inPlace.includes('hl.dsp.focus({ workspace = 7 })'), true);
+check('in-place/expression', inPlace.startsWith('(function() ') && inPlace.endsWith('end)()'), true);
+check('in-place/holds-no-warps', inPlace.includes('hl.config({ cursor = { no_warps = true } })'), true);
+check('in-place/restores', inPlace.includes('hl.config({ cursor = { no_warps = warps } })'), true);
+check('in-place/pcall', inPlace.includes('pcall(function() '), true);
+check('in-place/keeps-monitor', inPlace.includes('hl.dsp.focus({ monitor = home.name })'), true);
+check('in-place/focus-order',
+    inPlace.indexOf('workspace = 7') < inPlace.indexOf('monitor = home.name')
+    && inPlace.indexOf('monitor = home.name') < inPlace.indexOf('no_warps = warps'), true);
+check('in-place/saved-as-bool', inPlace.includes('hl.get_config("cursor.no_warps") == true'), true);
+check('in-place/numeric-text', hd.focusWorkspaceInPlace('7'), inPlace);
+check('in-place/zero', hd.focusWorkspaceInPlace(0), '');
+check('in-place/negative', hd.focusWorkspaceInPlace(-1), '');
+check('in-place/nan', hd.focusWorkspaceInPlace(NaN), '');
+check('in-place/boolean', hd.focusWorkspaceInPlace(true), '');
+check('in-place/float', hd.focusWorkspaceInPlace(3.7), '');
+check('in-place/injection', hd.focusWorkspaceInPlace('1 }); hl.dsp.exit(); ({'), '');
+
 // moveCursor: whole-number coordinates, negative included, so a monitor left of
 // the origin restores too.
 check('cursor/plain', hd.moveCursor(123, 456), 'hl.dsp.cursor.move({ x = 123, y = 456 })');

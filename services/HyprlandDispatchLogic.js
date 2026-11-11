@@ -53,6 +53,25 @@ function focusWorkspace(id) {
     return `hl.dsp.focus({ workspace = ${workspace} })`;
 }
 
+// One expression, since the IPC wraps it as `return hl.dispatch(<expr>)`; the
+// why is in docs/dev/CODING_STANDARDS.md.
+function focusWorkspaceInPlace(id) {
+    const workspace = workspaceId(id);
+    if (workspace < 1)
+        return "";
+    return "(function() "
+        + "local home = hl.get_monitor_at_cursor(); "
+        + "local warps = hl.get_config(\"cursor.no_warps\") == true; "
+        + "hl.config({ cursor = { no_warps = true } }); "
+        + "local ok, err = pcall(function() "
+        + `hl.dispatch(hl.dsp.focus({ workspace = ${workspace} })); `
+        + "if home then hl.dispatch(hl.dsp.focus({ monitor = home.name })) end "
+        + "end); "
+        + "hl.config({ cursor = { no_warps = warps } }); "
+        + "if not ok then error(err) end; "
+        + "return hl.dsp.no_op() end)()";
+}
+
 function focusWindow(address) {
     const target = selector(address);
     if (target === "")

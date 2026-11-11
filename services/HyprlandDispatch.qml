@@ -31,6 +31,10 @@ Singleton {
         return root.send(HyprlandDispatchLogic.focusWorkspace(id));
     }
 
+    function focusWorkspaceInPlace(id): bool {
+        return root.send(HyprlandDispatchLogic.focusWorkspaceInPlace(id));
+    }
+
     function focusWindow(address): bool {
         return root.send(HyprlandDispatchLogic.focusWindow(address));
     }

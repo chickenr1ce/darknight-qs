@@ -210,6 +210,14 @@ Timer { id: idMediaTimer }
   (`hyprctl cursorpos`) and restore it after with
   `hl.dsp.cursor.move({ x, y })`; focus stays on the window
   (verified live 2026-09-13).
+- **Focusing a workspace on another monitor warps the cursor there**
+  (`cursor.warp_on_monitor_change`), and restoring the snapshot moves it back
+  onto the old monitor. Hold `cursor.no_warps` on for the dispatch instead.
+  Hyprland then returns monitor focus to the cursor's monitor, but with the
+  dashboard open only on the next pointer motion, so the focused-workspace
+  highlight flickers; refocus that monitor in the same Lua call
+  (`HyprlandDispatch.focusWorkspaceInPlace`; verified live 2026-11-11,
+  Hyprland 0.57.2).
 - **Hand the keyboard back once, with no key held, after the surface unmaps**:
   the `wl_keyboard.enter` that returns focus lists held keys, and gamescope
   replays them, so closing on an Escape press opened CS2's pause menu. A

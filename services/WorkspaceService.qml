@@ -359,7 +359,7 @@ Singleton {
     // --- dispatch actions ---
     function switchTo(id): void {
         // The dashboard stays open so the map shows the switch land.
-        HyprlandDispatch.focusWorkspace(id);
+        HyprlandDispatch.focusWorkspaceInPlace(id);
     }
 
     function focusWindow(address): void {
