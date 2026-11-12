@@ -22,7 +22,8 @@ Singleton {
     property MprisPlayer selectedPlayer: null
     property bool manualPick: false
 
-    readonly property var playerList: Mpris.players.values.filter(player => root.isAllowed(player))
+    readonly property var realPlayers: MprisLogic.realPlayers(Mpris.players.values)
+    readonly property var playerList: root.realPlayers.filter(player => root.isAllowed(player))
     readonly property var seenPlayers: {
         const out = [];
         const seen = {};
@@ -35,7 +36,7 @@ Singleton {
             out.push(entry);
             seen[key] = true;
         }
-        const players = Mpris.players.values;
+        const players = root.realPlayers;
         for (let i = 0; i < players.length; i++) {
             const key = root.playerKey(players[i]);
             if (key === "" || seen[key])
@@ -116,7 +117,7 @@ Singleton {
         let changed = false;
         for (const key in current)
             next[key] = current[key];
-        const players = Mpris.players.values;
+        const players = root.realPlayers;
         for (let i = 0; i < players.length; i++) {
             const key = root.playerKey(players[i]);
             if (key === "")

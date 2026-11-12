@@ -141,6 +141,18 @@ check('filter/same-apps-allowed', mpris.sameApps({ a: { label: 'A', allowed: fal
 check('filter/same-apps-label', mpris.sameApps({ a: { label: 'A', allowed: true } }, { a: { label: 'B', allowed: true } }), false);
 check('filter/same-apps-keys', mpris.sameApps({ a: { label: 'A', allowed: true } }, {}), false);
 
+const ctld = { dbusName: 'org.mpris.MediaPlayer2.playerctld', identity: 'Spotify' };
+const spot = { dbusName: 'org.mpris.MediaPlayer2.spotify', identity: 'Spotify', desktopEntry: 'spotify' };
+check('proxy/playerctld', mpris.isProxy(ctld), true);
+check('proxy/mixed-case', mpris.isProxy({ dbusName: 'org.mpris.MediaPlayer2.PlayerCtld' }), true);
+check('proxy/real', mpris.isProxy(spot), false);
+check('proxy/null', mpris.isProxy(null), false);
+check('proxy/real-players', mpris.realPlayers([ctld, spot]).map(p => p.dbusName), ['org.mpris.MediaPlayer2.spotify']);
+check('proxy/real-players-null', mpris.realPlayers(null), []);
+check('proxy/sync-skips-proxy',
+      mpris.syncedPlayerFor({ isStream: true, properties: { 'application.name': 'Spotify' } }, [ctld, spot]).dbusName,
+      'org.mpris.MediaPlayer2.spotify');
+
 check('preferred/parse', mpris.parsePreferred('{"apps": {}, "preferred": " Spotify "}'), 'spotify');
 check('preferred/parse-missing', mpris.parsePreferred('{"apps": {}}'), '');
 check('preferred/parse-malformed', mpris.parsePreferred('{ not json'), '');

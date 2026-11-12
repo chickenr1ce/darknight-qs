@@ -3,6 +3,7 @@
 const BROWSER_TOKENS = ["firefox", "firefox-esr", "waterfox", "floorp", "zen-browser", "chromium", "chrome", "brave", "vivaldi", "opera", "microsoft-edge", "thorium", "ladybird", "epiphany"]
 const BROWSER_EXACT = ["zen"]
 const VOLUME_SYNC_KEYS = ["spotify"]
+const PROXY_BUS_NAMES = ["org.mpris.mediaplayer2.playerctld"]
 
 function playerKey(player) {
     if (!player)
@@ -12,6 +13,16 @@ function playerKey(player) {
     if (instance !== -1)
         key = key.slice(0, instance);
     return key;
+}
+
+function isProxy(player) {
+    if (!player)
+        return false;
+    return PROXY_BUS_NAMES.indexOf(String(player.dbusName || "").toLowerCase()) !== -1;
+}
+
+function realPlayers(players) {
+    return (players || []).filter(player => !isProxy(player));
 }
 
 function defaultAllowed(key) {
@@ -48,7 +59,7 @@ function syncedPlayerFor(node, players) {
     const key = volumeSyncStreamKey(node);
     if (key === "")
         return null;
-    const list = players || [];
+    const list = realPlayers(players);
     for (let i = 0; i < list.length; i++) {
         if (playerSyncKeys(list[i]).indexOf(key) !== -1)
             return list[i];
