@@ -43,7 +43,7 @@ Singleton {
         {
             key: "media",
             title: qsTr("Media"),
-            options: [qsTr("Player"), qsTr("Apps")].concat(MprisPlayers.seenPlayers.map(player => player.label)),
+            options: [qsTr("Player"), qsTr("Apps"), qsTr("Preferred player")].concat(MprisPlayers.seenPlayers.map(player => player.label)),
             comingSoon: false
         },
         {

@@ -18,6 +18,9 @@ Singleton {
     }
     property var apps: ({})
     property int activeIndex: 0
+    property string preferredKey: ""
+    property MprisPlayer selectedPlayer: null
+    property bool manualPick: false
 
     readonly property var playerList: Mpris.players.values.filter(player => root.isAllowed(player))
     readonly property var seenPlayers: {
@@ -42,7 +45,6 @@ Singleton {
         return out;
     }
     readonly property MprisPlayer activePlayer: playerList.length > 0 ? playerList[Math.min(activeIndex, playerList.length - 1)] : null
-    readonly property string playerName: activePlayer?.identity ?? ""
     readonly property real progress: {
         const player = root.activePlayer;
         if (!player)
@@ -58,17 +60,10 @@ Singleton {
 
     onAppsChanged: root.saveApps()
 
-    onPlayerListChanged: {
-        if (!playerList || playerList.length === 0) {
-            activeIndex = 0;
-            return;
-        }
-        if (playerName !== "") {
-            const index = playerList.findIndex(item => item && item.identity === playerName);
-            activeIndex = index !== -1 ? index : 0;
-        } else {
-            activeIndex = 0;
-        }
+    onPlayerListChanged: root.pickPlayer()
+    onPreferredKeyChanged: {
+        root.manualPick = false;
+        root.pickPlayer();
     }
 
     onActivePlayerChanged: {
@@ -77,7 +72,10 @@ Singleton {
         }
     }
 
-    Component.onCompleted: root.rememberPlayers()
+    Component.onCompleted: {
+        root.rememberPlayers();
+        root.pickPlayer();
+    }
 
     function playerKey(player): string {
         return MprisLogic.playerKey(player);
@@ -142,7 +140,26 @@ Singleton {
             root.apps = next;
     }
 
+    function pickPlayer(): void {
+        const list = root.playerList;
+        const keys = list.map(player => root.playerKey(player));
+        const current = root.selectedPlayer ? list.indexOf(root.selectedPlayer) : -1;
+        if (current === -1)
+            root.manualPick = false;
+        root.activeIndex = MprisLogic.pickIndex(keys, root.preferredKey, current, root.manualPick);
+        root.selectedPlayer = list.length > 0 ? list[root.activeIndex] : null;
+    }
+
+    function setPreferred(key: string): void {
+        if (root.preferredKey === key)
+            return;
+        root.preferredKey = key;
+        root.saveApps();
+    }
+
     function setAllowed(key: string, label: string, allowed: bool): void {
+        if (!allowed && root.preferredKey === key)
+            root.preferredKey = "";
         const current = root.apps;
         const existing = current[key];
         if (existing && (existing.allowed !== false) === allowed)
@@ -170,6 +187,9 @@ Singleton {
         const merged = MprisLogic.mergeApps(MprisLogic.parseApps(jsonText), current);
         if (!root.sameApps(current, merged))
             root.apps = merged;
+        const preferred = MprisLogic.parsePreferred(jsonText);
+        const entry = merged[preferred];
+        root.preferredKey = entry && entry.allowed !== false ? preferred : "";
     }
 
     function saveApps(): void {
@@ -183,6 +203,7 @@ Singleton {
         }
         const payload = {};
         payload["apps"] = apps;
+        payload["preferred"] = root.preferredKey;
         idAppsState.saveJson(payload);
     }
 
@@ -192,6 +213,8 @@ Singleton {
             return;
         }
         activeIndex = (activeIndex + x + playerList.length) % playerList.length;
+        selectedPlayer = playerList[activeIndex];
+        manualPick = root.playerKey(selectedPlayer) !== preferredKey;
     }
 
     function nextLoopState(current: int): int {

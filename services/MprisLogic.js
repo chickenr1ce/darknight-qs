@@ -81,6 +81,35 @@ function parseApps(jsonText) {
     return out;
 }
 
+function parsePreferred(jsonText) {
+    let parsed = null;
+    try {
+        parsed = JSON.parse(jsonText);
+    }
+    catch (e)
+    {
+        return "";
+    }
+    if (!parsed || typeof parsed !== "object" || typeof parsed.preferred !== "string")
+        return "";
+    return parsed.preferred.toLowerCase().trim();
+}
+
+function pickIndex(keys, preferredKey, currentIndex, keepCurrent) {
+    const list = keys || [];
+    if (list.length === 0)
+        return 0;
+    const hasCurrent = currentIndex >= 0 && currentIndex < list.length;
+    if (hasCurrent && (keepCurrent || (preferredKey !== "" && list[currentIndex] === preferredKey)))
+        return currentIndex;
+    if (preferredKey !== "") {
+        const preferred = list.indexOf(preferredKey);
+        if (preferred !== -1)
+            return preferred;
+    }
+    return hasCurrent ? currentIndex : 0;
+}
+
 function sameApps(a, b) {
     const keys = Object.keys(a);
     if (keys.length !== Object.keys(b).length)

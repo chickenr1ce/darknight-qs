@@ -141,6 +141,20 @@ check('filter/same-apps-allowed', mpris.sameApps({ a: { label: 'A', allowed: fal
 check('filter/same-apps-label', mpris.sameApps({ a: { label: 'A', allowed: true } }, { a: { label: 'B', allowed: true } }), false);
 check('filter/same-apps-keys', mpris.sameApps({ a: { label: 'A', allowed: true } }, {}), false);
 
+check('preferred/parse', mpris.parsePreferred('{"apps": {}, "preferred": " Spotify "}'), 'spotify');
+check('preferred/parse-missing', mpris.parsePreferred('{"apps": {}}'), '');
+check('preferred/parse-malformed', mpris.parsePreferred('{ not json'), '');
+check('preferred/parse-non-string', mpris.parsePreferred('{"preferred": 3}'), '');
+check('pick/preferred-wins', mpris.pickIndex(['vlc', 'discord', 'spotify'], 'spotify', 1, false), 2);
+check('pick/manual-holds', mpris.pickIndex(['vlc', 'discord', 'spotify'], 'spotify', 1, true), 1);
+check('pick/manual-gone-preferred', mpris.pickIndex(['vlc', 'spotify'], 'spotify', -1, true), 1);
+check('pick/second-instance-kept', mpris.pickIndex(['firefox', 'firefox'], 'firefox', 1, false), 1);
+check('pick/preferred-absent-keeps-current', mpris.pickIndex(['vlc', 'discord'], 'spotify', 1, false), 1);
+check('pick/auto-keeps-current', mpris.pickIndex(['vlc', 'spotify'], '', 1, false), 1);
+check('pick/current-gone', mpris.pickIndex(['vlc', 'spotify'], '', -1, false), 0);
+check('pick/current-out-of-range', mpris.pickIndex(['vlc'], '', 3, false), 0);
+check('pick/empty', mpris.pickIndex([], 'spotify', 2, false), 0);
+
 check('repeat/none', mpris.nextLoopState(0, STATES), 2);
 check('repeat/playlist', mpris.nextLoopState(2, STATES), 1);
 check('repeat/track', mpris.nextLoopState(1, STATES), 0);
