@@ -20,6 +20,9 @@ ColumnLayout {
     readonly property bool titleMatched: root.hasSection && root.searching && SettingsFilter.matches(root.query, root.currentSection.title)
     readonly property string bodyFilter: root.titleMatched ? "" : root.query
     readonly property bool noMatch: root.searching && root.visibleSections.length === 0
+    // Tallest the card gets: title, its gap, and the capped body inside the padding.
+    readonly property real railMaxHeight: idSettingsSectionTitle.implicitHeight + Globals.spacing / 2
+        + Globals.listSpacing + Globals.settingsBodyMaxHeight + 2 * Globals.cardPadding
 
     spacing: Globals.spacing
 
@@ -91,31 +94,72 @@ ColumnLayout {
 
         spacing: Globals.rowSpacing
 
-        ColumnLayout {
-            id: idSettingsRail
+        // The rail scrolls once the section list outgrows the card's tallest
+        // height, so a long list cannot push the panel past its max height.
+        Item {
+            id: idSettingsRailSlot
 
             Layout.preferredWidth: Globals.settingsSidebarWidth
             Layout.minimumWidth: Globals.settingsSidebarWidth
             Layout.maximumWidth: Globals.settingsSidebarWidth
-            Layout.alignment: Qt.AlignTop
+            Layout.fillHeight: true
+            Layout.preferredHeight: Math.min(idSettingsRail.implicitHeight, root.railMaxHeight)
 
-            spacing: Globals.listSpacing
+            Flickable {
+                id: idSettingsRailScroll
 
-            Repeater {
-                id: idSettingsNav
+                anchors.fill: parent
 
-                model: root.visibleSections
+                contentWidth: width
+                contentHeight: idSettingsRail.implicitHeight
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                Controls.ScrollBar.vertical: ScrollBar { id: idSettingsRailScrollBar }
 
-                delegate: NavItem {
-                    Layout.fillWidth: true
-
-                    required property var modelData
-
-                    text: modelData.title
-                    active: root.hasSection && modelData.key === root.currentSection.key
-                    disabled: modelData.comingSoon
-                    onClicked: SettingsService.requestSection(modelData.key)
+                function reveal(item: Item): void {
+                    const top = item.y;
+                    const bottom = item.y + item.height;
+                    if (top < contentY)
+                        contentY = top;
+                    else if (bottom > contentY + height)
+                        contentY = bottom - height;
                 }
+
+                ColumnLayout {
+                    id: idSettingsRail
+
+                    width: idSettingsRailScroll.width
+                        - (idSettingsRailScroll.interactive ? Globals.scrollbarWidth + Globals.scrollbarGutter : 0)
+                    spacing: Globals.listSpacing
+
+                    Repeater {
+                        id: idSettingsNav
+
+                        model: root.visibleSections
+
+                        delegate: NavItem {
+                            id: idSettingsNavItem
+
+                            Layout.fillWidth: true
+
+                            required property var modelData
+
+                            text: modelData.title
+                            active: root.hasSection && modelData.key === root.currentSection.key
+                            disabled: modelData.comingSoon
+                            onClicked: SettingsService.requestSection(modelData.key)
+                            onActiveChanged: if (idSettingsNavItem.active)
+                                Qt.callLater(() => idSettingsRailScroll.reveal(idSettingsNavItem))
+                        }
+                    }
+                }
+            }
+
+            SmoothWheel {
+                id: idSettingsRailSmoothWheel
+
+                flickable: idSettingsRailScroll
             }
         }
 
