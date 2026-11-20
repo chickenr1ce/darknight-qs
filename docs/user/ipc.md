@@ -16,7 +16,7 @@ When more than one instance is running, pass the pid before `call`
 (`quickshell ipc --pid <pid> call ...`) so the call reaches the intended one;
 `docs/dev/debugging-quickshell.md` covers finding the pid. Most functions return
 a short string that the call prints. The bar-anchored toggles (`calendar`,
-`notifications`, `cava`, `audio`) answer `ok` when the request reached the bar module and
+`notifications`, `cava`, `audio`, `bluetooth`) answer `ok` when the request reached the bar module and
 an `error: ...` message when it cannot; `power` is declared `void`, prints
 nothing, and is a no-op when its module is hidden.
 
@@ -69,6 +69,15 @@ sets it for its throwaway instance. They never lock. See
 | `toggle` | — | `ok` / `error: audio module is hidden` | Opens or closes the audio card under the bar's audio module. |
 | `close` | — | — | Closes the card. Returns nothing. |
 
+### `bluetooth`
+
+| Function | Args | Returns | Notes |
+| --- | --- | --- | --- |
+| `toggle` | — | `ok` / `error: bluetooth module is hidden` | Opens or closes the Bluetooth panel under the bar's Bluetooth module. |
+| `close` | — | — | Closes the panel. Returns nothing. |
+| `power` | — | `on` / `off` / `error: no adapter` / `error: blocked by rfkill` | Turns the default adapter on or off and reports the requested state. |
+| `status` | — | JSON | `available`, `enabled`, `discovering`, and the `connected` and `paired` device names. |
+
 ### `dashboard`
 
 | Function | Args | Returns | Notes |
@@ -81,7 +90,7 @@ sets it for its throwaway instance. They never lock. See
 | `settings` | `<section>` | `ok: <section>` / `error: no section <name>` / `error: no screen` | Opens the card on the Settings tab, deep-linked to a section. |
 
 Valid `<section>` keys, from `SettingsService.sectionRegistry`: `calendar`,
-`cava`, `dashboard`, `audio`, `fonts`, `layout`, `media`, `apps`, `monitors`,
+`cava`, `dashboard`, `audio`, `bluetooth`, `fonts`, `layout`, `media`, `apps`, `monitors`,
 `motion`, `notifications`, `theme`, `weather`. A name that is not one of these
 is rejected with `error: no section <name>`; a name with characters outside
 `a-z0-9-` is echoed back as `?`.
@@ -119,12 +128,12 @@ output, 100.
 ### `bar`
 
 The bar's module order, one global left/right layout (ADR 0021). The keys are
-the bar modules: `clock`, `workspaces`, `tray`, `cava`, `media`, `audio`,
+the bar modules: `clock`, `workspaces`, `tray`, `cava`, `media`, `audio`, `bluetooth`,
 `notifications`, and `power`.
 
 | Function | Args | Returns | Notes |
 | --- | --- | --- | --- |
-| `order` | — | JSON | The current order, for example `{"left":["clock","workspaces","tray"],"right":["cava","media","audio","notifications","power"]}`. Reads without changing it. |
+| `order` | — | JSON | The current order, for example `{"left":["clock","workspaces","tray"],"right":["cava","media","audio","bluetooth","notifications","power"]}`. Reads without changing it. |
 | `move` | `<key> <section> <index>` | `ok` / `error: unknown key <key>` / `error: unknown section <section>` | Moves one module to `<index>` in `left` or `right`. A move that leaves the order unchanged still answers `ok` and writes nothing. |
 | `reset` | — | — | Restores the default order. Returns nothing. |
 
@@ -150,11 +159,11 @@ persist it when the order changes, and a drag in the bar edits the same order. S
 
 ## Placement
 
-- `power`, `calendar`, `notifications`, `cava`, and `audio` open under their bar
+- `power`, `calendar`, `notifications`, `cava`, `audio`, and `bluetooth` open under their bar
   trigger on the primary monitor, the same anchor a click uses. The trigger
   module registers the anchor while it is visible, so a hidden module has
   nothing to open under: the toggle answers `error: ...` (`calendar`,
-  `notifications`, `cava`, `audio`) or does nothing (`power`).
+  `notifications`, `cava`, `audio`, `bluetooth`) or does nothing (`power`).
 - `dashboard` opens on the Hyprland-focused monitor, falling back to the primary
   monitor, then to the first screen. `dashboard settings <section>` opens on the
   same monitor, deep-linked. `dashboard apps` uses the same monitor and is the

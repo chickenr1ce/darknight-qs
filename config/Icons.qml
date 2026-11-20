@@ -62,4 +62,16 @@ QtObject {
     readonly property string workspace: "󰕮"  // md-view_dashboard U+F056E
     readonly property string circle: "󰝥"  // md-circle U+F0765
     readonly property string circleOutline: "󰝦"  // md-circle_outline U+F0766
+    readonly property string bluetooth: "󰂯"  // md-bluetooth U+F00AF
+    readonly property string bluetoothOff: "󰂲"  // md-bluetooth_off U+F00B2
+    readonly property string bluetoothConnect: "󰂱"  // md-bluetooth_connect U+F00B1
+    readonly property string headphones: "󰋋"  // md-headphones U+F02CB
+    readonly property string headset: "󰋎"  // md-headset U+F02CE
+    readonly property string speaker: "󰓃"  // md-speaker U+F04C3
+    readonly property string keyboard: "󰌌"  // md-keyboard U+F030C
+    readonly property string mouse: "󰍽"  // md-mouse U+F037D
+    readonly property string gamepad: "󰊗"  // md-gamepad_variant U+F0297
+    readonly property string cellphone: "󰄜"  // md-cellphone U+F011C
+    readonly property string laptop: "󰌢"  // md-laptop U+F0322
+    readonly property string monitor: "󰍹"  // md-monitor U+F0379
 }

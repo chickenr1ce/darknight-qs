@@ -19,9 +19,10 @@ from its Documentation section.
 - [`user/theme-desktop-setup.md`](user/theme-desktop-setup.md) — retint the desktop apps (Hyprland, kitty, hyprlock, starship, yazi, btop, Firefox, Vencord, Spicetify) from the active theme.
 - [`user/qs-theme.md`](user/qs-theme.md) — the `qs-theme` CLI: install, switch, and manage themes and backgrounds.
 - [`user/polkit.md`](user/polkit.md): keep the shell the only polkit authentication agent, and troubleshoot prompts, lockouts, and stuck helpers.
-- [`user/ipc.md`](user/ipc.md) — the shell's IPC targets (`power`, `calendar`, `notifications`, `cava`, `audio`, `dashboard`, `dnd`, `volume`, `bar`, `lock`): functions, placement, and Lua keybind examples.
+- [`user/ipc.md`](user/ipc.md) — the shell's IPC targets (`power`, `calendar`, `notifications`, `cava`, `audio`, `bluetooth`, `dashboard`, `dnd`, `volume`, `bar`, `lock`): functions, placement, and Lua keybind examples.
 - [`user/power-menu.md`](user/power-menu.md) — the power menu keybind, anchored under the bar's power icon.
 - [`user/app-launcher.md`](user/app-launcher.md) — the dashboard Apps tab: keys, mouse, context menu, pin/hide/unhide, and the Super keybind.
+- [`user/bluetooth.md`](user/bluetooth.md) — the Bluetooth module and panel: power, connect, scan and pair, and the Settings section.
 - [`user/audio.md`](user/audio.md) — the audio card: output, input with a level meter, per-app volume, and the mouse map.
 - [`user/performance-tab.md`](user/performance-tab.md) — the dashboard Performance tab: reading the lanes, the time range, and hover.
 - [`user/workspaces-tab.md`](user/workspaces-tab.md) — the dashboard Workspaces tab: the workspace maps, the mouse actions, and the window menu.

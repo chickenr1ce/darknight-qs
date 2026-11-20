@@ -133,6 +133,7 @@ Setup and how-to pages live under [`docs/`](docs/README.md). The most used ones:
 - [Polkit](docs/user/polkit.md) for the authentication prompt.
 - [App launcher](docs/user/app-launcher.md) for the dashboard Apps tab.
 - [Audio card](docs/user/audio.md) for output, input, and per-app volume.
+- [Bluetooth](docs/user/bluetooth.md) for adapter power, connecting, and pairing.
 - [Workspaces tab](docs/user/workspaces-tab.md) for the dashboard workspace overview.
 - [Lock screen](docs/user/lock.md) for locking, unlocking, and the crash recovery steps.
 - [IPC targets](docs/user/ipc.md) for keybind-driven panels.

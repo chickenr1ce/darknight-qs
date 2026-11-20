@@ -15,6 +15,7 @@ Singleton {
         { key: "cava", title: qsTr("Cava") },
         { key: "media", title: qsTr("Media") },
         { key: "audio", title: qsTr("Audio") },
+        { key: "bluetooth", title: qsTr("Bluetooth") },
         { key: "notifications", title: qsTr("Notifications") },
         { key: "power", title: qsTr("Power") }
     ]

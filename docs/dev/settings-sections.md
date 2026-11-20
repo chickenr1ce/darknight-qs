@@ -18,6 +18,7 @@ one property and panels read it — never keep a second copy in the view.
 - `BarMarginService.qml` — bar top and side margins.
 - `BarLayoutService.qml` — the bar's global left/right module order.
 - `DashboardService.qml` — junction radius.
+- `BluetoothService.qml` — the bar device-name toggle (adapter power and discoverable are live BlueZ state).
 - `FontService.qml` — Interface, Bar, and Icons families (writes the `Globals` role properties).
 - `Globals.qml` — `reducedMotion`.
 

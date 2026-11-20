@@ -290,6 +290,15 @@ ColumnLayout {
                             filter: root.bodyFilter
                         }
 
+                        BluetoothSettingsView {
+                            id: idBluetoothSection
+
+                            Layout.fillWidth: true
+
+                            visible: root.hasSection && root.currentSection.key === "bluetooth"
+                            filter: root.bodyFilter
+                        }
+
                         FontsSettingsView {
                             id: idFontsSection
 

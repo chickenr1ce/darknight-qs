@@ -56,6 +56,7 @@ run "theme background" ./scripts/test-theme-background.sh
 run "app launcher" ./scripts/test-app-launcher.sh
 run "workspaces" ./scripts/test-workspaces.sh
 run "tray menu" ./scripts/test-tray-menu.sh
+run "bluetooth" ./scripts/test-bluetooth.sh
 run "qs-theme" ./scripts/test-qs-theme.sh
 run "seed-themes" ./scripts/test-seed-themes.sh
 run "seed-btop-theme" ./scripts/test-seed-btop-theme.sh

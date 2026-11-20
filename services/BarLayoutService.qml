@@ -13,7 +13,7 @@ Singleton {
 
     readonly property var defaults: ({
         left: ["clock", "workspaces", "tray"],
-        right: ["cava", "media", "audio", "notifications", "power"]
+        right: ["cava", "media", "audio", "bluetooth", "notifications", "power"]
     })
 
     readonly property var keys: {

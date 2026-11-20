@@ -25,6 +25,13 @@ Singleton {
             comingSoon: false
         },
         {
+            key: "bluetooth",
+            title: qsTr("Bluetooth"),
+            options: [qsTr("Power"), qsTr("Discoverable"), qsTr("Device name in bar"), qsTr("Paired devices")]
+                .concat(BluetoothService.pairedDevices.map(device => BluetoothService.label(device))),
+            comingSoon: false
+        },
+        {
             key: "fonts",
             title: qsTr("Fonts"),
             options: [qsTr("Font")].concat(FontService.roles.map(role => role.label)),

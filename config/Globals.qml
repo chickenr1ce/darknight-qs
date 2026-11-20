@@ -208,6 +208,14 @@ QtObject {
     readonly property int meterHeight: 3
     readonly property int mixerIconSize: 28
     readonly property int mixerLabelWidth: 96
+    readonly property int bluetoothLabelMaxWidth: 200
+    readonly property int listRowHInset: 8
+    readonly property int listRowVPadding: 6
+    readonly property int forgetArmMs: 3000
+    readonly property int pairStartMs: 3000
+    readonly property int switchWidth: 32
+    readonly property int switchHeight: 18
+    readonly property int switchKnobInset: 3
     readonly property int usageDetailWidth: 68
     readonly property int performanceLaneHeight: 54
     readonly property int performanceGutterWidth: 128

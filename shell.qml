@@ -95,7 +95,7 @@ ShellRoot {
             Item {
                 id: idBarModules
 
-                readonly property var slots: [idClockSlot, idWorkspacesSlot, idTraySlot, idCavaSlot, idMediaSlot, idAudioSlot, idNotificationsSlot, idPowerSlot]
+                readonly property var slots: [idClockSlot, idWorkspacesSlot, idTraySlot, idCavaSlot, idMediaSlot, idAudioSlot, idBluetoothSlot, idNotificationsSlot, idPowerSlot]
                 readonly property var widths: idBarModules.measure(slot => slot.implicitWidth)
                 readonly property var visibleMap: idBarModules.measure(slot => slot.shown)
                 readonly property var dragGeometry: ({ widths: idBarModules.widths, visible: idBarModules.visibleMap, spacing: Globals.spacing, width: idBarModules.width })
@@ -189,6 +189,19 @@ ShellRoot {
                     dragGeometry: idBarModules.dragGeometry
 
                     Audio {
+                        monitorName: idPanelWindow.monitorName
+                        triggerScreen: idPanelWindow.modelData
+                    }
+                }
+
+                BarSlot {
+                    id: idBluetoothSlot
+
+                    key: "bluetooth"
+                    x: idBarModules.slotX(idBluetoothSlot)
+                    dragGeometry: idBarModules.dragGeometry
+
+                    Bluetooth {
                         monitorName: idPanelWindow.monitorName
                         triggerScreen: idPanelWindow.modelData
                     }
@@ -289,6 +302,8 @@ ShellRoot {
     CavaCenter {}
 
     AudioCenter {}
+
+    BluetoothCenter {}
 
     PowerCenter {}
 

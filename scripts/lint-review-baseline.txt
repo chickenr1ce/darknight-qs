@@ -32,6 +32,8 @@ services/AudioService.qml BND-1 property var -- use a typed property (int, strin
 services/BarLayoutService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/BarLayoutService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/BarVisibilityService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+services/BluetoothService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+services/BluetoothService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/CalendarService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/CalendarService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/CalendarService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
@@ -64,6 +66,7 @@ services/WorkspaceService.qml BND-2 Imperative '=' on 'root.model' destroys its 
 tests/fixtures/performance/Quickshell/Singleton.qml BND-5 list<> property has no granular change signals -- add/move/remove won't notify; consider a ListModel or notify manually
 tests/fixtures/performance/qs/services/PerformanceHistory.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 windows/AudioCenter.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
+windows/BluetoothCenter.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 windows/CalendarCenter.qml PRF-1 Rectangle with 'transparent' color -- use Item instead, or toggle visible on the Rectangle (creates geometry node even when transparent)
 windows/CalendarCenter.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 windows/DashboardAppsView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
