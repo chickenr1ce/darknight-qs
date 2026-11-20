@@ -328,7 +328,7 @@ The renderer ships the community `text` theme as a shell-owned theme under
 `color.ini` and `user.css`. The theme keeps the default color options it ships
 (MIT, copyright 2019 morpheusthewhite), and the renderer appends one `Quickshell`
 color option built from the palette. This repo maintains the vendored `user.css`,
-pinned to upstream commit `33a08ea009687f5a42ff678015c28797fe142a7c`; upstream
+pinned to upstream commit `bc6106c0a87feb8335ee6e7738063680f000f633`; upstream
 changes do not reach you until that template is updated. The renderer owns only
 those two files: it never edits a theme you installed (for example
 `Themes/text/`) or `config-xpui.ini`, and it does not delete unknown files in the
@@ -348,7 +348,8 @@ data is outdated" when the installed CLI outpaces the recorded backup, which is
 why the `restore` form is the one that works; it replaces whatever theme was
 selected before (for example a Marketplace-managed theme — the Marketplace app
 itself stays). Re-run the apply step after every Spotify update, as with any
-Spicetify setup.
+Spicetify setup; if the theme still looks wrong, see
+[After a Spotify update](#after-a-spotify-update).
 
 After selection, the renderer refreshes the client with `spicetify refresh`
 best-effort whenever a Spicetify file's bytes change; it never runs
@@ -360,6 +361,72 @@ Spicetify off in Themed apps renders the `text` theme's DarkNight colors (a
 color option the pinned template does not ship) into the `Quickshell` option of
 `color.ini` and still writes `user.css`, which is the theme's layout, not a
 color layer.
+
+#### After a Spotify update
+
+Spotify ships its UI with hashed class names that change between builds. On
+`apply`, Spicetify rewrites them back to readable names (`Root__main-view`,
+`main-nowPlayingBar-left`, …) from its `css-map.json`
+(`/opt/spicetify-cli/css-map.json` for the Arch package), and the `text` theme
+targets those readable names. That gives two distinct failure modes:
+
+- **Layout looks like stock Spotify, but the font, colors, and text glyphs
+  still apply.** The installed Spicetify's `css-map.json` does not know the new
+  build's hashes, so the rewrite does nothing. Colors survive because they are
+  CSS variables in `colors.css`; the font, the glyphs, and the player bar
+  survive because they key off `:root`, `data-testid`, and SVG paths. Neither
+  this repo nor any other theme can fix this: wait for a Spicetify release whose
+  map covers the build, update it, then run `spicetify restore backup apply`.
+- **Doubled playback icons (a glyph beside each stock icon) or a broken seek
+  bar.** Spotify changed the player bar's markup and the vendored theme predates
+  the fix. Check upstream `text/user.css` for a newer commit and bump the pin
+  (below).
+
+To tell them apart, run `spicetify restore backup apply` first (an update leaves
+the bundle unpatched until then), then check whether the readable names exist in
+the applied bundle. No match means the map is behind. The path is the
+spotify-launcher install; other packages put `Apps/xpui/` elsewhere:
+
+```
+grep -lF Root__main-view ~/.local/share/spotify-launcher/install/usr/share/spotify/Apps/xpui/*.js
+```
+
+Seen on Spotify 1.3.8.620 with Spicetify 2.46.7 (2026-11-20): no hash in the
+bundle was in the map, the layout fell back to stock, and the player bar doubled
+its icons until the pin moved to `bc6106c` (upstream #1319, which re-targets the
+player bar with `data-testid` selectors).
+
+Do not switch to the Marketplace's `text` theme to work around either case. Its
+error "Please set current_theme in config-xpui.ini to 'marketplace'" is expected
+while `quickshell` is selected. The Marketplace copy is the same upstream theme,
+so it fails the same way, and it drops the `Quickshell` palette because the
+renderer only writes `Themes/quickshell/`.
+
+#### Bumping the vendored theme
+
+1. Find the newest upstream commit touching `text/` at
+   https://github.com/spicetify/spicetify-themes/commits/master/text.
+2. Download `text/user.css` (and `text/color.ini` if it changed) at that commit.
+   Replace everything below the banner in
+   `assets/templates/spicetify-user.css` with it byte for byte; for
+   `spicetify-color.ini`, replace the part from line 14 to the blank line before
+   the `[Quickshell]` section.
+3. Update the commit, date, and sha256 of the upstream file in each template's
+   banner, the commit in `NOTICE`, and the pin in this section.
+4. Confirm both bodies are verbatim; each command must print its banner's
+   sha256:
+   `tail -n +13 assets/templates/spicetify-user.css | sha256sum` and
+   `sed -n '14,/^\[Quickshell\]/p' assets/templates/spicetify-color.ini | head -n -2 | sha256sum`.
+5. Test it live. Booting the worktree with `scripts/restart.sh --probe <worktree>`
+   renders the theme from that worktree's templates; then run
+   `spicetify refresh` and restart Spotify. A hand copy is quicker
+   (`cp assets/templates/spicetify-user.css ~/.config/spicetify/Themes/quickshell/user.css && spicetify refresh`,
+   then restart Spotify), but the running shell overwrites it from its own
+   checkout on its next render (a palette load, theme change, or Themed apps
+   toggle), so restart Spotify right after copying. Launching
+   `~/.local/share/spotify-launcher/install/usr/share/spotify/spotify --remote-debugging-port=9229`
+   exposes the page over the DevTools protocol on loopback, which lets you check
+   computed styles. Restart Spotify normally afterwards to close the port.
 
 ## Verify
 
