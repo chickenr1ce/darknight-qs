@@ -105,15 +105,14 @@ ColumnLayout {
                 onClicked: AudioService.moveOutput(idOutputRow.modelData, 1)
             }
 
-            PillButton {
-                id: idOutputShownButton
+            ToggleSwitch {
+                id: idOutputShownSwitch
 
                 Layout.alignment: Qt.AlignVCenter
 
-                highlighted: idOutputRow.outputShown
-                text: idOutputRow.outputShown ? qsTr("Shown") : qsTr("Hidden")
+                checked: idOutputRow.outputShown
                 accessibleName: qsTr("Show %1 in dashboard").arg(idOutputRow.outputLabel)
-                onClicked: AudioService.setHidden(idOutputRow.modelData, idOutputRow.outputShown)
+                onToggled: AudioService.setHidden(idOutputRow.modelData, idOutputRow.outputShown)
             }
         }
     }

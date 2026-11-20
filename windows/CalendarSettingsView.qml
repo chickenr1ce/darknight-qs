@@ -85,27 +85,14 @@ ColumnLayout {
                     }
                 }
 
-                PillButton {
+                ToggleSwitch {
                     Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: idToggleMetrics.width + 2 * Globals.pillHPadding
 
-                    highlighted: !CalendarService.hiddenCalendars.includes(modelData)
-                    text: !CalendarService.hiddenCalendars.includes(modelData) ? qsTr("Shown") : qsTr("Hidden")
-                    onClicked: CalendarService.setCalendarHidden(modelData, !CalendarService.hiddenCalendars.includes(modelData))
+                    checked: !CalendarService.hiddenCalendars.includes(modelData)
+                    accessibleName: qsTr("Show %1").arg(modelData)
+                    onToggled: CalendarService.setCalendarHidden(modelData, checked)
                 }
             }
-        }
-    }
-
-    TextMetrics {
-        id: idToggleMetrics
-
-        text: qsTr("Hidden")
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiPillSize
-            weight: Font.Medium
         }
     }
 }

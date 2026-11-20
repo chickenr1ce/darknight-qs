@@ -75,14 +75,14 @@ ColumnLayout {
             }
         }
 
-        PillButton {
-            id: idCavaAutoButton
+        ToggleSwitch {
+            id: idCavaAutoSwitch
 
             Layout.alignment: Qt.AlignVCenter
 
-            text: qsTr("Auto")
-            highlighted: CavaService.autoSensitivity
-            onClicked: CavaService.autoSensitivity = !CavaService.autoSensitivity
+            checked: CavaService.autoSensitivity
+            accessibleName: qsTr("Auto sensitivity")
+            onToggled: CavaService.autoSensitivity = !CavaService.autoSensitivity
         }
     }
 

@@ -9,8 +9,11 @@ Item {
 
     property bool checked: false
     property bool disabled: false
+    // Inert but undimmed: keeps its real state colour (ADR 0016).
+    property bool locked: false
     property string accessibleName: ""
 
+    readonly property bool inert: root.disabled || root.locked
     readonly property bool hovered: idSwitchMouseArea.containsMouse
     readonly property int motionMs: Globals.reducedMotion ? 0 : Globals.hoverMs
 
@@ -43,7 +46,7 @@ Item {
         radius: height / 2
         color: root.checked ? Colors.accent : Colors.cardSecondary
         border.width: root.activeFocus ? Globals.armedEdgeWidth : Globals.hairlineHeight
-        border.color: root.activeFocus ? Colors.text : (root.checked || (root.hovered && !root.disabled) ? Colors.accent : Colors.border)
+        border.color: root.activeFocus ? Colors.text : (root.checked || (root.hovered && !root.inert) ? Colors.accent : Colors.border)
 
         Behavior on color {
             ColorAnimation {
@@ -62,7 +65,7 @@ Item {
         width: root.height - 2 * Globals.switchKnobInset
         height: width
         radius: width / 2
-        color: root.checked ? Colors.onAccent : (root.hovered && !root.disabled ? Colors.text : Colors.textSubtle)
+        color: root.checked ? Colors.onAccent : (root.hovered && !root.inert ? Colors.text : Colors.textSubtle)
 
         Behavior on x {
             NumberAnimation {
@@ -91,14 +94,14 @@ Item {
 
         anchors.fill: parent
 
-        enabled: !root.disabled
+        enabled: !root.inert
         hoverEnabled: true
-        cursorShape: root.disabled ? Qt.ArrowCursor : Qt.PointingHandCursor
+        cursorShape: root.inert ? Qt.ArrowCursor : Qt.PointingHandCursor
         onClicked: root.activate()
     }
 
     function activate(): void {
-        if (!root.disabled)
+        if (!root.inert)
             root.toggled();
     }
 }

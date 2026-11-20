@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import qs.components
 import qs.config
 
 ColumnLayout {
@@ -40,16 +41,15 @@ ColumnLayout {
             }
         }
 
-        PillButton {
-            id: idToggleButton
+        ToggleSwitch {
+            id: idToggleSwitch
 
             Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: idToggleMetrics.width + 2 * Globals.pillHPadding
 
-            highlighted: root.value
+            checked: root.value
             locked: root.locked
-            text: root.value ? qsTr("On") : qsTr("Off")
-            onClicked: root.toggled()
+            accessibleName: root.label
+            onToggled: root.toggled()
         }
     }
 
@@ -90,18 +90,6 @@ ColumnLayout {
             to: 1
             duration: Globals.reducedMotion ? 0 : Globals.hoverMs
             easing.type: Easing.OutCubic
-        }
-    }
-
-    TextMetrics {
-        id: idToggleMetrics
-
-        text: qsTr("Off")
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiPillSize
-            weight: Font.Medium
         }
     }
 }
