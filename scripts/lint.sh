@@ -60,6 +60,19 @@ for module in config components modules windows services dev; do
     done
 done
 
+# qmllint 6.12 rejects a module whose qmltypes is an empty `Module {}` and then
+# drops the submodules it re-exports (Quickshell.Hyprland ships one, hiding
+# HyprlandFocusGrab). Shadow each such module with a copy holding a placeholder.
+while IFS= read -r types; do
+    grep -qx 'Module {}' "$types" || continue
+    dir="$(dirname "$types")"
+    rel="${dir#/usr/lib/qt6/qml/}"
+    mkdir -p "$SHIM/$(dirname "$rel")"
+    cp -r "$dir" "$SHIM/$rel"
+    module="${rel//\//.}"
+    printf 'import QtQuick.tooling 1.2\nModule {\n    Component { file: "lint.h"; name: "QsLintPlaceholder"; accessSemantics: "none"; exports: ["%s/QsLintPlaceholder 0.0"]; exportMetaObjectRevisions: [0] }\n}\n' "$module" >"$SHIM/$rel/$(basename "$types")"
+done < <(find /usr/lib/qt6/qml/Quickshell -name '*.qmltypes')
+
 rc=0
 "$QMLLINT" -I "$SHIM" -I /usr/lib/qt6/qml "${FILES[@]}" >"$OUT" 2>&1 || rc=$?
 # A nonzero exit is a real qmllint error; surface it verbatim.

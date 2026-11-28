@@ -347,6 +347,11 @@ Timer { id: idMediaTimer }
   sibling module import does not (see above), so a live boot stays the
   authority for it. The `[signal-handler-parameters]` `QProcess::ExitStatus`
   warnings are a `qmllint` quirk the lint ignores (verified 2026-10-08).
+- **`scripts/lint.sh` shadows empty Quickshell modules**: `qmllint` 6.12
+  rejects a module whose `.qmltypes` is an empty `Module {}` and drops the
+  submodules it re-exports, so `Quickshell.Hyprland` hid `HyprlandFocusGrab`.
+  The lint copies each such module into its temp import root with one
+  placeholder type (verified 2026-11-28, Qt 6.12.1).
 - **A binding that reads and writes the same property loops**: memoizing
   inside the binding (read the cached text, write it back) registers the
   memo as a dependency of itself — startup logs `Binding loop detected`.
