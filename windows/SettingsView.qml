@@ -10,12 +10,15 @@ import qs.services
 ColumnLayout {
     id: root
 
-    property string activeKey: SettingsService.sections.length > 0 ? SettingsService.sections[0].key : ""
+    property string activeKey: ""
+    property var sectionItems: []
 
+    readonly property var sections: root.sectionItems.slice().sort((a, b) => a.title.localeCompare(b.title))
     readonly property string query: idSettingsSearch.text.trim()
-    readonly property var visibleSections: SettingsService.sections.filter(section => root.sectionMatches(section))
+    readonly property var visibleSections: root.sections.filter(section => root.sectionMatches(section))
     readonly property var currentSection: root.visibleSections.find(section => section.key === root.activeKey) ?? root.visibleSections[0] ?? null
     readonly property bool hasSection: !(root.currentSection === null)
+    readonly property string currentKey: root.hasSection ? root.currentSection.key : ""
     readonly property bool searching: !(root.query === "")
     readonly property bool titleMatched: root.hasSection && root.searching && SettingsFilter.matches(root.query, root.currentSection.title)
     readonly property string bodyFilter: root.titleMatched ? "" : root.query
@@ -26,20 +29,48 @@ ColumnLayout {
 
     spacing: Globals.spacing
 
+    readonly property list<Component> sectionTypes: [
+        Component { AppsSettingsView {} },
+        Component { AudioSettingsView {} },
+        Component { BluetoothSettingsView {} },
+        Component { CalendarSettingsView {} },
+        Component { CavaSettingsView {} },
+        Component { DashboardSettingsView {} },
+        Component { FontsSettingsView {} },
+        Component { LayoutSettingsView {} },
+        Component { MediaSettingsView {} },
+        Component { MonitorSettingsView {} },
+        Component { MotionSettingsView {} },
+        Component { NotificationSettingsView {} },
+        Component { ThemeSettingsView {} },
+        Component { ThemedAppsSettingsView {} },
+        Component { WeatherSettingsView {} }
+    ]
+
     Connections {
         id: idSettingsTarget
 
         target: SettingsService
 
         function onTargetSectionChanged(): void {
-            root.activeKey = SettingsService.targetSection !== ""
-                ? SettingsService.targetSection
-                : (SettingsService.sections.length > 0 ? SettingsService.sections[0].key : "");
+            root.activeKey = SettingsService.targetSection;
         }
     }
 
+    Binding {
+        id: idSettingsKeys
+
+        target: SettingsService
+        property: "sectionKeys"
+        value: root.sections.map(section => section.key)
+    }
+
     function sectionMatches(section): bool {
-        return SettingsFilter.sectionMatches(root.query, section.title, section.options);
+        return SettingsFilter.sectionMatches(root.query, section.title, section.labels);
+    }
+
+    function addSection(section): void {
+        root.sectionItems = root.sectionItems.concat([section]);
     }
 
     Rectangle {
@@ -217,139 +248,30 @@ ColumnLayout {
                         width: idSettingsScroll.width - Globals.scrollbarWidth - Globals.scrollbarGutter
                         spacing: Globals.spacing
 
-                        CavaSettingsView {
-                            id: idCavaSection
+                        Repeater {
+                            id: idSectionRepeater
 
-                            Layout.fillWidth: true
+                            model: root.sectionTypes
 
-                            visible: root.hasSection && root.currentSection.key === "cava"
-                            filter: root.bodyFilter
-                        }
+                            delegate: Loader {
+                                id: idSectionLoader
 
-                        CalendarSettingsView {
-                            id: idCalendarSection
+                                Layout.fillWidth: true
 
-                            Layout.fillWidth: true
+                                required property Component modelData
 
-                            visible: root.hasSection && root.currentSection.key === "calendar"
-                            filter: root.bodyFilter
-                        }
+                                visible: idSectionLoader.item !== null && idSectionLoader.item.key === root.currentKey
+                                sourceComponent: idSectionLoader.modelData
+                                onLoaded: root.addSection(idSectionLoader.item)
 
-                        NotificationSettingsView {
-                            id: idNotificationSection
+                                Binding {
+                                    id: idSectionFilter
 
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "notifications"
-                            filter: root.bodyFilter
-                        }
-
-                        MotionSettingsView {
-                            id: idMotionSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "motion"
-                            filter: root.bodyFilter
-                        }
-
-                        LayoutSettingsView {
-                            id: idLayoutSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "layout"
-                            filter: root.bodyFilter
-                        }
-
-                        MediaSettingsView {
-                            id: idMediaSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "media"
-                            filter: root.bodyFilter
-                        }
-
-                        AppsSettingsView {
-                            id: idAppsSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "apps"
-                            filter: root.bodyFilter
-                        }
-
-                        MonitorSettingsView {
-                            id: idMonitorSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "monitors"
-                            filter: root.bodyFilter
-                        }
-
-                        WeatherSettingsView {
-                            id: idWeatherSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "weather"
-                            filter: root.bodyFilter
-                        }
-
-                        ThemeSettingsView {
-                            id: idThemeSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "theme"
-                            filter: root.bodyFilter
-                        }
-
-                        ThemedAppsSettingsView {
-                            id: idThemedAppsSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "themed-apps"
-                            filter: root.bodyFilter
-                        }
-
-                        DashboardSettingsView {
-                            id: idDashboardSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "dashboard"
-                            filter: root.bodyFilter
-                        }
-
-                        AudioSettingsView {
-                            id: idAudioSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "audio"
-                            filter: root.bodyFilter
-                        }
-
-                        BluetoothSettingsView {
-                            id: idBluetoothSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "bluetooth"
-                            filter: root.bodyFilter
-                        }
-
-                        FontsSettingsView {
-                            id: idFontsSection
-
-                            Layout.fillWidth: true
-
-                            visible: root.hasSection && root.currentSection.key === "fonts"
-                            filter: root.bodyFilter
+                                    target: idSectionLoader.item
+                                    property: "filter"
+                                    value: root.bodyFilter
+                                }
+                            }
                         }
 
                         Text {

@@ -1,4 +1,4 @@
-# ADR 0018: per-app theme targets, with Firefox and Vencord
+# ADR 0023: per-app theme targets, with Firefox and Vencord
 
 Date: 2026-10-09. Feature: themed-apps.
 

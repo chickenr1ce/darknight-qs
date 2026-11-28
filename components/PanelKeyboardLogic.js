@@ -3,7 +3,7 @@
 // The panel keyboard policy: which keyboard focus mode the layer asks for, when
 // the keyboard latch takes, and when an Escape closes the panel. PanelShell owns
 // the window, the Shortcut, and the two properties; every decision below is a
-// pure function of what it passes in, so scripts/test-panel-logic.sh runs this
+// pure function of what it passes in, so scripts/test-panels.sh runs this
 // file under node. The bug history is docs/dev/CODING_STANDARDS.md ("Hand the
 // keyboard back once, with no key held, after the surface unmaps").
 

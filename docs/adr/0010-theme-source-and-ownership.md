@@ -123,4 +123,4 @@ itself.
   through a generated profile sheet the user's `userChrome.css` imports; Vencord
   is recolored by overriding its base theme's namespace. A disabled target writes
   a no-op layer rather than a missing file. This changes the model, not just the
-  target list, so it is recorded in ADR 0018.
+  target list, so it is recorded in ADR 0023.

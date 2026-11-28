@@ -5,79 +5,39 @@ Planned work that is not done yet. Completed plan artifacts are frozen under
 work are in `docs/adr/`; domain terms in `CONTEXT.md`; coding rules in
 `docs/dev/CODING_STANDARDS.md`.
 
-Last updated: 2026-10-14.
+Last updated: 2026-11-26.
 
 ## Open
 
-### Audio card persistence check
+### Multi-monitor live session
 
-The audio card (ADR 0020) relies on WirePlumber to restore every choice it
-makes, and that was never run. Done when, after setting the output, the input,
-an output volume, an input mute, and one app's volume from the card, both
-`systemctl --user restart pipewire pipewire-pulse wireplumber` and one reboot
-bring all five back, and the date is recorded.
+Checks only a human with the monitors can run, and daily use never exercises
+them. Run them in one sitting and record the date:
 
-### Hotplug verification
-
-Phase 5 shipped DP-1 gating and the 1–5 / 6–10 workspace split, but the unplug
-run never happened. Source: the `Variants` block in `shell.qml`. Done when each
-output is unplugged and replugged, the bar recreates with no errors, and the
-date is recorded.
-
-### Workspaces tab live checks
-
-The Workspaces tab (ADR 0019) was verified live on one monitor only. Still
-unrun: the two- and three-monitor layouts, Float/Tile and Fullscreen from the
-window menu, the menu flipping and scrolling near a screen edge, and a middle
-click on an editor with unsaved changes still prompting to save. Done when each
-is run and the date is recorded.
-
-### Disabled pill buttons look enabled
-
-`components/PillButton.qml` makes a `disabled` pill inert but draws it like an
-enabled one at rest, so a no-op button looks clickable. Found on the bar-reorder
-"Reset bar order" row; it also affects Clear All in
-`windows/NotificationCenter.qml`, the confirm pills in `windows/PowerCenter.qml`,
-and the disabled pills in `windows/DashboardPlayerBlock.qml`. Done when
-`PillButton` dims its own content while `disabled` (a shared token, not
-per-view opacity) and those surfaces are captured.
-
-### Architecture review follow-ups
-
-Architecture review 12 is closed (`docs/plans/archive/12-architecture-review.html`).
-Its done cards left five gaps:
-
-- **MPRIS shuffle guard untested.** The card 03 review ruled the grep on the
-  `shuffleSupported` guard in `MprisPlayers.toggleShuffle()` out, and no
-  behaviour test replaced it. Done when a test drives `toggleShuffle()` on a
-  player without shuffle support and sees `shuffle` unchanged.
-- **Calendar zone times requested twice on boot.** In
-  `services/CalendarService.qml`, `idZoneTimer` (`triggeredOnStart`) requests a
-  zone run, and the `calendar-zones` state load then changes `worldZones`, whose
-  handler requests another. Done when boot issues one `calendar-clock.py` run
-  for the loaded zones.
-- **Card 01 drain race has no regression test.** The race fixed in the third
-  review round of the coalesced-run pass (a request landing around the deferred
-  drain in `services/CoalescedRun.qml`) is fixed in code only. Done when
-  `tests/coalesced-run.qml` fails on the pre-fix ordering.
-- **`app launcher` gate flake unexplained.** `scripts/test-app-launcher.sh`
-  failed once during card 01 and passed on rerun; the cause was never found.
-  Done when the flake is reproduced and fixed, or ruled out with a recorded
-  reason.
-- **Card 01 failed-start check can close twice.** `CoalescedRun.checkLaunch`
-  runs twice for one `launchSeq` when a failed start and a queued request land
-  in the same tick, arming a spurious retry (reproduced with a synthetic tick
-  order under qmltestrunner). Done when one close is guaranteed in that tick
-  and a regression case covers it.
-
-## Candidate
-
-Build only if it earns daily use.
-
-- **Idle inhibitor.** `Quickshell.Wayland._IdleInhibitor`, a private API.
-  Recheck the type name at build time; works or dropped.
+- Hotplug: Phase 5 shipped DP-1 gating and the 1–5 / 6–10 workspace split, but
+  the unplug run never happened. Source: the `Variants` block in `shell.qml`.
+  Each output unplugged and replugged, the bar recreates with no errors.
+- Workspaces tab (ADR 0019), verified live on one monitor only: the two- and
+  three-monitor layouts, Float/Tile and Fullscreen from the window menu, the
+  menu flipping and scrolling near a screen edge, and a middle click on an
+  editor with unsaved changes still prompting to save.
+- From architecture review 16: a quick panel opened over a fullscreen game
+  hands the keyboard and pointer back on close.
 
 ## Done
+
+- Architecture review 17, closed 2026-11-26
+  (`docs/plans/archive/17-architecture-review.html`, decision ledger): the
+  panel-logic gate split into one gate per module; a settings section declared
+  once (`components/SettingsSection.qml`, `SettingsLabel.qml`) with a
+  reachability test; media transport and player selection behind
+  `MprisPlayers` / `MprisLogic.select`; `CoalescedRun` closes a launch at most
+  once; one calendar zone run on boot; disabled `PillButton`s dim through
+  `Globals.disabledOpacity`; unknown bar module keys warn and hide; the sink
+  cycle step in `AudioLogic`; the theme-targets ADR renumbered to 0023. Closed
+  without a change: the app-launcher gate flake (15 of 15 runs passed), the
+  audio card persistence check (WirePlumber owns the restore; file a bug if it
+  fails), and the idle inhibitor candidate (dropped).
 
 - Architecture review 12, closed: one `CoalescedRun` module for every Process
   lifecycle, the launcher menu-item set behind `AppService`, gates that test

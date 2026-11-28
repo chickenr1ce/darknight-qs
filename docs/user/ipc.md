@@ -89,9 +89,9 @@ sets it for its throwaway instance. They never lock. See
 | `close` | — | `ok` | Closes the card. |
 | `settings` | `<section>` | `ok: <section>` / `error: no section <name>` / `error: no screen` | Opens the card on the Settings tab, deep-linked to a section. |
 
-Valid `<section>` keys, from `SettingsService.sectionRegistry`: `calendar`,
-`cava`, `dashboard`, `audio`, `bluetooth`, `fonts`, `layout`, `media`, `apps`, `monitors`,
-`motion`, `notifications`, `theme`, `weather`. A name that is not one of these
+Valid `<section>` keys, each declared by a `windows/*SettingsView.qml`: `apps`,
+`audio`, `bluetooth`, `calendar`, `cava`, `dashboard`, `fonts`, `layout`, `media`,
+`monitors`, `motion`, `notifications`, `theme`, `themed-apps`, `weather`. A name that is not one of these
 is rejected with `error: no section <name>`; a name with characters outside
 `a-z0-9-` is echoed back as `?`.
 

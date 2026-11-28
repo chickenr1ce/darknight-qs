@@ -177,3 +177,53 @@ function nextLoopState(current, states) {
         return states.None;
     return states.Playlist;
 }
+
+function canPlayPause(player) {
+    return Boolean(player) && Boolean(player.canTogglePlaying);
+}
+
+function playPauseMethod(player) {
+    if (!canPlayPause(player))
+        return "";
+    if (typeof player.togglePlaying === "function")
+        return "togglePlaying";
+    if (typeof player.playPause === "function")
+        return "playPause";
+    return "";
+}
+
+function canNext(player) {
+    return Boolean(player) && Boolean(player.canGoNext);
+}
+
+function canPrevious(player) {
+    return Boolean(player) && Boolean(player.canGoPrevious);
+}
+
+function nextShuffle(player) {
+    if (!player || !player.shuffleSupported)
+        return null;
+    return !player.shuffle;
+}
+
+function initialSelection() {
+    return { index: 0, selected: null, manual: false };
+}
+
+// event: { type: "players" | "preferred" | "scroll", ids, keys, preferred, delta }.
+// ids are opaque per-player identifiers (compared with ===), keys the app keys.
+function select(state, event) {
+    const ids = event.ids || [];
+    const keys = event.keys || [];
+    const preferred = event.preferred || "";
+    if (event.type === "scroll") {
+        if (ids.length === 0)
+            return { index: 0, selected: state.selected, manual: state.manual };
+        const index = (state.index + event.delta + ids.length) % ids.length;
+        return { index: index, selected: ids[index], manual: keys[index] !== preferred };
+    }
+    const current = state.selected === null ? -1 : ids.indexOf(state.selected);
+    const manual = event.type === "preferred" || current === -1 ? false : state.manual;
+    const index = pickIndex(keys, preferred, current, manual);
+    return { index: index, selected: ids.length > 0 ? ids[index] : null, manual: manual };
+}

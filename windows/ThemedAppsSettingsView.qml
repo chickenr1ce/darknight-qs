@@ -6,12 +6,11 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
-
-    spacing: Globals.spacing
+    key: "themed-apps"
+    title: qsTr("Themed apps")
 
     Repeater {
         id: idThemedAppRows
@@ -19,14 +18,23 @@ ColumnLayout {
         model: ThemeService.themeTargets
 
         delegate: SettingsToggleRow {
+            id: idThemedApp
+
             Layout.fillWidth: true
 
             required property var modelData
 
-            visible: SettingsFilter.matches(root.filter, modelData.title)
-            label: modelData.title
-            value: ThemeService.isThemeTargetEnabled(modelData.key)
-            onToggled: ThemeService.setThemeTargetEnabled(modelData.key, !value)
+            visible: idThemedAppSearch.shown
+            label: idThemedAppSearch.text
+            value: ThemeService.isThemeTargetEnabled(idThemedApp.modelData.key)
+            onToggled: ThemeService.setThemeTargetEnabled(idThemedApp.modelData.key, !value)
+
+            SettingsLabel {
+                id: idThemedAppSearch
+
+                section: root
+                text: idThemedApp.modelData.title
+            }
         }
     }
 }

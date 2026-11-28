@@ -41,6 +41,7 @@ Item {
 
     implicitWidth: idPillContent.implicitWidth + (root.quiet ? 2 * Globals.quietButtonHPadding : 2 * Globals.pillHPadding)
     implicitHeight: idPillContent.implicitHeight + (root.quiet ? 2 * Globals.quietButtonVPadding : 2 * Globals.pillVPadding)
+    opacity: root.disabled ? Globals.disabledOpacity : 1
     scale: idPressScale.scale
 
     Accessible.role: Accessible.Button

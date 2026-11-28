@@ -6,23 +6,33 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
+    key: "audio"
+    title: qsTr("Audio")
 
-    readonly property bool outputsRelevant: SettingsFilter.matches(root.filter, qsTr("Audio outputs"))
-    readonly property bool osdRelevant: SettingsFilter.matches(root.filter, qsTr("Volume OSD"))
+    SettingsLabel {
+        id: idOutputsSearch
 
-    spacing: Globals.spacing
+        section: root
+        text: qsTr("Audio outputs")
+    }
+
+    SettingsLabel {
+        id: idOsdSearch
+
+        section: root
+        text: qsTr("Volume OSD")
+    }
 
     SettingsToggleRow {
         id: idVolumeOsdRow
 
         Layout.fillWidth: true
 
-        visible: root.osdRelevant
-        label: qsTr("Volume OSD")
+        visible: idOsdSearch.shown
+        label: idOsdSearch.text
         hint: qsTr("Show the volume level on screen when it changes.")
         value: AudioService.osdEnabled
         onToggled: AudioService.setOsdEnabled(!AudioService.osdEnabled)
@@ -34,7 +44,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
 
-        visible: root.outputsRelevant
+        visible: idOutputsSearch.shown
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         text: qsTr("Choose the outputs the dashboard and the bar show, and set their order.")
@@ -62,7 +72,7 @@ ColumnLayout {
             readonly property string outputLabel: AudioService.rawLabelFor(idOutputRow.modelData)
             readonly property bool outputShown: !AudioService.isHidden(idOutputRow.modelData)
 
-            visible: root.outputsRelevant || SettingsFilter.matches(root.filter, idOutputRow.outputLabel)
+            visible: idOutputsSearch.shown || idOutputNameSearch.shown
             spacing: Globals.rowSpacing
 
             Text {
@@ -114,6 +124,13 @@ ColumnLayout {
                 accessibleName: qsTr("Show %1 in dashboard").arg(idOutputRow.outputLabel)
                 onToggled: AudioService.setHidden(idOutputRow.modelData, idOutputRow.outputShown)
             }
+
+            SettingsLabel {
+                id: idOutputNameSearch
+
+                section: root
+                text: idOutputRow.outputLabel
+            }
         }
     }
 
@@ -123,7 +140,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
 
-        visible: root.outputsRelevant && AudioService.sinkNodes.length === 0
+        visible: idOutputsSearch.shown && AudioService.sinkNodes.length === 0
 
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap

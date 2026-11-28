@@ -45,14 +45,14 @@ The settings search matches the `City` and `Location` labels registered in
 
 ```fish
 scripts/test-dashboard-data.sh
-scripts/test-panel-logic.sh
+scripts/test-settings.sh
 ```
 
 Section 6 of `test-dashboard-data.sh` checks the `weather.json` cache and
 `weather-location` state names, the `WeatherLogic.js` import plus the service's
 `qs.services` self-import, and that the weather block spawns no `Process`; its
 node run drives the real `WeatherLogic.parseWeather` and the WMO glyph map.
-`test-panel-logic.sh` runs the `WeatherLogic` location oracles
+`test-settings.sh` runs the `WeatherLogic` location oracles
 (`parseLocations`, `isValidLocation`) and the boot-poll decision
 (`shouldBootPoll`), so exactly one fetch fires whether or not a city is saved.
 `tests/fixtures/open-meteo-forecast.json` is the sample payload.

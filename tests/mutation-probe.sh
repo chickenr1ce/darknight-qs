@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mutation probe for the node-run-logic feature. Plant one bug at a time in a
-# copy of the repo and record whether the two logic test scripts catch it.
+# copy of the repo and record whether the logic test scripts catch it.
 # Usage: mutation-probe.sh <repo>. A mutant whose original text no longer
 # matches (because its function moved to a *Logic.js file) reports NOT APPLIED;
 # retarget it at the new file when the ticket moves that function.
@@ -17,7 +17,13 @@ trap 'rm -rf "${work:?}"' EXIT
 
 # A mutant is only "caught" if the unmutated repo passes first; otherwise a
 # broken harness (missing node or python3) would report every mutant as caught.
-for script in scripts/test-panel-logic.sh scripts/test-dashboard-data.sh; do
+# The per-module logic gates (split out of the old panel-logic gate, plus the
+# media gate split out of dashboard-data). A mutant is caught when any of them
+# fails; the dashboard-data gate is reported separately.
+LOGIC_GATES=(panels hyprland-dispatch power settings bar-visibility theme render-theme fonts cava ipc volume-osd media)
+baseline=(scripts/test-dashboard-data.sh)
+for g in "${LOGIC_GATES[@]}"; do baseline+=("scripts/test-$g.sh"); done
+for script in "${baseline[@]}"; do
     if ! bash "$src/$script" >/dev/null 2>&1; then
         echo "baseline $script fails on the unmutated repo; probe cannot judge" >&2
         exit 1
@@ -48,13 +54,13 @@ mutants=(
 "services/StateParsers.js|out[\"osdEnabled\"] = parsed.osdEnabled !== false;|out[\"osdEnabled\"] = parsed.osdEnabled === false;|StateParsers.parseAudioSettings osd default off"
 "services/ThemeParsers.js|function isValidThemeName(name) {|function isValidThemeName(name) { return typeof name === \"string\" \&\& name !== \"\";|ThemeParsers.isValidThemeName accepts all (node-tested control)"
 )
-printf '%-62s %-12s %-12s\n' "mutant" "panel-logic" "dash-data"
+printf '%-62s %-12s %-12s\n' "mutant" "module-gates" "dash-data"
 for m in "${mutants[@]}"; do
   IFS='|' read -r file orig mut label <<<"$m"
   rm -rf "${work:?}"; mkdir -p "$work"; cp -a "$src/." "$work/"; rm -rf "${work:?}/.git"
   # A half-finished copy would make the suite under test fail and read as a
   # false "caught"; assert the tree landed.
-  test -f "$work/scripts/test-panel-logic.sh" || { echo "copy failed for $label" >&2; exit 1; }
+  test -f "$work/scripts/test-panels.sh" || { echo "copy failed for $label" >&2; exit 1; }
   python3 - "$work/$file" "$orig" "$mut" <<'PY' || { printf '%-62s %s\n' "$label" "NOT APPLIED"; continue; }
 import sys
 p, o, n = sys.argv[1:]
@@ -63,7 +69,10 @@ if s.count(o) != 1:
     sys.exit(1)
 open(p, "w", encoding="utf-8").write(s.replace(o, n))
 PY
-  r1=caught; bash "$work/scripts/test-panel-logic.sh" >/dev/null 2>&1 && r1=MISSED
+  r1=MISSED
+  for g in "${LOGIC_GATES[@]}"; do
+    if ! bash "$work/scripts/test-$g.sh" >/dev/null 2>&1; then r1=caught; break; fi
+  done
   r2=caught; bash "$work/scripts/test-dashboard-data.sh" >/dev/null 2>&1 && r2=MISSED
   printf '%-62s %-12s %-12s\n' "$label" "$r1" "$r2"
 done

@@ -268,9 +268,25 @@ done
 if grep -qE 'pollQueued|geocodeQueued|eventsPollQueued|zonePollQueued' "$WSVC" "$CSVC"; then
     fail "a service hand-rolls a queued flag; CoalescedRun owns the run lifecycle"
 fi
+# The zone clock must not run before the zones state loads, or boot issues
+# two runs (defaults, then the loaded zones). The minute timer skips until
+# the load and the load itself requests the single boot run; a zone change only
+# repolls once loaded. Same-tick requests share one Qt.callLater target.
+ZTIMER="$(awk '$0 == "        id: idZoneTimer" { found = 1; next } found { if ($0 == "    }") exit; print }' "$CSVC")"
+test -n "$ZTIMER" || fail "could not extract the idZoneTimer block"
+echo "$ZTIMER" | grep -qF 'idZonesState.loaded && !idZoneRun.running' \
+    || fail "idZoneTimer requests a zone run before the zones state loads"
+if echo "$ZTIMER" | grep -q 'triggeredOnStart'; then
+    fail "idZoneTimer triggers on start, a second boot zone run"
+fi
+grep -qF 'target: idZonesState' "$CSVC" \
+    || fail "CalendarService does not request the boot zone run from the zones load"
+grep -qF 'if (idZonesState.loaded)' "$CSVC" \
+    || fail "onWorldZonesChanged repolls before the zones state has loaded"
+
 # The weather boot fetch is load-driven: the location file's first load
 # defers bootPoll, which polls only when applyLocation did not already. The
-# node test in test-panel-logic.sh covers the pure decision; this pins the
+# node test in test-settings.sh covers the pure decision; this pins the
 # trigger, since the QML ordering itself is only inspectable.
 grep -qF 'Qt.callLater(root.bootPoll)' "$WSVC" \
     || fail "WeatherService does not defer the boot poll from the location load"

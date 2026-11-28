@@ -55,7 +55,10 @@ Singleton {
 
     property var zoneTimes: ({})
 
-    onWorldZonesChanged: Qt.callLater(root.repollZoneTimes)
+    onWorldZonesChanged: {
+        if (idZonesState.loaded)
+            Qt.callLater(root.repollZoneTimes);
+    }
 
     PanelState {
         id: idPanelState
@@ -84,9 +87,8 @@ Singleton {
         interval: 60000
         running: true
         repeat: true
-        triggeredOnStart: true
         onTriggered: {
-            if (!idZoneRun.running)
+            if (idZonesState.loaded && !idZoneRun.running)
                 idZoneRun.request();
         }
     }
@@ -200,6 +202,22 @@ Singleton {
             const next = StateParsers.parseZones(text, root.maxZones);
             if (!StateParsers.sameStringList(root.worldZones, next))
                 root.worldZones = next;
+        }
+    }
+
+    Connections {
+        id: idZonesLoadConnection
+
+        target: idZonesState
+
+        Component.onCompleted: {
+            if (idZonesState.loaded)
+                Qt.callLater(root.repollZoneTimes);
+        }
+
+        function onLoadedChanged() {
+            if (idZonesState.loaded)
+                Qt.callLater(root.repollZoneTimes);
         }
     }
 

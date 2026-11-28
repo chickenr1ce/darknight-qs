@@ -49,18 +49,10 @@ ModuleBox {
 
     function cycleAudioSink(): void {
         const sinks = AudioService.sinks;
-        if (sinks.length === 0)
+        const nextIndex = AudioService.nextSinkIndex(sinks);
+        if (nextIndex < 0)
             return;
-        let currentIndex = -1;
-        for (let i = 0; i < sinks.length; i++) {
-            if (AudioService.isDefaultNode(sinks[i].node)) {
-                currentIndex = i;
-                break;
-            }
-        }
-        const next = sinks[(currentIndex + 1) % sinks.length];
-        if (AudioService.isDefaultNode(next.node))
-            return;
+        const next = sinks[nextIndex];
         AudioService.setDefaultSink(next.node);
         if (!idAudioNotifyProcess.running) {
             idAudioNotifyProcess.command = ["notify-send", "Audio Switched", `Output: ${next.label}`];

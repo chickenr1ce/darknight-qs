@@ -48,7 +48,18 @@ run "shell lint" ./scripts/lint-shell.sh
 run "conventions" ./scripts/lint-conventions.sh
 run "conventions test" ./scripts/test-lint-conventions.sh
 run "lint imports" ./scripts/test-lint-imports.sh
-run "panel logic" ./scripts/test-panel-logic.sh
+run "panels" ./scripts/test-panels.sh
+run "hyprland dispatch" ./scripts/test-hyprland-dispatch.sh
+run "power" ./scripts/test-power.sh
+run "settings" ./scripts/test-settings.sh
+run "bar visibility" ./scripts/test-bar-visibility.sh
+run "theme" ./scripts/test-theme.sh
+run "render theme" ./scripts/test-render-theme.sh
+run "fonts" ./scripts/test-fonts.sh
+run "cava" ./scripts/test-cava.sh
+run "ipc" ./scripts/test-ipc.sh
+run "volume osd" ./scripts/test-volume-osd.sh
+run "media" ./scripts/test-media.sh
 run "lock" ./scripts/test-lock.sh
 run "bar layout" ./scripts/test-bar-layout.sh
 run "coalesced run" ./scripts/test-coalesced-run.sh

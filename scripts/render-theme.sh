@@ -139,7 +139,7 @@ OPTIONAL = {
 }
 
 # The unresolved-token check matches a {{name}} shape, not any brace pair, so
-# CSS and Lua braces in a template render without failing (ADR 0018).
+# CSS and Lua braces in a template render without failing (ADR 0023).
 UNRESOLVED = re.compile(r"\{\{[A-Za-z0-9_]+\}\}")
 
 PILL_TEXT_MIN = 3.0
@@ -484,7 +484,7 @@ SPICETIFY_USER_TEMPLATE = "spicetify-user.css"
 # DarkNight color option, which the pinned template does not ship. Values are
 # from the upstream theme's DarkNight scheme as installed through Marketplace
 # (repo metadata lastUpdated 2026-01-18, read 2026-10-15). The disabled test in
-# scripts/test-panel-logic.sh mirrors them.
+# scripts/test-render-theme.sh mirrors them.
 SPICETIFY_DISABLED_SCHEME = {
     "accent": "a980db",
     "accent-active": "a980db",

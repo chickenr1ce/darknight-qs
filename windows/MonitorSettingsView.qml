@@ -6,10 +6,8 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
-
-    property string filter: ""
 
     readonly property var primaryOptions: [qsTr("Auto")].concat(MonitorService.screenNames)
     readonly property int primaryIndex: {
@@ -19,11 +17,39 @@ ColumnLayout {
         const index = MonitorService.screenNames.indexOf(override);
         return index === -1 ? 0 : index + 1;
     }
-    readonly property bool primaryVisible: SettingsFilter.matches(root.filter, qsTr("Primary monitor"))
-        || MonitorService.screenNames.some(name => SettingsFilter.matches(root.filter, name))
-    readonly property bool displaysRelevant: SettingsFilter.matches(root.filter, qsTr("Displays"))
+    readonly property bool primaryVisible: idPrimarySearch.shown || idScreensSearch.shown
+    readonly property bool displaysRelevant: idDisplaysSearch.shown
 
-    spacing: Globals.spacing
+    key: "monitors"
+    title: qsTr("Monitors")
+
+    SettingsLabel {
+        id: idPrimarySearch
+
+        section: root
+        text: qsTr("Primary monitor")
+    }
+
+    SettingsLabel {
+        id: idDisplaysSearch
+
+        section: root
+        text: qsTr("Displays")
+    }
+
+    SettingsLabel {
+        id: idWorkspacesSearch
+
+        section: root
+        text: qsTr("Workspaces per monitor")
+    }
+
+    SettingsLabel {
+        id: idScreensSearch
+
+        section: root
+        items: MonitorService.screenNames
+    }
 
     RowLayout {
         id: idPrimaryRow
@@ -42,7 +68,7 @@ ColumnLayout {
 
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: qsTr("Primary monitor")
+            text: idPrimarySearch.text
             color: Colors.text
 
             font {
@@ -58,7 +84,7 @@ ColumnLayout {
 
             options: root.primaryOptions
             currentIndex: root.primaryIndex
-            accessibleName: qsTr("Primary monitor")
+            accessibleName: idPrimarySearch.text
             onSelected: index => root.selectPrimary(index)
         }
     }
@@ -96,9 +122,9 @@ ColumnLayout {
             readonly property var row: MonitorService.rowState(idMonitorToggle.modelData)
             readonly property var monitor: idMonitorToggle.row?.monitor ?? null
             readonly property bool monitorRelevant: root.displaysRelevant
-                || SettingsFilter.matches(root.filter, idMonitorToggle.modelData)
-                || SettingsFilter.matches(root.filter, idMonitorToggle.monitor?.model ?? "")
-                || SettingsFilter.matches(root.filter, idMonitorToggle.monitor?.description ?? "")
+                || idMonitorNameSearch.shown
+                || idMonitorModelSearch.shown
+                || idMonitorDescriptionSearch.shown
             readonly property bool lastDisplay: idMonitorToggle.row?.lastDisplay ?? false
 
             visible: idMonitorToggle.monitorRelevant && idMonitorToggle.monitor !== null
@@ -107,6 +133,27 @@ ColumnLayout {
             value: !(idMonitorToggle.monitor?.disabled ?? true)
             locked: MonitorService.toggleBusy || idMonitorToggle.lastDisplay
             onToggled: MonitorService.setEnabled(idMonitorToggle.modelData, idMonitorToggle.monitor?.disabled ?? false)
+
+            SettingsLabel {
+                id: idMonitorNameSearch
+
+                section: root
+                text: idMonitorToggle.modelData
+            }
+
+            SettingsLabel {
+                id: idMonitorModelSearch
+
+                section: root
+                text: idMonitorToggle.monitor?.model ?? ""
+            }
+
+            SettingsLabel {
+                id: idMonitorDescriptionSearch
+
+                section: root
+                text: idMonitorToggle.monitor?.description ?? ""
+            }
         }
     }
 
@@ -133,8 +180,8 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: SettingsFilter.matches(root.filter, qsTr("Workspaces per monitor"))
-        label: qsTr("Workspaces per monitor")
+        visible: idWorkspacesSearch.shown
+        label: idWorkspacesSearch.text
         from: 1
         to: 20
         stepSize: 1

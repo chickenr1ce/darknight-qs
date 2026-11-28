@@ -21,7 +21,7 @@ Item {
 
     implicitWidth: Globals.switchWidth
     implicitHeight: Globals.switchHeight
-    opacity: root.disabled ? 0.5 : 1
+    opacity: root.disabled ? Globals.disabledOpacity : 1
     scale: idSwitchPress.scale
     activeFocusOnTab: !root.disabled
 

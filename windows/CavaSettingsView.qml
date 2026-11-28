@@ -6,22 +6,56 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
+    key: "cava"
+    title: qsTr("Cava")
 
-    spacing: Globals.spacing
+    SettingsLabel {
+        id: idStyleSearch
+
+        section: root
+        text: qsTr("Style")
+    }
+
+    SettingsLabel {
+        id: idSensitivitySearch
+
+        section: root
+        text: qsTr("Sensitivity")
+    }
+
+    SettingsLabel {
+        id: idAutoSensitivitySearch
+
+        section: root
+        text: qsTr("Auto sensitivity")
+    }
+
+    SettingsLabel {
+        id: idBarsSearch
+
+        section: root
+        text: qsTr("Bars")
+    }
+
+    SettingsLabel {
+        id: idMaxHeightSearch
+
+        section: root
+        text: qsTr("Max height")
+    }
 
     Dropdown {
         id: idCavaStyleDropdown
 
         Layout.fillWidth: true
 
-        visible: SettingsFilter.matches(root.filter, qsTr("Style"))
+        visible: idStyleSearch.shown
         options: CavaService.styleNames
         currentIndex: CavaService.styleMode
-        accessibleName: qsTr("Style")
+        accessibleName: idStyleSearch.text
         onSelected: index => CavaService.setStyleMode(index)
     }
 
@@ -31,7 +65,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: Globals.hairlineHeight
 
-        visible: !SettingsFilter.filtering(root.filter)
+        visible: !root.filtering
         color: Colors.border
     }
 
@@ -40,8 +74,8 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: SettingsFilter.matches(root.filter, qsTr("Sensitivity"))
-        label: qsTr("Sensitivity")
+        visible: idSensitivitySearch.shown
+        label: idSensitivitySearch.text
         from: CavaService.minSensitivity
         to: CavaService.maxSensitivity
         stepSize: 50
@@ -55,7 +89,7 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: SettingsFilter.matches(root.filter, qsTr("Auto sensitivity"))
+        visible: idAutoSensitivitySearch.shown
         spacing: Globals.rowSpacing
 
         Text {
@@ -66,7 +100,7 @@ ColumnLayout {
 
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: qsTr("Auto sensitivity")
+            text: idAutoSensitivitySearch.text
             color: Colors.text
 
             font {
@@ -81,7 +115,7 @@ ColumnLayout {
             Layout.alignment: Qt.AlignVCenter
 
             checked: CavaService.autoSensitivity
-            accessibleName: qsTr("Auto sensitivity")
+            accessibleName: idAutoSensitivitySearch.text
             onToggled: CavaService.autoSensitivity = !CavaService.autoSensitivity
         }
     }
@@ -91,7 +125,7 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: SettingsFilter.matches(root.filter, qsTr("Bars"))
+        visible: idBarsSearch.shown
         spacing: Globals.rowSpacing
 
         Text {
@@ -102,7 +136,7 @@ ColumnLayout {
 
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: qsTr("Bars")
+            text: idBarsSearch.text
             color: Colors.text
 
             font {
@@ -167,8 +201,8 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: SettingsFilter.matches(root.filter, qsTr("Max height"))
-        label: qsTr("Max height")
+        visible: idMaxHeightSearch.shown
+        label: idMaxHeightSearch.text
         from: CavaService.minMaxHeight
         to: CavaService.maxMaxHeight
         stepSize: 1

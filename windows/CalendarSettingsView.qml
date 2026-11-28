@@ -6,17 +6,36 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
     property bool showZones: true
 
-    readonly property bool zonesRelevant: SettingsFilter.matches(root.filter, qsTr("World clock"))
-        || SettingsFilter.matches(root.filter, qsTr("Zones"))
-    readonly property bool feedsRelevant: SettingsFilter.matches(root.filter, qsTr("Feeds"))
+    readonly property bool zonesRelevant: idWorldClockSearch.shown || idZonesSearch.shown
 
-    spacing: Globals.spacing
+    key: "calendar"
+    title: qsTr("Calendar")
+
+    SettingsLabel {
+        id: idWorldClockSearch
+
+        section: root
+        text: qsTr("World clock")
+    }
+
+    SettingsLabel {
+        id: idZonesSearch
+
+        section: root
+        text: qsTr("Zones")
+    }
+
+    SettingsLabel {
+        id: idFeedsSearch
+
+        section: root
+        text: qsTr("Feeds")
+    }
 
     WorldClockEditor {
         id: idZoneEditor
@@ -32,7 +51,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: Globals.hairlineHeight
 
-        visible: root.showZones && root.zonesRelevant && root.feedsRelevant
+        visible: root.showZones && root.zonesRelevant && idFeedsSearch.shown
         color: Colors.border
     }
 
@@ -41,7 +60,7 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: root.feedsRelevant
+        visible: idFeedsSearch.shown
         textFormat: Text.PlainText
         text: qsTr("Unticking a calendar repolls without it.")
         color: Colors.textSubtle
@@ -57,7 +76,7 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: root.feedsRelevant
+        visible: idFeedsSearch.shown
         spacing: Globals.listSpacing
 
         Repeater {

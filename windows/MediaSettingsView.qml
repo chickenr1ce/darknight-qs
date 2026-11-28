@@ -6,15 +6,11 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
-
-    readonly property bool appsRelevant: SettingsFilter.matches(root.filter, qsTr("Player"))
-        || SettingsFilter.matches(root.filter, qsTr("Apps"))
-    readonly property bool preferredRelevant: root.appsRelevant
-        || SettingsFilter.matches(root.filter, qsTr("Preferred player"))
+    readonly property bool appsRelevant: idPlayerSearch.shown || idAppsSearch.shown
+    readonly property bool preferredRelevant: root.appsRelevant || idPreferredSearch.shown
     readonly property var preferredChoices: MprisPlayers.seenPlayers.filter(player => player.allowed)
     readonly property var preferredOptions: [qsTr("Auto")].concat(root.preferredChoices.map(player => player.label !== "" ? player.label : player.key))
     readonly property int preferredIndex: {
@@ -25,7 +21,29 @@ ColumnLayout {
         return index === -1 ? 0 : index + 1;
     }
 
-    spacing: Globals.spacing
+    key: "media"
+    title: qsTr("Media")
+
+    SettingsLabel {
+        id: idPlayerSearch
+
+        section: root
+        text: qsTr("Player")
+    }
+
+    SettingsLabel {
+        id: idAppsSearch
+
+        section: root
+        text: qsTr("Apps")
+    }
+
+    SettingsLabel {
+        id: idPreferredSearch
+
+        section: root
+        text: qsTr("Preferred player")
+    }
 
     RowLayout {
         id: idPreferredRow
@@ -44,7 +62,7 @@ ColumnLayout {
 
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: qsTr("Preferred player")
+            text: idPreferredSearch.text
             color: Colors.text
 
             font {
@@ -60,7 +78,7 @@ ColumnLayout {
 
             options: root.preferredOptions
             currentIndex: root.preferredIndex
-            accessibleName: qsTr("Preferred player")
+            accessibleName: idPreferredSearch.text
             onSelected: index => root.selectPreferred(index)
         }
     }
@@ -111,10 +129,17 @@ ColumnLayout {
 
             required property var modelData
 
-            visible: root.appsRelevant || SettingsFilter.matches(root.filter, modelData.label)
-            label: modelData.label !== "" ? modelData.label : modelData.key
-            value: modelData.allowed
-            onToggled: MprisPlayers.setAllowed(modelData.key, modelData.label, !modelData.allowed)
+            visible: root.appsRelevant || idMediaAppSearch.shown
+            label: idMediaAppRow.modelData.label !== "" ? idMediaAppRow.modelData.label : idMediaAppRow.modelData.key
+            value: idMediaAppRow.modelData.allowed
+            onToggled: MprisPlayers.setAllowed(idMediaAppRow.modelData.key, idMediaAppRow.modelData.label, !idMediaAppRow.modelData.allowed)
+
+            SettingsLabel {
+                id: idMediaAppSearch
+
+                section: root
+                text: idMediaAppRow.modelData.label
+            }
         }
     }
 

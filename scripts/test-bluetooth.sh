@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Headless gate for the Bluetooth module.
 #   1. structure: the service owns the adapter, the panel joins the one-panel
-#      registry, the bar module and settings section are registered, and only
+#      registry, the bar module is registered, the settings view declares its section, and only
 #      the service imports Quickshell.Bluetooth;
 #   2. node runs of the shipped BluetoothLogic.js through tests/qmljs.js.
 set -euo pipefail
@@ -20,8 +20,8 @@ grep -q 'BluetoothService.panelState' "$ROOT/services/Panels.qml" \
     || fail "Panels does not hold BluetoothService.panelState"
 grep -q 'key: "bluetooth"' "$ROOT/services/BarVisibilityService.qml" \
     || fail "the bluetooth module is missing from BarVisibilityService.modules"
-grep -q 'key: "bluetooth"' "$ROOT/services/SettingsService.qml" \
-    || fail "the bluetooth section is missing from SettingsService.sectionRegistry"
+grep -q 'key: "bluetooth"' "$ROOT/windows/BluetoothSettingsView.qml" \
+    || fail "BluetoothSettingsView does not declare the bluetooth section"
 grep -q 'key: "bluetooth"' "$ROOT/shell.qml" \
     || fail "shell.qml has no bluetooth BarSlot"
 OWNERS="$(grep -rln --include='*.qml' '^import Quickshell.Bluetooth' "$ROOT/modules" "$ROOT/windows" "$ROOT/services" "$ROOT/components" "$ROOT/shell.qml" || true)"

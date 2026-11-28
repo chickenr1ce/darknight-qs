@@ -9,12 +9,12 @@
 #      the forbidden subprocess and token reads, the persisted file names, and
 #      the palette boundary;
 #   2. node runs of the shipped pure parsing plus mapping helpers
-#      (fastfetch JSON, uptime format, /proc samples, MPRIS repeat cycle,
-#      MPRIS progress and seek, MPRIS volume sync, sink volume percent,
+#      (fastfetch JSON, uptime format, /proc samples, sink volume percent,
 #      Open-Meteo JSON, temperature plus rain format, WMO code mapping,
-#      weather staleness). These load the
-#      real *Logic.js / *Parsers.js modules through tests/qmljs.js, so a change
-#      to the source is exercised directly; no mirror to keep in step.
+#      weather staleness). The MPRIS checks live in scripts/test-media.sh.
+#      These load the real *Logic.js / *Parsers.js modules through
+#      tests/qmljs.js, so a change to the source is exercised directly; no
+#      mirror to keep in step.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -84,179 +84,6 @@ fi
 if grep -qE 'audio\.volume *=' "$ROOT/modules/Audio.qml"; then
     fail "the bar Audio module still carries the inline wheel math"
 fi
-
-# --- 5. the player app filter persists and its mapping lives in MprisLogic.js ---
-MPLAYERS="$ROOT/services/MprisPlayers.qml"
-grep -q 'name: "mpris-players"' "$MPLAYERS" \
-    || fail "MprisPlayers does not persist the app filter"
-grep -q 'import "MprisLogic.js" as MprisLogic' "$MPLAYERS" \
-    || fail "MprisPlayers does not import MprisLogic.js"
-
-node - "$ROOT/tests/qmljs.js" "$ROOT/services/MprisLogic.js" <<'NODEEOF'
-// MprisLogic.playerKey lowercases and drops a .instance suffix;
-// defaultAllowed hides the browser seed by exact token or substring;
-// parseApps reads the persisted app map; sameApps compares label plus allowed;
-// mergeApps keeps in-memory entries the file does not know; formatTime renders
-// m:ss clamped at zero; nextLoopState cycles None -> Playlist -> Track -> None;
-// progress/hasProgress/seekOffset are the single playback derivation the
-// dashboard and lock screen share;
-// syncedPlayerFor matches a playback stream to an allowlisted player.
-const qmljs = require(process.argv[2]);
-const check = qmljs.checker('dashboard-data');
-const mpris = qmljs.load(process.argv[3]);
-
-const STATES = { None: 0, Track: 1, Playlist: 2 };
-const key = (desktopEntry, identity, dbusName) => mpris.playerKey({ desktopEntry, identity, dbusName });
-check('filter/key-desktop', key('Spotify', 'Spotify', ''), 'spotify');
-check('filter/key-identity', key('', 'Mozilla firefox', ''), 'mozilla firefox');
-check('filter/key-instance', key('', '', 'org.mpris.MediaPlayer2.firefox.instance_1_50'), 'org.mpris.mediaplayer2.firefox');
-check('filter/key-null', mpris.playerKey(null), '');
-
-check('filter/spotify', mpris.defaultAllowed('spotify'), true);
-check('filter/firefox', mpris.defaultAllowed('firefox'), false);
-check('filter/firefox-identity', mpris.defaultAllowed('mozilla firefox'), false);
-check('filter/zen', mpris.defaultAllowed('zen'), false);
-check('filter/zen-partial', mpris.defaultAllowed('citizen'), true);
-check('filter/vlc', mpris.defaultAllowed('vlc'), true);
-
-check('filter/parse-malformed', mpris.parseApps('{ not json'), {});
-check('filter/parse-empty', mpris.parseApps('{"apps": {}}'), {});
-check('filter/parse-label-fallback',
-      mpris.parseApps('{"apps": {"firefox": {"allowed": false}}}')["firefox"],
-      { label: 'firefox', allowed: false });
-check('filter/parse-strict-allowed',
-      mpris.parseApps('{"apps": {"vlc": {"label": "VLC", "allowed": 0}}}')["vlc"]["allowed"], true);
-check('filter/merge-keeps-current',
-      Object.keys(mpris.mergeApps(
-          mpris.parseApps('{"apps": {"firefox": {"label": "Mozilla firefox", "allowed": false}}}'),
-          { spotify: { label: 'Spotify', allowed: true } })).sort(),
-      ['firefox', 'spotify']);
-check('filter/merge-stored-wins',
-      mpris.mergeApps(
-          mpris.parseApps('{"apps": {"firefox": {"label": "Mozilla firefox", "allowed": false}}}'),
-          { firefox: { label: 'old', allowed: true } })["firefox"]["allowed"],
-      false);
-check('filter/same-apps', mpris.sameApps({ a: { label: 'A', allowed: true } }, { a: { label: 'A', allowed: 1 } }), true);
-check('filter/same-apps-allowed', mpris.sameApps({ a: { label: 'A', allowed: false } }, { a: { label: 'A', allowed: true } }), false);
-check('filter/same-apps-label', mpris.sameApps({ a: { label: 'A', allowed: true } }, { a: { label: 'B', allowed: true } }), false);
-check('filter/same-apps-keys', mpris.sameApps({ a: { label: 'A', allowed: true } }, {}), false);
-
-const ctld = { dbusName: 'org.mpris.MediaPlayer2.playerctld', identity: 'Spotify' };
-const spot = { dbusName: 'org.mpris.MediaPlayer2.spotify', identity: 'Spotify', desktopEntry: 'spotify' };
-check('proxy/playerctld', mpris.isProxy(ctld), true);
-check('proxy/mixed-case', mpris.isProxy({ dbusName: 'org.mpris.MediaPlayer2.PlayerCtld' }), true);
-check('proxy/real', mpris.isProxy(spot), false);
-check('proxy/null', mpris.isProxy(null), false);
-check('proxy/real-players', mpris.realPlayers([ctld, spot]).map(p => p.dbusName), ['org.mpris.MediaPlayer2.spotify']);
-check('proxy/real-players-null', mpris.realPlayers(null), []);
-check('proxy/sync-skips-proxy',
-      mpris.syncedPlayerFor({ isStream: true, properties: { 'application.name': 'Spotify' } }, [ctld, spot]).dbusName,
-      'org.mpris.MediaPlayer2.spotify');
-
-check('preferred/parse', mpris.parsePreferred('{"apps": {}, "preferred": " Spotify "}'), 'spotify');
-check('preferred/parse-missing', mpris.parsePreferred('{"apps": {}}'), '');
-check('preferred/parse-malformed', mpris.parsePreferred('{ not json'), '');
-check('preferred/parse-non-string', mpris.parsePreferred('{"preferred": 3}'), '');
-check('pick/preferred-wins', mpris.pickIndex(['vlc', 'discord', 'spotify'], 'spotify', 1, false), 2);
-check('pick/manual-holds', mpris.pickIndex(['vlc', 'discord', 'spotify'], 'spotify', 1, true), 1);
-check('pick/manual-gone-preferred', mpris.pickIndex(['vlc', 'spotify'], 'spotify', -1, true), 1);
-check('pick/second-instance-kept', mpris.pickIndex(['firefox', 'firefox'], 'firefox', 1, false), 1);
-check('pick/preferred-absent-keeps-current', mpris.pickIndex(['vlc', 'discord'], 'spotify', 1, false), 1);
-check('pick/auto-keeps-current', mpris.pickIndex(['vlc', 'spotify'], '', 1, false), 1);
-check('pick/current-gone', mpris.pickIndex(['vlc', 'spotify'], '', -1, false), 0);
-check('pick/current-out-of-range', mpris.pickIndex(['vlc'], '', 3, false), 0);
-check('pick/empty', mpris.pickIndex([], 'spotify', 2, false), 0);
-
-check('repeat/none', mpris.nextLoopState(0, STATES), 2);
-check('repeat/playlist', mpris.nextLoopState(2, STATES), 1);
-check('repeat/track', mpris.nextLoopState(1, STATES), 0);
-check('repeat/cycle', [0, 2, 1].map(v => mpris.nextLoopState(v, STATES)), [2, 1, 0]);
-
-check('time/zero', mpris.formatTime(0), '0:00');
-check('time/seconds', mpris.formatTime(74), '1:14');
-check('time/pad', mpris.formatTime(65), '1:05');
-check('time/negative', mpris.formatTime(-5), '0:00');
-check('time/long', mpris.formatTime(3725), '62:05');
-
-// progress is the single playback rule: a player without length support, a
-// zero or negative length, or a non-finite sample reads empty, and an
-// overshoot pins to full. hasProgress is the same guard on its own, so a view
-// can hide a track it cannot fill.
-check('progress/mid', mpris.progress(30, 120, true), 0.25);
-check('progress/start', mpris.progress(0, 120, true), 0);
-check('progress/full', mpris.progress(120, 120, true), 1);
-check('progress/past-end', mpris.progress(150, 120, true), 1);
-check('progress/negative', mpris.progress(-5, 120, true), 0);
-check('progress/no-length-support', mpris.progress(30, 120, false), 0);
-check('progress/zero-length', mpris.progress(30, 0, true), 0);
-check('progress/nan-position', mpris.progress(NaN, 120, true), 0);
-check('progress/nan-length', mpris.progress(30, NaN, true), 0);
-check('progress/inf-length', mpris.progress(30, Infinity, true), 0);
-
-check('has-progress/yes', mpris.hasProgress(120, true), true);
-check('has-progress/no-length-support', mpris.hasProgress(120, false), false);
-check('has-progress/zero', mpris.hasProgress(0, true), false);
-check('has-progress/negative', mpris.hasProgress(-1, true), false);
-check('has-progress/nan', mpris.hasProgress(NaN, true), false);
-check('has-progress/inf', mpris.hasProgress(Infinity, true), false);
-
-// seekOffset is the relative offset MprisPlayer.seek() takes: the target
-// position minus the current one, with the ratio clamped to the track.
-check('seek/mid', mpris.seekOffset(0.5, 120, 30), 30);
-check('seek/back', mpris.seekOffset(0.25, 120, 60), -30);
-check('seek/clamp-high', mpris.seekOffset(1.4, 120, 30), 90);
-check('seek/clamp-low', mpris.seekOffset(-0.5, 120, 30), -30);
-check('seek/zero-length', mpris.seekOffset(0.5, 0, 0), 0);
-check('seek/negative-length', mpris.seekOffset(0.5, -120, 30), 0);
-check('seek/inf-length', mpris.seekOffset(0.5, Infinity, 30), 0);
-check('seek/nan-ratio', mpris.seekOffset(NaN, 120, 30), 0);
-check('seek/nan-length', mpris.seekOffset(0.5, NaN, 30), 0);
-check('seek/nan-position', mpris.seekOffset(0.5, 120, NaN), 0);
-
-// syncedPlayerFor is the app-stream slider's second write: a stream matches a
-// player only when both resolve to the same allowlisted key, so Spotify (whose
-// MPRIS volume is its output stream volume) matches and a browser or mpv
-// (whose MPRIS volume is a separate element volume) never does. The stream key
-// reads application.name, then the process binary, then the node name, and the
-// player key is playerKey. Only a stream node is a candidate, so a sink reads
-// null even when it is named like an allowlisted app.
-const SYNC_STREAM = { id: 80, name: 'spotify', isStream: true, properties: {
-    'media.class': 'Stream/Output/Audio',
-    'application.name': 'spotify',
-    'application.process.binary': 'spotify',
-    'media.name': 'Spotify'
-} };
-const FIREFOX_STREAM = { id: 71, name: 'Firefox', isStream: true, properties: {
-    'media.class': 'Stream/Output/Audio',
-    'application.name': 'Firefox',
-    'application.process.binary': 'firefox',
-    'media.name': 'Home / X'
-} };
-const SYNC_PLAYER = { desktopEntry: 'spotify', identity: 'Spotify', dbusName: 'org.mpris.MediaPlayer2.spotify' };
-const FIREFOX_PLAYER = { desktopEntry: 'firefox', identity: 'Mozilla Firefox', dbusName: 'org.mpris.MediaPlayer2.firefox.instance_1_50' };
-
-check('sync/spotify', mpris.syncedPlayerFor(SYNC_STREAM, [SYNC_PLAYER]), SYNC_PLAYER);
-check('sync/case-insensitive', mpris.syncedPlayerFor({ isStream: true, properties: { 'application.name': 'SPOTIFY' } }, [SYNC_PLAYER]), SYNC_PLAYER);
-check('sync/binary-fallback', mpris.syncedPlayerFor({ isStream: true, properties: { 'application.process.binary': 'spotify' } }, [SYNC_PLAYER]), SYNC_PLAYER);
-check('sync/node-name-fallback', mpris.syncedPlayerFor({ isStream: true, name: 'spotify', properties: {} }, [SYNC_PLAYER]), SYNC_PLAYER);
-check('sync/skips-null-player', mpris.syncedPlayerFor(SYNC_STREAM, [null, SYNC_PLAYER]), SYNC_PLAYER);
-check('sync/skips-other-player', mpris.syncedPlayerFor(SYNC_STREAM, [FIREFOX_PLAYER, SYNC_PLAYER]), SYNC_PLAYER);
-check('sync/firefox', mpris.syncedPlayerFor(FIREFOX_STREAM, [FIREFOX_PLAYER]), null);
-check('sync/mpv', mpris.syncedPlayerFor({ isStream: true, properties: { 'application.name': 'mpv' } }, [{ desktopEntry: 'mpv', identity: 'mpv' }]), null);
-check('sync/no-player', mpris.syncedPlayerFor(SYNC_STREAM, [FIREFOX_PLAYER]), null);
-check('sync/no-players', mpris.syncedPlayerFor(SYNC_STREAM, []), null);
-check('sync/null-players', mpris.syncedPlayerFor(SYNC_STREAM, null), null);
-check('sync/no-name', mpris.syncedPlayerFor({ isStream: true, properties: {} }, [SYNC_PLAYER]), null);
-check('sync/sink', mpris.syncedPlayerFor({ isSink: true, isStream: false, audio: {}, name: 'alsa_output.pci-0000_28_00.1.hdmi-stereo', properties: { 'media.class': 'Audio/Sink' } }, [SYNC_PLAYER]), null);
-check('sync/sink-named-spotify', mpris.syncedPlayerFor({ isSink: true, isStream: false, audio: {}, name: 'spotify', properties: { 'application.name': 'spotify' } }, [SYNC_PLAYER]), null);
-check('sync/null-node', mpris.syncedPlayerFor(null, [SYNC_PLAYER]), null);
-check('sync/null-both', mpris.syncedPlayerFor(null, null), null);
-const FLATPAK_PLAYER = { desktopEntry: 'com.spotify.Client', identity: 'Spotify', dbusName: 'org.mpris.MediaPlayer2.spotify' };
-check('sync/flatpak', mpris.syncedPlayerFor(SYNC_STREAM, [FLATPAK_PLAYER]), FLATPAK_PLAYER);
-const BUS_ONLY_PLAYER = { dbusName: 'org.mpris.MediaPlayer2.spotify.instance123' };
-check('sync/dbus-name', mpris.syncedPlayerFor(SYNC_STREAM, [BUS_ONLY_PLAYER]), BUS_ONLY_PLAYER);
-check('sync/ncspot', mpris.syncedPlayerFor({ isStream: true, properties: { 'application.name': 'ncspot' } }, [{ desktopEntry: 'ncspot', identity: 'ncspot', dbusName: 'org.mpris.MediaPlayer2.ncspot' }]), null);
-NODEEOF
 
 SSVC="$ROOT/services/SpotifyService.qml"
 grep -q 'import "SpotifyLogic.js" as SpotifyLogic' "$SSVC" \
@@ -473,6 +300,20 @@ check('index/no-match', al.indexOfKey([{ key: 'pebble' }, { key: 'jade' }], 'hdm
 check('index/empty', al.indexOfKey([], 'pebble'), -1);
 check('index/duplicate-first', al.indexOfKey([{ key: 'pebble', order: 1 }, { key: 'pebble', order: 2 }], 'pebble'), 0);
 check('index/null-entry', al.indexOfKey([null, { key: 'pebble' }], 'pebble'), 1);
+
+// nextSinkIndex is the bar's sink cycle step: the entry after the default,
+// wrapping; no default starts at the first; empty or a lone default sink
+// means no switch (-1).
+const isDef = entry => entry.isDefault === true;
+const sink = (...flags) => flags.map(f => ({ isDefault: f }));
+check('cycle/empty', al.nextSinkIndex([], isDef), -1);
+check('cycle/null-list', al.nextSinkIndex(null, isDef), -1);
+check('cycle/no-default', al.nextSinkIndex(sink(false, false), isDef), 0);
+check('cycle/advance', al.nextSinkIndex(sink(true, false, false), isDef), 1);
+check('cycle/middle', al.nextSinkIndex(sink(false, true, false), isDef), 2);
+check('cycle/wraparound', al.nextSinkIndex(sink(false, false, true), isDef), 0);
+check('cycle/single-default', al.nextSinkIndex(sink(true), isDef), -1);
+check('cycle/single-not-default', al.nextSinkIndex(sink(false), isDef), 0);
 NODEEOF
 
 # --- 7b. weather plus spotify pure logic: node runs of the shipped modules ---

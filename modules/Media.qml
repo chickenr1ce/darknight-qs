@@ -18,22 +18,12 @@ ModuleBox {
     visible: BarVisibilityService.isVisible("media") && Globals.onPrimaryMonitor(root.monitorName) && activePlayer !== null
 
     onClicked: mouse => {
-        if (!root.activePlayer)
-            return;
-        if (mouse.button === Qt.RightButton) {
-            if (root.activePlayer.canGoNext)
-                root.activePlayer.next();
-            return;
-        }
-        if (mouse.button === Qt.MiddleButton) {
-            if (root.activePlayer.canGoPrevious)
-                root.activePlayer.previous();
-            return;
-        }
-        if (root.activePlayer.togglePlaying)
-            root.activePlayer.togglePlaying();
-        else if (root.activePlayer.playPause)
-            root.activePlayer.playPause();
+        if (mouse.button === Qt.RightButton)
+            MprisPlayers.next();
+        else if (mouse.button === Qt.MiddleButton)
+            MprisPlayers.previous();
+        else
+            MprisPlayers.playPause();
     }
 
     onWheelMoved: wheel => {

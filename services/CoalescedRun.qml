@@ -27,6 +27,7 @@ QtObject {
     property var state: CoalescedRunLogic.initial()
     property int launchSeq: 0
     property bool exitSeen: false
+    property int closedSeq: 0
 
     // The wrapper's own exit witness. onExited marks the launch as closed by
     // the service; a running-false with no witness defers a check that closes
@@ -110,11 +111,12 @@ QtObject {
     }
 
     function checkLaunch(seq: int) {
-        if (seq !== root.launchSeq || root.exitSeen || !root.running)
+        if (seq !== root.launchSeq || seq === root.closedSeq || root.exitSeen || !root.running)
             return;
         if (root.process !== null && root.process.running)
             return;
         console.warn("CoalescedRun: launch never ran and never exited; finishing it");
+        root.closedSeq = seq;
         root.finished(false);
     }
 }

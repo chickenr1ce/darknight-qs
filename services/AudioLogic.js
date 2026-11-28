@@ -128,6 +128,24 @@ function indexOfKey(entries, key) {
     return -1;
 }
 
+// The sink the cycle switches to: the entry after the default, wrapping. No
+// default starts at the first entry. -1 means no switch (empty list, or the
+// next entry is already the default, as with a single sink).
+function nextSinkIndex(sinks, isDefault) {
+    const list = sinks || [];
+    if (list.length === 0)
+        return -1;
+    let current = -1;
+    for (let i = 0; i < list.length; i++) {
+        if (isDefault(list[i])) {
+            current = i;
+            break;
+        }
+    }
+    const next = (current + 1) % list.length;
+    return isDefault(list[next]) ? -1 : next;
+}
+
 function percentForVolume(volume) {
     const value = Number(volume);
     if (isNaN(value))

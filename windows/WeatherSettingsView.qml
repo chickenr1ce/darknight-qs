@@ -6,16 +6,28 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
+    key: "weather"
+    title: qsTr("Weather")
 
-    spacing: Globals.spacing
+    SettingsLabel {
+        id: idCitySearch
+
+        section: root
+        text: qsTr("City")
+    }
+
+    SettingsLabel {
+        id: idLocationSearch
+
+        section: root
+        text: qsTr("Location")
+    }
 
     function matchesLocation(): bool {
-        return SettingsFilter.matches(root.filter, qsTr("City"))
-            || SettingsFilter.matches(root.filter, qsTr("Location"));
+        return idCitySearch.shown || idLocationSearch.shown;
     }
 
     RowLayout {
@@ -23,7 +35,7 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: SettingsFilter.matches(root.filter, qsTr("City"))
+        visible: idCitySearch.shown
         spacing: Globals.rowSpacing
 
         Text {
@@ -35,7 +47,7 @@ ColumnLayout {
 
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: qsTr("City")
+            text: idCitySearch.text
             color: Colors.text
 
             font {

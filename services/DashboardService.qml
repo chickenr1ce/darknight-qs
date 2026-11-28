@@ -89,14 +89,7 @@ Singleton {
 
         function settings(section: string): string {
             const safe = /^[a-z0-9-]{1,32}$/.test(section) ? section : "?";
-            const registry = SettingsService.sectionRegistry;
-            let known = false;
-            for (let i = 0; i < registry.length; i++) {
-                if (registry[i].key === section) {
-                    known = true;
-                    break;
-                }
-            }
+            const known = SettingsService.sectionKeys.includes(section);
             if (!known)
                 return "error: no section " + safe;
             const screen = MonitorService.focusedScreen();

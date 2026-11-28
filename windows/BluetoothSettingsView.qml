@@ -6,41 +6,64 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
     property string forgetArmed: ""
 
     readonly property real forgetWidth: {
         const font = idActionFont.font;
         return font ? Math.max(idActionFont.advanceWidth(qsTr("Forget")), idActionFont.advanceWidth(qsTr("Confirm"))) + 2 * Globals.pillHPadding : 0;
     }
+    readonly property var deviceLabels: BluetoothService.pairedDevices.map(device => BluetoothService.label(device))
+    readonly property bool pairedRelevant: idPairedSearch.shown
+    readonly property bool anyPairedShown: root.pairedRelevant || idDevicesSearch.shown
 
-    readonly property bool powerRelevant: SettingsFilter.matches(root.filter, qsTr("Power"))
-    readonly property bool discoverableRelevant: SettingsFilter.matches(root.filter, qsTr("Discoverable"))
-    readonly property bool deviceNameRelevant: SettingsFilter.matches(root.filter, qsTr("Device name in bar"))
-    readonly property bool pairedRelevant: SettingsFilter.matches(root.filter, qsTr("Paired devices"))
-    readonly property bool anyPairedShown: {
-        if (root.pairedRelevant)
-            return true;
-        const devices = BluetoothService.pairedDevices;
-        for (let i = 0; i < devices.length; i++) {
-            if (SettingsFilter.matches(root.filter, BluetoothService.label(devices[i])))
-                return true;
-        }
-        return false;
+    key: "bluetooth"
+    title: qsTr("Bluetooth")
+
+    SettingsLabel {
+        id: idPowerSearch
+
+        section: root
+        text: qsTr("Power")
     }
 
-    spacing: Globals.spacing
+    SettingsLabel {
+        id: idDiscoverableSearch
+
+        section: root
+        text: qsTr("Discoverable")
+    }
+
+    SettingsLabel {
+        id: idDeviceNameSearch
+
+        section: root
+        text: qsTr("Device name in bar")
+    }
+
+    SettingsLabel {
+        id: idPairedSearch
+
+        section: root
+        text: qsTr("Paired devices")
+    }
+
+    SettingsLabel {
+        id: idDevicesSearch
+
+        section: root
+        items: root.deviceLabels
+    }
 
     SettingsToggleRow {
         id: idPowerRow
 
         Layout.fillWidth: true
 
-        visible: root.powerRelevant
-        label: qsTr("Power")
+        visible: idPowerSearch.shown
+        label: idPowerSearch.text
         hint: !BluetoothService.available || BluetoothService.blocked
             ? BluetoothService.stateText
             : qsTr("Turn the Bluetooth adapter on or off. Right-clicking the bar icon does the same.")
@@ -54,8 +77,8 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: root.discoverableRelevant
-        label: qsTr("Discoverable")
+        visible: idDiscoverableSearch.shown
+        label: idDiscoverableSearch.text
         hint: qsTr("Let other devices find this computer while Bluetooth is on.")
         value: BluetoothService.discoverable
         locked: !BluetoothService.enabled
@@ -67,8 +90,8 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: root.deviceNameRelevant
-        label: qsTr("Device name in bar")
+        visible: idDeviceNameSearch.shown
+        label: idDeviceNameSearch.text
         hint: qsTr("Show the connected device's name beside the Bluetooth icon.")
         value: BluetoothService.showDeviceName
         onToggled: BluetoothService.setShowDeviceName(!BluetoothService.showDeviceName)
@@ -81,7 +104,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
 
         visible: root.anyPairedShown
-        text: qsTr("Paired devices")
+        text: idPairedSearch.text
     }
 
     ColumnLayout {
@@ -103,11 +126,12 @@ ColumnLayout {
                 Layout.fillWidth: true
 
                 required property var modelData
+                required property int index
 
                 readonly property bool armed: root.forgetArmed !== "" && idPairedRow.device !== null && root.forgetArmed === idPairedRow.device.address
 
                 device: idPairedRow.modelData
-                visible: root.pairedRelevant || SettingsFilter.matches(root.filter, idPairedRow.deviceLabel)
+                visible: root.pairedRelevant || idDevicesSearch.shownAt(idPairedRow.index)
                 actionText: idPairedRow.armed ? qsTr("Confirm") : qsTr("Forget")
                 actionWidth: root.forgetWidth
                 actionHighlighted: idPairedRow.armed

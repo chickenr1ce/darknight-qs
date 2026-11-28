@@ -6,12 +6,11 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
-
-    spacing: Globals.spacing
+    key: "theme"
+    title: qsTr("Theme")
 
     Repeater {
         id: idThemeList
@@ -29,11 +28,25 @@ ColumnLayout {
             readonly property string themeLabel: modelData ? modelData.displayName : ""
             readonly property var themeSwatches: modelData ? modelData.swatches : []
 
-            visible: SettingsFilter.matches(root.filter, idThemeRow.themeLabel) || SettingsFilter.matches(root.filter, idThemeRow.themeName)
+            visible: idThemeLabelSearch.shown || idThemeNameSearch.shown
             text: idThemeRow.themeLabel
             trailingWidth: idThemeSwatches.width
             active: idThemeRow.themeName === ThemeService.activeTheme
             onClicked: ThemeService.selectTheme(idThemeRow.themeName)
+
+            SettingsLabel {
+                id: idThemeLabelSearch
+
+                section: root
+                text: idThemeRow.themeLabel
+            }
+
+            SettingsLabel {
+                id: idThemeNameSearch
+
+                section: root
+                text: idThemeRow.themeName
+            }
 
             Row {
                 id: idThemeSwatches

@@ -6,23 +6,33 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
+    key: "notifications"
+    title: qsTr("Notifications")
 
-    readonly property bool dndRelevant: SettingsFilter.matches(root.filter, qsTr("Do not disturb"))
-        || SettingsFilter.matches(root.filter, qsTr("DND"))
+    SettingsLabel {
+        id: idDndSearch
 
-    spacing: Globals.spacing
+        section: root
+        text: qsTr("Do not disturb")
+    }
+
+    SettingsLabel {
+        id: idDndAliasSearch
+
+        section: root
+        text: qsTr("DND")
+    }
 
     SettingsToggleRow {
         id: idDndRow
 
         Layout.fillWidth: true
 
-        visible: root.dndRelevant
-        label: qsTr("Do not disturb")
+        visible: idDndSearch.shown || idDndAliasSearch.shown
+        label: idDndSearch.text
         hint: qsTr("Mirrors the notification center; toasts stay quiet while on.")
         value: NotificationServer.dndEnabled
         onToggled: NotificationServer.toggleDnd()

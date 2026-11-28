@@ -8,7 +8,7 @@ import "../components"
 // arm the row it labels, and Return/Enter must confirm the armed row. The bar
 // card itself is a PanelShell (a layer-shell window an offscreen runner cannot
 // host), so PowerCenter takes these shortcuts from this component. Wired into
-// scripts/test-panel-logic.sh.
+// scripts/test-power.sh.
 TestCase {
     id: root
 

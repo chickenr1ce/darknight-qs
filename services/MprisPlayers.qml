@@ -17,10 +17,8 @@ Singleton {
         return states;
     }
     property var apps: ({})
-    property int activeIndex: 0
     property string preferredKey: ""
-    property MprisPlayer selectedPlayer: null
-    property bool manualPick: false
+    property var selection: MprisLogic.initialSelection()
 
     readonly property var realPlayers: MprisLogic.realPlayers(Mpris.players.values)
     readonly property var playerList: root.realPlayers.filter(player => root.isAllowed(player))
@@ -45,7 +43,10 @@ Singleton {
         }
         return out;
     }
-    readonly property MprisPlayer activePlayer: playerList.length > 0 ? playerList[Math.min(activeIndex, playerList.length - 1)] : null
+    readonly property MprisPlayer activePlayer: playerList.length > 0 ? playerList[Math.min(selection.index, playerList.length - 1)] : null
+    readonly property bool canPlayPause: MprisLogic.canPlayPause(root.activePlayer)
+    readonly property bool canNext: MprisLogic.canNext(root.activePlayer)
+    readonly property bool canPrevious: MprisLogic.canPrevious(root.activePlayer)
     readonly property real progress: {
         const player = root.activePlayer;
         if (!player)
@@ -61,11 +62,8 @@ Singleton {
 
     onAppsChanged: root.saveApps()
 
-    onPlayerListChanged: root.pickPlayer()
-    onPreferredKeyChanged: {
-        root.manualPick = false;
-        root.pickPlayer();
-    }
+    onPlayerListChanged: root.applySelection("players", 0)
+    onPreferredKeyChanged: root.applySelection("preferred", 0)
 
     onActivePlayerChanged: {
         if (activePlayer) {
@@ -75,7 +73,7 @@ Singleton {
 
     Component.onCompleted: {
         root.rememberPlayers();
-        root.pickPlayer();
+        root.applySelection("players", 0);
     }
 
     function playerKey(player): string {
@@ -141,14 +139,15 @@ Singleton {
             root.apps = next;
     }
 
-    function pickPlayer(): void {
+    function applySelection(type: string, delta: int): void {
         const list = root.playerList;
-        const keys = list.map(player => root.playerKey(player));
-        const current = root.selectedPlayer ? list.indexOf(root.selectedPlayer) : -1;
-        if (current === -1)
-            root.manualPick = false;
-        root.activeIndex = MprisLogic.pickIndex(keys, root.preferredKey, current, root.manualPick);
-        root.selectedPlayer = list.length > 0 ? list[root.activeIndex] : null;
+        const event = {};
+        event["type"] = type;
+        event["ids"] = list.map(player => player.dbusName);
+        event["keys"] = list.map(player => root.playerKey(player));
+        event["preferred"] = root.preferredKey;
+        event["delta"] = delta;
+        root.selection = MprisLogic.select(root.selection, event);
     }
 
     function setPreferred(key: string): void {
@@ -208,14 +207,8 @@ Singleton {
         idAppsState.saveJson(payload);
     }
 
-    function selectPlayer(x: int) {
-        if (!playerList || playerList.length === 0) {
-            activeIndex = 0;
-            return;
-        }
-        activeIndex = (activeIndex + x + playerList.length) % playerList.length;
-        selectedPlayer = playerList[activeIndex];
-        manualPick = root.playerKey(selectedPlayer) !== preferredKey;
+    function selectPlayer(x: int): void {
+        root.applySelection("scroll", x);
     }
 
     function nextLoopState(current: int): int {
@@ -230,10 +223,26 @@ Singleton {
     }
 
     function toggleShuffle(): void {
-        const player = root.activePlayer;
-        if (!player || !player.shuffleSupported)
+        const next = MprisLogic.nextShuffle(root.activePlayer);
+        if (next === null)
             return;
-        player.shuffle = !player.shuffle;
+        root.activePlayer.shuffle = next;
+    }
+
+    function playPause(): void {
+        const method = MprisLogic.playPauseMethod(root.activePlayer);
+        if (method !== "")
+            root.activePlayer[method]();
+    }
+
+    function next(): void {
+        if (root.canNext)
+            root.activePlayer.next();
+    }
+
+    function previous(): void {
+        if (root.canPrevious)
+            root.activePlayer.previous();
     }
 
     function formatTime(seconds: real): string {

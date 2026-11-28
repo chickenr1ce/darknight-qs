@@ -6,27 +6,49 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
+    key: "layout"
+    title: qsTr("Layout")
 
-    readonly property bool barVisibilityRelevant: SettingsFilter.matches(root.filter, qsTr("Bar visibility"))
+    SettingsLabel {
+        id: idBarVisibilitySearch
 
-    spacing: Globals.spacing
+        section: root
+        text: qsTr("Bar visibility")
+    }
+
+    SettingsLabel {
+        id: idResetSearch
+
+        section: root
+        text: qsTr("Reset bar order")
+    }
 
     Repeater {
+        id: idModuleRows
+
         model: BarVisibilityService.modules
 
         delegate: SettingsToggleRow {
+            id: idModuleRow
+
             Layout.fillWidth: true
 
             required property var modelData
 
-            visible: root.barVisibilityRelevant || SettingsFilter.matches(root.filter, modelData.title)
-            label: modelData.title
-            value: BarVisibilityService.isVisible(modelData.key)
-            onToggled: BarVisibilityService.setVisible(modelData.key, !value)
+            visible: idBarVisibilitySearch.shown || idModuleSearch.shown
+            label: idModuleSearch.text
+            value: BarVisibilityService.isVisible(idModuleRow.modelData.key)
+            onToggled: BarVisibilityService.setVisible(idModuleRow.modelData.key, !value)
+
+            SettingsLabel {
+                id: idModuleSearch
+
+                section: root
+                text: idModuleRow.modelData.title
+            }
         }
     }
 
@@ -35,7 +57,7 @@ ColumnLayout {
 
         Layout.fillWidth: true
 
-        visible: root.barVisibilityRelevant || SettingsFilter.matches(root.filter, qsTr("Reset bar order"))
+        visible: idBarVisibilitySearch.shown || idResetSearch.shown
         spacing: Globals.rowSpacing
 
         Text {
@@ -46,7 +68,7 @@ ColumnLayout {
 
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: qsTr("Reset bar order")
+            text: idResetSearch.text
             color: Colors.text
 
             font {
@@ -61,7 +83,7 @@ ColumnLayout {
             Layout.alignment: Qt.AlignVCenter
 
             text: qsTr("Reset")
-            accessibleName: qsTr("Reset bar order")
+            accessibleName: idResetSearch.text
             disabled: BarLayoutService.isDefaultOrder
             onClicked: BarLayoutService.reset()
         }
@@ -73,18 +95,27 @@ ColumnLayout {
         model: BarMarginService.rows
 
         delegate: SettingsSliderRow {
+            id: idMarginRow
+
             Layout.fillWidth: true
 
             required property var modelData
 
-            visible: SettingsFilter.matches(root.filter, modelData.label)
-            label: modelData.label
-            hint: modelData.hint
+            visible: idMarginSearch.shown
+            label: idMarginSearch.text
+            hint: idMarginRow.modelData.hint
             from: 0
-            to: modelData.max
+            to: idMarginRow.modelData.max
             stepSize: 1
-            value: BarMarginService.valueFor(modelData.key)
-            onMoved: newValue => BarMarginService.setMargin(modelData.key, newValue)
+            value: BarMarginService.valueFor(idMarginRow.modelData.key)
+            onMoved: newValue => BarMarginService.setMargin(idMarginRow.modelData.key, newValue)
+
+            SettingsLabel {
+                id: idMarginSearch
+
+                section: root
+                text: idMarginRow.modelData.label
+            }
         }
     }
 }

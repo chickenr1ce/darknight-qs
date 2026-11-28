@@ -11,7 +11,7 @@ Active work lives in [`docs/dev/roadmap.md`](../dev/roadmap.md). The domain glos
 
 | # | Document | Status | Description |
 |---|---|---|---|
-| **16** | [`16-architecture-review.html`](16-architecture-review.html) | 🟢 6 of 8 done, 2 declined (branch `docs/architecture-review-16`) | 2026-10-24 architecture review at `440632f`: eight deepening cards from three independent explorers (DeepSeek V4.1 Flash, Muse Spark 1.3 Contributor, Opus 5.5), merged and re-checked against source. Top pick: card 01, lock session transitions into `LockLogic`. |
+| — | None | | Review 17 closed 2026-11-26; open work is in `docs/dev/roadmap.md`. |
 
 ---
 
@@ -37,6 +37,8 @@ inside these files still name their original `docs/plans/` locations.
 | **13** | [`archive/13-workspaces-tab-designs.html`](archive/13-workspaces-tab-designs.html) | 🟢 Implemented (archived 2026-10-24) | Dashboard Workspaces tab: round 1 narrowed to Overview grid and Monitor lanes, six options (`?variant=1a..2c`); option 1a "one row per monitor" shipped, ADR 0019. |
 | **14** | [`archive/14-audio-window-designs.html`](archive/14-audio-window-designs.html) | 🟢 Implemented (archived 2026-10-24) | Audio card on right-click of the bar's audio module: output, input, and an app mixer. Variant 1 shipped as a floating card. ADR 0020. |
 | **15** | [`archive/15-lock-screen-designs.html`](archive/15-lock-screen-designs.html), [`archive/15-lock-screen-ambient.html`](archive/15-lock-screen-ambient.html) | 🟢 Implemented (archived 2026-10-24) | Native lock screen. Five design variants, then the chosen "Ambient" card without cava plus a power menu: blurred theme wallpaper, type-to-reveal unlock card, media card, and the power subset. ADR 0022. |
+| **16** | [`archive/16-architecture-review.html`](archive/16-architecture-review.html) | 🟢 Closed (2026-11-26) | 2026-10-24 architecture review at `440632f`: eight deepening cards from three explorers. Six done (`d79df32`), two declined; the status block records why. |
+| **17** | [`archive/17-architecture-review.html`](archive/17-architecture-review.html) | 🟢 Closed (2026-11-26) | 2026-11-22 architecture review at `d526607` plus a decision ledger for every open point left by reviews 12 and 16 and the roadmap: 15 fixed, 3 partial or kept for a human, 10 declined or closed. |
 
 ---
 

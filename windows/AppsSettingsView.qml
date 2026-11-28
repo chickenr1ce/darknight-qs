@@ -7,27 +7,45 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
-
-    property string filter: ""
 
     readonly property var hiddenApps: AppService.hiddenEntries
 
-    readonly property bool appsRelevant: SettingsFilter.matches(root.filter, qsTr("Hidden"))
-        || SettingsFilter.matches(root.filter, qsTr("Launcher"))
+    readonly property bool appsRelevant: idHiddenSearch.shown || idLauncherSearch.shown
 
-    readonly property bool terminalRelevant: SettingsFilter.matches(root.filter, qsTr("Terminal"))
-        || SettingsFilter.matches(root.filter, qsTr("Launcher"))
+    readonly property bool terminalRelevant: idTerminalSearch.shown || idLauncherSearch.shown
 
-    spacing: Globals.spacing
+    key: "apps"
+    title: qsTr("Apps")
+
+    SettingsLabel {
+        id: idHiddenSearch
+
+        section: root
+        text: qsTr("Hidden")
+    }
+
+    SettingsLabel {
+        id: idLauncherSearch
+
+        section: root
+        text: qsTr("Launcher")
+    }
+
+    SettingsLabel {
+        id: idTerminalSearch
+
+        section: root
+        text: qsTr("Terminal")
+    }
 
     SettingsTextRow {
         id: idTerminalRow
 
         Layout.fillWidth: true
 
-        label: qsTr("Terminal")
+        label: idTerminalSearch.text
         hint: qsTr("Command the launcher opens Terminal apps and Run queries with, for example kitty -e.")
         value: AppService.terminalCommand
         visible: root.terminalRelevant
@@ -63,7 +81,7 @@ ColumnLayout {
 
             required property var modelData
 
-            visible: root.appsRelevant || SettingsFilter.matches(root.filter, idHiddenAppRow.modelData.name)
+            visible: root.appsRelevant || idHiddenAppSearch.shown
             spacing: Globals.rowSpacing
 
             AppIcon {
@@ -103,6 +121,13 @@ ColumnLayout {
                 text: qsTr("Unhide")
                 accessibleName: qsTr("Unhide %1").arg(idHiddenAppRow.modelData.name)
                 onClicked: AppService.unhide(idHiddenAppRow.modelData.id)
+            }
+
+            SettingsLabel {
+                id: idHiddenAppSearch
+
+                section: root
+                text: idHiddenAppRow.modelData.name
             }
         }
     }

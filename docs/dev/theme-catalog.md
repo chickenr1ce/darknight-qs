@@ -44,12 +44,12 @@ A value present but non-opaque is not skipped for a later key, because
 `parseColors` does not skip it either. A surface that lands on the background is
 stepped toward the foreground, matching the loader.
 
-`scripts/test-panel-logic.sh` runs the real `parseColors` under node against the
+`scripts/test-theme.sh` runs the real `parseColors` under node against the
 scan's output for the fixture themes and fails on any mismatch, so the two
 resolvers cannot drift.
 
 ## Changing the format
 
 The scan output is positional. A new field means updating `parseCatalog` and its
-node tests in `scripts/test-panel-logic.sh` in the same change, or the parser
+node tests in `scripts/test-theme.sh` in the same change, or the parser
 silently drops it.

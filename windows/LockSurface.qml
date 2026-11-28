@@ -571,12 +571,9 @@ Item {
                     glyphSize: root.px(Globals.fontPixelSize)
                     restColor: Colors.textSubtle
                     hoverColor: Colors.accent
-                    disabled: root.player === null || !root.player.canGoPrevious
+                    disabled: !MprisPlayers.canPrevious
                     accessibleName: qsTr("Previous")
-                    onClicked: {
-                        if (root.player && root.player.canGoPrevious)
-                            root.player.previous();
-                    }
+                    onClicked: MprisPlayers.previous()
                 }
 
                 IconButton {
@@ -586,16 +583,9 @@ Item {
                     glyphSize: root.px(Globals.fontPixelSize)
                     restColor: Colors.accent
                     hoverColor: Colors.accent
-                    disabled: root.player === null
+                    disabled: !MprisPlayers.canPlayPause
                     accessibleName: root.playing ? qsTr("Pause") : qsTr("Play")
-                    onClicked: {
-                        if (root.player === null)
-                            return;
-                        if (root.player.togglePlaying)
-                            root.player.togglePlaying();
-                        else if (root.player.playPause)
-                            root.player.playPause();
-                    }
+                    onClicked: MprisPlayers.playPause()
                 }
 
                 IconButton {
@@ -605,12 +595,9 @@ Item {
                     glyphSize: root.px(Globals.fontPixelSize)
                     restColor: Colors.textSubtle
                     hoverColor: Colors.accent
-                    disabled: root.player === null || !root.player.canGoNext
+                    disabled: !MprisPlayers.canNext
                     accessibleName: qsTr("Next")
-                    onClicked: {
-                        if (root.player && root.player.canGoNext)
-                            root.player.next();
-                    }
+                    onClicked: MprisPlayers.next()
                 }
             }
         }

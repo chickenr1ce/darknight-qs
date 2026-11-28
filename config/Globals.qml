@@ -168,6 +168,7 @@ QtObject {
 
     readonly property real pressScaleModule: 0.96
     readonly property real pressScalePill: 0.95
+    readonly property real disabledOpacity: 0.5
     readonly property real pressScaleRow: 0.985
 
     property bool reducedMotion: false

@@ -188,6 +188,26 @@ TestCase {
         mock.destroy();
     }
 
+    // A failed start and a queued request landing in one tick must close the
+    // launch once: the launch's own deferred check and the process's
+    // running-false check both target the same launchSeq.
+    function test_failedStartWithQueuedRequestClosesOnce(): void {
+        const mock = idMockProcessFactory.createObject(root);
+        root.mockProcess = mock;
+        root.useMockProcess = true;
+        const run = root.makeRun();
+        run.maxRetries = 2;
+        run.request("a");
+        run.request("b");
+        mock.running = false;
+        wait(20);
+        compare(root.retries, 0, "the failed launch closed once, so no spurious retry");
+        compare(root.startedArgs, "a,b,", "the queued request drained after the single close");
+        verify(run.running, "b owns the run");
+        run.destroy();
+        mock.destroy();
+    }
+
     function test_exitRaceFinishesOnceInEitherOrder(): void {
         root.assertExitRace(false);
         root.assertExitRace(true);

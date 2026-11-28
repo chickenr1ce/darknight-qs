@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Architecture Review 17</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<style>
+  .schem { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+  .deep { background: linear-gradient(135deg, #0f172a, #1e293b); color: #e2e8f0; }
+  td { padding-top: .5rem; padding-bottom: .5rem; }
+</style>
+</head>
+<body class="bg-stone-50 text-slate-900 font-sans">
+<main class="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-10">
+
+<header class="space-y-3">
+  <p class="schem text-slate-500">~/.config/quickshell @ d526607 · 2026-11-26</p>
+  <h1 class="font-serif text-4xl">Architecture review 17 · decision ledger</h1>
+  <p class="text-slate-600 max-w-3xl">Every open point from review 12, review 16, the roadmap's open list, and review 17 (2026-11-22), each re-checked against source. 28 points: 15 to fix, 3 fixed in part or kept for a human, and 10 declined or closed.</p>
+  <div class="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"><b>Status · 2026-11-26 · closed.</b> Every Fix row is implemented on branch <code>refactor/review-17</code> (slices A–D integrated, one review round, no High). The one human item left is the multi-monitor live session in <code>docs/dev/roadmap.md</code>. Judgement call from the review: play/pause now requires <code>canTogglePlaying</code> on every surface, which matches the MPRIS rule that PlayPause has no effect when CanPause is false.</div>
+  <div class="flex flex-wrap gap-3 text-xs">
+    <span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix</span>
+    <span class="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">Partial / keep for a human</span>
+    <span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Decline / close</span>
+  </div>
+</header>
+
+<section class="rounded-xl border border-slate-200 bg-white p-6 space-y-4 text-sm">
+  <h2 class="font-serif text-2xl">Review 17 cards (2026-11-22)</h2>
+  <table class="w-full text-left border-collapse">
+    <thead class="schem text-slate-500"><tr><th class="pr-3">Point</th><th class="pr-3">Decision</th><th>Why</th></tr></thead>
+    <tbody class="divide-y divide-slate-100 align-top">
+      <tr><td class="pr-3">01 settings section declared once</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · B</span></td><td>Most-changed area. Labels are spelled in <code>SettingsService</code> and again in each view, with nothing checking they match. Removes the 15 <code>visible: key === …</code> blocks.</td></tr>
+      <tr><td class="pr-3">02 transport behind <code>MprisPlayers</code></td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · C</span></td><td>Bar, lock and dashboard each guard play, next and previous differently. Also closes review 16's now-playing follow-up.</td></tr>
+      <tr><td class="pr-3">03 split <code>test-panel-logic.sh</code></td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · A, first</span></td><td>3,607 lines in 28 sections covering seven modules. The other slices put their tests into the gates this split creates.</td></tr>
+      <tr><td class="pr-3">04 player selection as one pure step</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · C</span></td><td>Same files as 02. The newly shipped "preferred wins, a manual pick holds" rule has no tests. Also drops the dead return in <code>selectPlayer</code>.</td></tr>
+      <tr><td class="pr-3">05 <code>PerformanceHistory</code> owns the view model</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Decline</span></td><td>One consumer and no bug. §7 keeps one-line delegates as the interface, the same reason review 16 kept AudioService's.</td></tr>
+      <tr><td class="pr-3">06 bar module key declared once</td><td class="pr-3"><span class="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">Guard only · D</span></td><td>Fix: an unknown key in <code>isVisible</code> warns and returns false, and a gate check makes the visibility list, layout default and <code>BarSlot</code> keys agree. Decline the full declaration: it fights ADR 0021 and the static slot ids in <code>shell.qml</code>.</td></tr>
+      <tr><td class="pr-3">MprisLogic tests in the dashboard-data gate</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · A</span></td><td>Move them to <code>test-media.sh</code>.</td></tr>
+      <tr><td class="pr-3"><code>diskMinScale</code> / <code>netMinScale</code> hardcoded in the view</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Decline</span></td><td>Tuning constants for one view, so <code>Globals</code> adds nothing.</td></tr>
+      <tr><td class="pr-3">Hand-kept service list in <code>settings-sections.md</code></td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · B</span></td><td>Card 01 retires it.</td></tr>
+      <tr><td class="pr-3">Two ADR files numbered <code>0018-</code></td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · D</span></td><td>Renumber per-app theme targets to 0023, and update ADR 0010:126 and the themed-app lines in <code>CONTEXT.md</code>.</td></tr>
+      <tr><td class="pr-3"><code>BluetoothService</code> size</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Decline</span></td><td>Already deep, with its own logic module and gate.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="rounded-xl border border-slate-200 bg-white p-6 space-y-4 text-sm">
+  <h2 class="font-serif text-2xl">Review 16 leftovers</h2>
+  <table class="w-full text-left border-collapse">
+    <thead class="schem text-slate-500"><tr><th class="pr-3">Point</th><th class="pr-3">Decision</th><th>Why</th></tr></thead>
+    <tbody class="divide-y divide-slate-100 align-top">
+      <tr><td class="pr-3">Follow-up: sink-cycle rule inline</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · D</span></td><td>Still inline at <code>modules/Audio.qml:50-69</code>. Put the next-sink step beside <code>AudioLogic.indexOfKey</code> and test it under node.</td></tr>
+      <tr><td class="pr-3">Follow-up: now-playing transport diverges</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · C</span></td><td>Same work as R17-02.</td></tr>
+      <tr><td class="pr-3">Follow-up: ADR 0006 wording drift</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Closed</span></td><td>Already fixed: the ADR now says <code>visible</code>.</td></tr>
+      <tr><td class="pr-3">07 lock tokens with units</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Stay declined</span></td><td>Still no observed bug.</td></tr>
+      <tr><td class="pr-3">08 dashboard menu-host module</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Stay declined</span></td><td>Still two dashboard hosts (Apps, Workspaces). A third host is what reopens it.</td></tr>
+      <tr><td class="pr-3">Live check owed</td><td class="pr-3"><span class="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">Narrow</span></td><td>Drag, power keys and lock have had a month of daily use on main. Only "a panel over a fullscreen game" moves to the live session below.</td></tr>
+      <tr><td class="pr-3">Plan 16 status block</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · docs</span></td><td>It says "not yet merged", but the cards shipped in <code>d79df32</code>. Update the status and archive the plan.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="rounded-xl border border-slate-200 bg-white p-6 space-y-4 text-sm">
+  <h2 class="font-serif text-2xl">Review 12 and the roadmap's open list</h2>
+  <table class="w-full text-left border-collapse">
+    <thead class="schem text-slate-500"><tr><th class="pr-3">Point</th><th class="pr-3">Decision</th><th>Why</th></tr></thead>
+    <tbody class="divide-y divide-slate-100 align-top">
+      <tr><td class="pr-3">R12-08 / 10 / 11 (menu contract, SystemMonitor gate, polkit state)</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Stay declined</span></td><td>No ContextMenu or polkit commits since. The Performance tab now records every sample, which makes a readership gate wrong.</td></tr>
+      <tr><td class="pr-3">MPRIS shuffle guard untested</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · C</span></td><td>The fake-player test that R17-02 needs covers <code>toggleShuffle()</code> too. Nothing under <code>tests/</code> or <code>scripts/</code> touches it today.</td></tr>
+      <tr><td class="pr-3">Calendar zone times run twice on boot</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · D</span></td><td>Still open. <code>idZoneTimer</code> (<code>triggeredOnStart</code>) runs before the zones state loads, then <code>onWorldZonesChanged</code> (line 58) queues a second run. Gate the first trigger on the load.</td></tr>
+      <tr><td class="pr-3">CoalescedRun drain race has no regression test</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · D</span></td><td>No commit has touched <code>tests/coalesced-run.qml</code> since <code>d88afb8</code>, and every Process goes through this module.</td></tr>
+      <tr><td class="pr-3">CoalescedRun failed start closes twice</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · D</span></td><td>A real spurious retry that was reproduced before. Guarantee one close per <code>launchSeq</code>, with a case for that tick order.</td></tr>
+      <tr><td class="pr-3">App launcher gate flake</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Close · ruled out</span></td><td>15 of 15 runs of <code>scripts/test-app-launcher.sh</code> passed on 2026-11-26. Reopen with the log if it fails again.</td></tr>
+      <tr><td class="pr-3">Disabled pill buttons look enabled</td><td class="pr-3"><span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5">Fix · D</span></td><td>Still open. <code>PillButton.qml:88</code> gives a disabled label the same <code>textSubtle</code> as an enabled one at rest. Dim it through one shared token.</td></tr>
+      <tr><td class="pr-3">Hotplug + Workspaces multi-monitor live checks</td><td class="pr-3"><span class="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">Keep · one live session</span></td><td>Only a human with the monitors can run these, and daily use never exercises them. Run them together, along with the fullscreen-game panel check from review 16.</td></tr>
+      <tr><td class="pr-3">Audio card persistence check</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Close</span></td><td>WirePlumber does the restore, not shell code, and a failure would show on the next reboot. File it as a bug if it happens.</td></tr>
+      <tr><td class="pr-3">Candidate: idle inhibitor</td><td class="pr-3"><span class="rounded-full bg-slate-200 text-slate-700 px-2 py-0.5">Drop</span></td><td>Private API and no demand in two months. Raise it again as a feature if wanted.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="rounded-xl deep p-8 space-y-3">
+  <p class="schem opacity-60">Execution order</p>
+  <h2 class="font-serif text-3xl">A → (B ∥ C ∥ D) → docs</h2>
+  <ol class="opacity-90 list-decimal pl-6 space-y-1">
+    <li><b>A</b>: split <code>test-panel-logic.sh</code> into per-module gates (Hyprland dispatch, power, settings, theme, fonts, cava, IPC, media). Pure relocation, so coverage stays the same.</li>
+    <li><b>B</b>: settings section declared once, plus an offscreen test that every label reaches a non-empty body.</li>
+    <li><b>C</b>: media transport and player selection step in <code>MprisPlayers</code> / <code>MprisLogic</code>, plus a fake-player test covering shuffle.</li>
+    <li><b>D</b>: small fixes. CoalescedRun one close and drain test, calendar zone boot run, PillButton disabled state, bar key guard, sink-cycle step, ADR renumber.</li>
+    <li>Docs: archive plan 16, add plan 17 holding this ledger, rewrite the roadmap's open list.</li>
+  </ol>
+  <p class="opacity-70">Once A has created their gates, B, C and D touch separate files, so they can run as parallel worktree slices.</p>
+</section>
+
+</main>
+</body>
+</html>

@@ -21,6 +21,7 @@ Singleton {
     ]
 
     property var moduleVisible: ({})
+    readonly property var warnedKeys: ({})
 
     onModuleVisibleChanged: root.saveVisibility()
 
@@ -41,6 +42,13 @@ Singleton {
     }
 
     function isVisible(key: string): bool {
+        if (!root.hasModule(key)) {
+            if (!root.warnedKeys[key]) {
+                root.warnedKeys[key] = true;
+                console.warn("BarVisibilityService: unknown module key \"" + key + "\"");
+            }
+            return false;
+        }
         return !(root.moduleVisible[key] === false);
     }
 

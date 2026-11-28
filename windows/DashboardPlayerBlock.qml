@@ -248,34 +248,31 @@ Card {
                         id: idPlayerPrev
 
                         ghost: true
-                        disabled: !(root.hasPlayer && root.player.canGoPrevious)
+                        disabled: !MprisPlayers.canPrevious
                         icon: Icons.skipPrevious
                         accessibleName: qsTr("Previous")
-                        onClicked: if (root.hasPlayer)
-                            root.player.previous()
+                        onClicked: MprisPlayers.previous()
                     }
 
                     PillButton {
                         id: idPlayerPlay
 
                         ghost: true
-                        disabled: !(root.hasPlayer && root.player.canTogglePlaying)
+                        disabled: !MprisPlayers.canPlayPause
                         highlighted: true
                         icon: root.playing ? Icons.pause : Icons.play
                         accessibleName: root.playing ? qsTr("Pause") : qsTr("Play")
-                        onClicked: if (root.hasPlayer)
-                            root.player.togglePlaying()
+                        onClicked: MprisPlayers.playPause()
                     }
 
                     PillButton {
                         id: idPlayerNext
 
                         ghost: true
-                        disabled: !(root.hasPlayer && root.player.canGoNext)
+                        disabled: !MprisPlayers.canNext
                         icon: Icons.skipNext
                         accessibleName: qsTr("Next")
-                        onClicked: if (root.hasPlayer)
-                            root.player.next()
+                        onClicked: MprisPlayers.next()
                     }
                 }
 

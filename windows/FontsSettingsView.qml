@@ -6,12 +6,11 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+SettingsSection {
     id: root
 
-    property string filter: ""
-
-    spacing: Globals.spacing
+    key: "fonts"
+    title: qsTr("Fonts")
 
     Repeater {
         id: idFontRoles
@@ -25,12 +24,19 @@ ColumnLayout {
 
             required property var modelData
 
-            visible: SettingsFilter.matches(root.filter, idFontRole.modelData.label)
-            label: idFontRole.modelData.label
+            visible: idFontRoleSearch.shown
+            label: idFontRoleSearch.text
             hint: idFontRole.modelData.hint
             value: FontService.familyFor(idFontRole.modelData.key)
             families: FontService.familiesFor(idFontRole.modelData.key)
             onSelected: family => FontService.setFamily(idFontRole.modelData.key, family)
+
+            SettingsLabel {
+                id: idFontRoleSearch
+
+                section: root
+                text: idFontRole.modelData.label
+            }
         }
     }
 }

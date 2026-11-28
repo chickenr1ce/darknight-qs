@@ -311,6 +311,10 @@ Singleton {
         return AudioLogic.indexOfKey(entries, key);
     }
 
+    function nextSinkIndex(entries): int {
+        return AudioLogic.nextSinkIndex(entries, entry => root.isDefaultNode(entry.node));
+    }
+
     function percentForVolume(volume): int {
         return AudioLogic.percentForVolume(volume);
     }
