@@ -85,6 +85,7 @@ PanelShell {
 
             Text {
                 Layout.fillWidth: true
+                Layout.preferredWidth: 0
 
                 required property string modelData
 
@@ -117,6 +118,7 @@ PanelShell {
 
             Rectangle {
                 Layout.fillWidth: true
+                Layout.preferredWidth: 0
                 Layout.preferredHeight: Globals.dayCellHeight
 
                 required property var modelData

@@ -272,6 +272,10 @@ Timer { id: idMediaTimer }
   flexible card's `Layout.preferredWidth` (e.g. `0`) so the layout stops
   reading its implicit width. A row nested inside another layout does not
   trigger it.
+- **`fillWidth` siblings split spare width by implicit width**: a header row
+  of `Text` labels gets uneven columns ("Wed" wider than "Fri") and drifts off
+  a grid below it. Pin an equal `Layout.preferredWidth: 0` on every cell of
+  both containers so the columns come out equal.
 - **`anchors.verticalCenter` rounds fractional centers down**: a 23 row in a
   34 zone must sit at 5.5 but the anchor lands on 5 (measured live via IPC,
   verified 2026-09-14). Pin with an explicit fractional margin
