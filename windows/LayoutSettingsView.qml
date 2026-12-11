@@ -38,7 +38,7 @@ SettingsSection {
 
             required property var modelData
 
-            visible: idBarVisibilitySearch.shown || idModuleSearch.shown
+            visible: BarVisibilityService.isAvailable(idModuleRow.modelData.key) && (idBarVisibilitySearch.shown || idModuleSearch.shown)
             label: idModuleSearch.text
             value: BarVisibilityService.isVisible(idModuleRow.modelData.key)
             onToggled: BarVisibilityService.setVisible(idModuleRow.modelData.key, !value)

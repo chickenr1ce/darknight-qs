@@ -224,11 +224,13 @@ check("focus/no-match", class_matches("firefox", "spotify"), False)
 EOF
 
 # Monitor logic runs under node: MonitorLogic.parseMonitorSettings and
-# clampWorkspacesPerMonitor keep a string primary verbatim (a disconnected
-# choice survives), ignore a non-string one, and clamp the count to 1..20.
-# orderMonitors and firstWorkspaceFor give the primary the first block; modeFor,
-# positionFor and scaleFor rebuild a disabled output's geometry; setEnabledSpec
-# returns no spec for a no-op, a last display or an unknown output.
+# clampWorkspacesPerMonitor keep a string primary verbatim, ignore a non-string one,
+# and clamp the count to 1..20. orderMonitors and firstWorkspaceFor give the primary
+# the first block; modeFor, positionFor and scaleFor rebuild a disabled output's
+# geometry. setEnabledSpec and setMirrorSpec take raw names plus the escaper, and
+# remembered geometry (captured before mirroring) wins over parked values; without it
+# a mirroring output is restored to preferred/auto. monitorEntry normalises "none" to "",
+# eligibleSources and displayRowState drive the mirror menu and the last-display lock.
 node - "$ROOT/tests/qmljs.js" "$ROOT/services/MonitorLogic.js" "$ROOT/services/HyprlandDispatchLogic.js" <<'NODEEOF'
 const qmljs = require(process.argv[2]);
 const check = qmljs.checker('panels');
@@ -274,6 +276,7 @@ const norm = m => ({
     position: ml.positionFor(m),
     scale: ml.scaleFor(m)
 });
+const withMirror = (m, mirrorOf) => Object.assign(norm(m), { mirrorOf: mirrorOf });
 const TWO = [
     { name: 'DP-1', disabled: false, x: 0, y: 0, width: 2560, height: 1440, refreshRate: 179.96, scale: 1 },
     { name: 'DP-2', disabled: false, x: 2560, y: 100, width: 1920, height: 1080, refreshRate: 165.003, scale: 1 }
@@ -281,6 +284,10 @@ const TWO = [
 const ONE = [TWO[0]];
 const OFF = [TWO[0], Object.assign({}, TWO[1], { disabled: true })];
 const NODATA = { name: 'DP-9', disabled: false, width: 0, height: 0, refreshRate: 0, scale: 0 };
+const esc = hd.escapeLua;
+const REMEMBERED = { mode: '1920x1080@165', position: '2560x100', scale: 1 };
+const PARKED = { mode: '3840x2160@60', position: '9999x0', scale: 2 };
+const RAW = { name: 'DP-2', description: 'Panel', model: 'M1', disabled: false, mirrorOf: 'none', width: 1920, height: 1080, refreshRate: 165.003, x: 2560, y: 100, scale: 1 };
 
 check('display/mode-rounds', ml.modeFor(TWO[0]), '2560x1440@180');
 check('display/mode-disabled-kept', ml.modeFor(OFF[1]), '1920x1080@165');
@@ -290,14 +297,74 @@ check('display/position', ml.positionFor(OFF[1]), '2560x100');
 check('display/position-missing', ml.positionFor(NODATA), 'auto');
 check('display/scale-fallback', ml.scaleFor(NODATA), 1);
 check('display/escape', hd.escapeLua('DP"1'), 'DP\\"1');
-check('display/disable-spec', ml.setEnabledSpec(hd.escapeLua('DP-1'), norm(TWO[0]), false, true),
+check('display/disable-spec', ml.setEnabledSpec('DP-1', norm(TWO[0]), false, true, esc, null),
       'hl.monitor({ output = "DP-1", disabled = true })');
-check('display/enable-spec', ml.setEnabledSpec(hd.escapeLua('DP-2'), norm(OFF[1]), true, true),
+check('display/enable-spec', ml.setEnabledSpec('DP-2', norm(OFF[1]), true, true, esc, null),
       'hl.monitor({ output = "DP-2", disabled = false, mode = "1920x1080@165", position = "2560x100", scale = 1 })');
-check('display/refuse-last', ml.setEnabledSpec(hd.escapeLua('DP-1'), norm(ONE[0]), false, false), null);
-check('display/refuse-noop-off', ml.setEnabledSpec(hd.escapeLua('DP-2'), norm(OFF[1]), false, true), null);
-check('display/refuse-noop-on', ml.setEnabledSpec(hd.escapeLua('DP-1'), norm(TWO[0]), true, true), null);
-check('display/refuse-unknown', ml.setEnabledSpec(hd.escapeLua('HDMI-A-1'), null, true, true), null);
+check('display/enable-escaped', ml.setEnabledSpec('DP"2', Object.assign(norm(OFF[1]), { name: 'DP"2' }), true, true, esc, null),
+      'hl.monitor({ output = "DP\\"2", disabled = false, mode = "1920x1080@165", position = "2560x100", scale = 1 })');
+check('display/refuse-last', ml.setEnabledSpec('DP-1', norm(ONE[0]), false, false, esc, null), null);
+check('display/refuse-noop-off', ml.setEnabledSpec('DP-2', norm(OFF[1]), false, true, esc, null), null);
+check('display/refuse-noop-on', ml.setEnabledSpec('DP-1', norm(TWO[0]), true, true, esc, null), null);
+check('display/refuse-unknown', ml.setEnabledSpec('HDMI-A-1', null, true, true, esc, null), null);
+
+check('display/enable-remembered-unmirrors', ml.setEnabledSpec('DP-2', Object.assign(withMirror(OFF[1], 'DP-1'), PARKED), true, true, esc, REMEMBERED),
+      'hl.monitor({ output = "DP-2", disabled = false, mirror = "none", mode = "1920x1080@165", position = "2560x100", scale = 1 })');
+check('display/enable-unremembered-keeps-geometry-rule', ml.setEnabledSpec('DP-2', Object.assign(withMirror(OFF[1], 'DP-1'), PARKED), true, true, esc, null),
+      'hl.monitor({ output = "DP-2", disabled = false, mode = "preferred", position = "auto", scale = 1 })');
+
+const MIRROR = [
+    { name: 'DP-1', disabled: false, mirrorOf: 'none' },
+    { name: 'DP-2', disabled: false, mirrorOf: 'none' },
+    { name: 'DP-3', disabled: false, mirrorOf: 'none' }
+];
+check('mirror/source-none', ml.mirrorSourceFor('none'), '');
+check('mirror/source-missing', ml.mirrorSourceFor(undefined), '');
+check('mirror/source-name', ml.mirrorSourceFor('DP-1'), 'DP-1');
+
+check('mirror/spec', ml.setMirrorSpec('DP-2', withMirror(TWO[1], 'none'), 'DP-1', MIRROR, esc, null),
+      'hl.monitor({ output = "DP-2", mirror = "DP-1", mode = "1920x1080@165", scale = 1 })');
+check('mirror/spec-escaped', ml.setMirrorSpec('DP"2', withMirror(Object.assign({}, TWO[1], { name: 'DP"2' }), 'none'), 'DP"1',
+      [{ name: 'DP"1', disabled: false, mirrorOf: 'none' }, { name: 'DP"2', disabled: false, mirrorOf: 'none' }], esc, null),
+      'hl.monitor({ output = "DP\\"2", mirror = "DP\\"1", mode = "1920x1080@165", scale = 1 })');
+check('mirror/unmirror-remembered-wins', ml.setMirrorSpec('DP-2', Object.assign(withMirror(TWO[1], 'DP-1'), PARKED), '', MIRROR, esc, REMEMBERED),
+      'hl.monitor({ output = "DP-2", mirror = "none", mode = "1920x1080@165", position = "2560x100", scale = 1 })');
+check('mirror/unmirror-unremembered', ml.setMirrorSpec('DP-2', Object.assign(withMirror(TWO[1], 'DP-1'), PARKED), '', MIRROR, esc, null),
+      'hl.monitor({ output = "DP-2", mirror = "none", mode = "preferred", position = "auto", scale = 1 })');
+check('mirror/refuse-unknown-source', ml.setMirrorSpec('DP-2', withMirror(TWO[1], 'none'), 'HDMI-A-1', MIRROR, esc, null), null);
+check('mirror/refuse-self', ml.setMirrorSpec('DP-2', withMirror(TWO[1], 'none'), 'DP-2', MIRROR, esc, null), null);
+check('mirror/refuse-disabled-output', ml.setMirrorSpec('DP-2', withMirror(OFF[1], 'none'), 'DP-1', MIRROR, esc, null), null);
+check('mirror/refuse-disabled-source', ml.setMirrorSpec('DP-1', withMirror(TWO[0], 'none'), 'DP-2',
+      [MIRROR[0], Object.assign({}, MIRROR[1], { disabled: true })], esc, null), null);
+check('mirror/refuse-source-mirrors', ml.setMirrorSpec('DP-3', withMirror(MIRROR[2], 'none'), 'DP-1',
+      [Object.assign({}, MIRROR[0], { mirrorOf: 'DP-2' }), MIRROR[1], MIRROR[2]], esc, null), null);
+check('mirror/refuse-output-is-source', ml.setMirrorSpec('DP-1', withMirror(MIRROR[0], 'none'), 'DP-2',
+      [MIRROR[0], MIRROR[1], Object.assign({}, MIRROR[2], { mirrorOf: 'DP-1' })], esc, null), null);
+check('mirror/refuse-no-change', ml.setMirrorSpec('DP-2', withMirror(TWO[1], 'DP-1'), 'DP-1', MIRROR, esc, null), null);
+check('mirror/refuse-unmirror-noop', ml.setMirrorSpec('DP-2', withMirror(TWO[1], 'none'), '', MIRROR, esc, null), null);
+
+check('entry/none-normalised', ml.monitorEntry(RAW).mirrorOf, '');
+check('entry/source-kept', ml.monitorEntry(Object.assign({}, RAW, { mirrorOf: 'DP-1' })).mirrorOf, 'DP-1');
+check('entry/missing-mirror', ml.monitorEntry({ name: 'DP-2' }).mirrorOf, '');
+check('entry/mode-position-scale', [ml.monitorEntry(RAW).mode, ml.monitorEntry(RAW).position, ml.monitorEntry(RAW).scale],
+      ['1920x1080@165', '2560x100', 1]);
+check('entry/no-name', ml.monitorEntry({ width: 1 }), null);
+check('entry/null', ml.monitorEntry(null), null);
+
+const SRC = [
+    { name: 'DP-1', disabled: false, mirrorOf: 'none' },
+    { name: 'DP-2', disabled: false, mirrorOf: 'DP-1' }
+];
+check('row/source-locked', ml.displayRowState(SRC, 'DP-1').mirroredBy, 'DP-2');
+check('row/mirror-not-counted', ml.displayRowState(SRC, 'DP-1').lastDisplay, true);
+check('row/mirror-not-last', ml.displayRowState(SRC, 'DP-2').lastDisplay, false);
+check('row/mirror-unlocked', ml.displayRowState(SRC, 'DP-2').mirroredBy, '');
+check('row/absent', ml.displayRowState(SRC, 'DP-9'), null);
+check('eligible/others', ml.eligibleSources('DP-1', MIRROR), ['DP-2', 'DP-3']);
+check('eligible/excludes-mirroring', ml.eligibleSources('DP-1', [MIRROR[0], MIRROR[1], Object.assign({}, MIRROR[2], { mirrorOf: 'DP-2' })]), ['DP-2']);
+check('eligible/excludes-disabled', ml.eligibleSources('DP-1', OFF), []);
+check('eligible/self-disabled', ml.eligibleSources('DP-2', OFF), []);
+check('eligible/output-is-source', ml.eligibleSources('DP-2', [Object.assign({}, MIRROR[0], { mirrorOf: 'DP-2' }), MIRROR[1], MIRROR[2]]), []);
 
 check('screen/focused', ml.pickScreenName('DP-2', 'DP-1', ['DP-1', 'DP-2']), 'DP-2');
 check('screen/no-focus-primary', ml.pickScreenName('', 'DP-2', ['DP-1', 'DP-2']), 'DP-2');

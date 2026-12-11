@@ -206,10 +206,13 @@ QtObject {
     readonly property int volumeLabelWidth: 84
     readonly property int volumeValueWidth: 40
     readonly property int volumeStep: 5
+    readonly property int brightnessStep: 5
+    readonly property int brightnessPollMs: 2000
     readonly property int meterHeight: 3
     readonly property int mixerIconSize: 28
     readonly property int mixerLabelWidth: 96
     readonly property int bluetoothLabelMaxWidth: 200
+    readonly property int wifiLabelMaxWidth: 200
     readonly property int listRowHInset: 8
     readonly property int listRowVPadding: 6
     readonly property int forgetArmMs: 3000

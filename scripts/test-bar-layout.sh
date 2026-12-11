@@ -183,6 +183,27 @@ check('layout/missing-clamped',
       parse('{"left": ["workspaces"], "right": ["cava", "media", "audio", "notifications", "power"]}'),
       DEFAULTS);
 
+// Hardware-gated keys (brightness, Wi-Fi): a layout saved before they existed
+// gains them at their default index, and a layout carrying them loads intact
+// on a machine without the hardware (the slot hides, the order is kept).
+const GKEYS = KEYS.concat(['brightness', 'wifi']);
+const GDEFAULTS = {
+    left: DEFAULTS.left.slice(),
+    right: ['cava', 'media', 'audio', 'brightness', 'wifi', 'notifications', 'power']
+};
+const gparse = text => sp.parseBarLayout(text, GKEYS, { left: GDEFAULTS.left.slice(), right: GDEFAULTS.right.slice() });
+check('gated/old-layout-gains-keys',
+      gparse('{"left": ["tray", "clock", "workspaces"], "right": ["cava", "media", "audio", "notifications", "power"]}'),
+      { left: ['tray', 'clock', 'workspaces'], right: GDEFAULTS.right });
+check('gated/saved-keys-kept',
+      gparse('{"left": ["wifi", "clock", "workspaces", "tray"], "right": ["cava", "media", "audio", "brightness", "notifications", "power"]}'),
+      { left: ['wifi', 'clock', 'workspaces', 'tray'], right: ['cava', 'media', 'audio', 'brightness', 'notifications', 'power'] });
+const gw = { clock: 60, workspaces: 100, tray: 40, cava: 50, media: 200, audio: 60, brightness: 50, wifi: 30, notifications: 30, power: 40 };
+const gHidden = bl.positions(GDEFAULTS, gw, { brightness: false, wifi: false }, 10, 1000);
+const gPlain = bl.positions(DEFAULTS, gw, {}, 10, 1000);
+check('gated/unavailable-skipped-in-positions', gHidden.rightStart, gPlain.rightStart);
+check('gated/unavailable-has-no-x', [gHidden.x.brightness, gHidden.x.wifi], [undefined, undefined]);
+
 // A fixed set of widths for the geometry checks; spacing 10, slab width 1000.
 const W = { clock: 60, workspaces: 100, tray: 40, cava: 50, media: 200, audio: 60, notifications: 30, power: 40 };
 const ALL = {};

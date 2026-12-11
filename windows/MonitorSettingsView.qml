@@ -19,6 +19,7 @@ SettingsSection {
     }
     readonly property bool primaryVisible: idPrimarySearch.shown || idScreensSearch.shown
     readonly property bool displaysRelevant: idDisplaysSearch.shown
+    readonly property bool mirrorRelevant: root.displaysRelevant || idMirrorSearch.shown
 
     key: "monitors"
     title: qsTr("Monitors")
@@ -35,6 +36,13 @@ SettingsSection {
 
         section: root
         text: qsTr("Displays")
+    }
+
+    SettingsLabel {
+        id: idMirrorSearch
+
+        section: root
+        text: qsTr("Mirror")
     }
 
     SettingsLabel {
@@ -95,10 +103,10 @@ SettingsSection {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
 
-        visible: root.displaysRelevant
+        visible: root.mirrorRelevant
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        text: qsTr("Turn a display off to remove it from the layout, or back on to restore its mode and position. The last display stays on, and a reboot or config reload turns everything back on.")
+        text: qsTr("Turn a display off to remove it from the layout, or back on to restore its mode and position. The last display stays on. Mirror shows one display on another; like on and off, it lasts until a reboot or config reload restores the configured layout.")
         color: Colors.textSubtle
 
         font {
@@ -153,6 +161,93 @@ SettingsSection {
 
                 section: root
                 text: idMonitorToggle.monitor?.description ?? ""
+            }
+        }
+    }
+
+    Repeater {
+        id: idMirrorRows
+
+        model: MonitorService.monitorNames
+
+        delegate: ColumnLayout {
+            id: idMirrorRow
+
+            Layout.fillWidth: true
+
+            required property string modelData
+
+            readonly property var row: MonitorService.rowState(idMirrorRow.modelData)
+            readonly property var monitor: idMirrorRow.row?.monitor ?? null
+            readonly property string mirroredBy: idMirrorRow.row?.mirroredBy ?? ""
+            readonly property string source: idMirrorRow.monitor?.mirrorOf ?? ""
+            readonly property var choices: [qsTr("Off")].concat(MonitorService.mirrorChoices(idMirrorRow.modelData))
+
+            visible: MonitorService.multiMonitor && idMirrorRow.monitor !== null && !idMirrorRow.monitor.disabled
+                && (root.mirrorRelevant || idMirrorNameSearch.shown)
+            spacing: Globals.rowSpacing
+
+            SettingsLabel {
+                id: idMirrorNameSearch
+
+                section: root
+                text: idMirrorRow.modelData
+            }
+
+            RowLayout {
+                id: idMirrorControls
+
+                Layout.fillWidth: true
+
+                spacing: Globals.rowSpacing
+
+                Text {
+                    id: idMirrorLabel
+
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignVCenter
+
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    text: qsTr("%1 shows").arg(idMirrorRow.modelData)
+                    color: Colors.text
+
+                    font {
+                        family: Globals.uiFontFamily
+                        pixelSize: Globals.uiBodySize
+                    }
+                }
+
+                Dropdown {
+                    id: idMirrorDropdown
+
+                    Layout.alignment: Qt.AlignVCenter
+
+                    enabled: !MonitorService.toggleBusy && idMirrorRow.mirroredBy === ""
+                    options: idMirrorRow.choices
+                    currentIndex: idMirrorRow.source === "" ? 0 : Math.max(0, idMirrorRow.choices.indexOf(idMirrorRow.source))
+                    accessibleName: idMirrorLabel.text
+                    onSelected: index => MonitorService.setMirror(idMirrorRow.modelData, index <= 0 ? "" : idMirrorRow.choices[index])
+                }
+            }
+
+            Text {
+                id: idMirrorHint
+
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+
+                visible: idMirrorRow.mirroredBy !== ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                text: qsTr("Mirrored by %1").arg(idMirrorRow.mirroredBy)
+                color: Colors.textSubtle
+
+                font {
+                    family: Globals.uiFontFamily
+                    pixelSize: Globals.uiCaptionSize
+                }
             }
         }
     }

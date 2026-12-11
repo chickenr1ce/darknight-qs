@@ -971,7 +971,11 @@ Item {
         root.focusSearch();
     }
 
+    // Only while Apps is the active tab: the view stays loaded behind the other
+    // tabs, and grabbing focus there would steal it from Settings' search.
     function focusSearch(): void {
+        if (DashboardService.activeTab !== "apps")
+            return;
         Qt.callLater(() => idAppsSearch.forceActiveFocus());
     }
 

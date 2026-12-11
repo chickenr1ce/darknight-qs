@@ -57,6 +57,7 @@ change, and file load).
   and `loaded` turns true on the first load or load failure, so change
   handlers guard on `idSomeState.loading || !idSomeState.loaded` instead
   of carrying a per-file flag.
+- Brightness reads poll sysfs every 2 s (`Globals.brightnessPollMs`). This is accepted because sysfs has no inotify for backlight values, so `watchChanges` cannot signal it. Reads use `brightness`, not `actual_brightness`: amdgpu rounds `actual_brightness` (64880 set reads back 65535), which made 5% steps drift.
 - `StateFile.save(value)` compares against the last loaded or saved text
   and skips an identical write, so an unchanged value produces no echo,
   no reparse, and no extra queued poll or engine restart.

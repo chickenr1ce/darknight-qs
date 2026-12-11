@@ -16,7 +16,7 @@ When more than one instance is running, pass the pid before `call`
 (`quickshell ipc --pid <pid> call ...`) so the call reaches the intended one;
 `docs/dev/debugging-quickshell.md` covers finding the pid. Most functions return
 a short string that the call prints. The bar-anchored toggles (`calendar`,
-`notifications`, `cava`, `audio`, `bluetooth`) answer `ok` when the request reached the bar module and
+`notifications`, `cava`, `audio`, `bluetooth`, `wifi`) answer `ok` when the request reached the bar module and
 an `error: ...` message when it cannot; `power` is declared `void`, prints
 nothing, and is a no-op when its module is hidden.
 
@@ -77,6 +77,14 @@ sets it for its throwaway instance. They never lock. See
 | `close` | — | — | Closes the panel. Returns nothing. |
 | `power` | — | `on` / `off` / `error: no adapter` / `error: blocked by rfkill` | Turns the default adapter on or off and reports the requested state. |
 | `status` | — | JSON | `available`, `enabled`, `discovering`, and the `connected` and `paired` device names. |
+
+### `wifi`
+
+| Function | Args | Returns | Notes |
+| --- | --- | --- | --- |
+| `toggle` | — | `ok` / `error: wifi module is hidden` | Opens or closes the Wi-Fi panel under the bar's Wi-Fi module. |
+| `close` | — | — | Closes the panel. Returns nothing. |
+| `status` | — | JSON | `available`, `enabled`, `connected`, `ssid` and `signal` (percent) while connected, and `networks` (visible count). |
 
 ### `dashboard`
 
@@ -150,20 +158,60 @@ The order is one layout for every monitor's bar and persists in the
 persist it when the order changes, and a drag in the bar edits the same order. Settings → Layout →
 "Reset bar order" is the mouse route to `reset`.
 
+### `battery`
+
+| Function | Args | Returns | Notes |
+| --- | --- | --- | --- |
+| `status` | — | JSON | `{"percent", "state", "timeSeconds", "rateW", "profile", "chargeType"}`; `timeSeconds` is 0 when unknown, `chargeType` is empty without fast-charge support. |
+| `profile` | `<name>` | `ok` / error | Sets `power-saver`, `balanced` or `performance`; `performance` errors when the daemon does not offer it. |
+| `fastCharge` | `<true\|false>` | `ok` / error | Writes `Fast` or `Standard` to `charge_types`. Errors when unsupported or not writable (see `docs/user/battery.md`). |
+
+Every function answers `error: no battery` on a machine without one.
+
+### `brightness`
+
+| Function | Args | Returns | Notes |
+| --- | --- | --- | --- |
+| `up` | — | status | Steps the screen backlight up by 5%. |
+| `down` | — | status | Steps the screen backlight down by 5%. |
+| `set` | `<percent>` | status | Sets the screen backlight to an integer percent, clamped to 1–100. |
+| `kbdUp` | — | status | Steps the keyboard backlight up one level and raises the keyboard OSD. |
+| `kbdDown` | — | status | Steps the keyboard backlight down one level and raises the keyboard OSD. |
+| `kbdCycle` | — | status | Steps the keyboard backlight up one level, wrapping from the brightest back to off, and raises the keyboard OSD. |
+| `kbdSet` | `<level>` | status | Sets the keyboard backlight to an integer level, clamped to 0 through its maximum, and raises the keyboard OSD. |
+
+The status return is `ok` when the request reached the service, or
+`error: no screen backlight` / `error: no keyboard backlight` when that device is
+absent. See `docs/user/brightness.md` for the keybinds.
+
 ### Other targets
 
 - `theme` — the `qs-theme` CLI drives it (`refresh`, `list`, `current`, `set`,
   `background`); see `docs/user/qs-theme.md`.
+- `display` — mirrors one monitor onto another, or returns it to extended:
+  - `mirror <output> <source>` makes `<output>` show `<source>`'s picture. Both
+    must be enabled and the source must not already mirror; `<output>` must not
+    be the source of another display. Replies `ok: requested` or `error: ...`;
+    the reply means the request was sent, not that the layout has changed.
+  - `extend <output>` ends mirroring on `<output>`. It restores the mode,
+    position and scale remembered before mirroring started; if nothing was
+    remembered, it falls back to the preferred mode, automatic position and
+    scale 1. Replies `ok: requested` or `error: ...`.
+  - `list` prints a JSON array of `{ name, disabled, mirrorOf }`, where
+    `mirrorOf` is `""` when the display is not mirroring.
+
+  Mirroring is runtime-only: a config reload or reboot restores the configured
+  layout. Settings → Monitors has the same control as a per-row Mirror menu.
 - `devprobe` — an opt-in debugging surface; see
   `docs/dev/debugging-quickshell.md`.
 
 ## Placement
 
-- `power`, `calendar`, `notifications`, `cava`, `audio`, and `bluetooth` open under their bar
+- `power`, `calendar`, `notifications`, `cava`, `audio`, `bluetooth`, and `wifi` open under their bar
   trigger on the primary monitor, the same anchor a click uses. The trigger
   module registers the anchor while it is visible, so a hidden module has
   nothing to open under: the toggle answers `error: ...` (`calendar`,
-  `notifications`, `cava`, `audio`, `bluetooth`) or does nothing (`power`).
+  `notifications`, `cava`, `audio`, `bluetooth`, `wifi`) or does nothing (`power`).
 - `dashboard` opens on the Hyprland-focused monitor, falling back to the primary
   monitor, then to the first screen. `dashboard settings <section>` opens on the
   same monitor, deep-linked. `dashboard apps` uses the same monitor and is the

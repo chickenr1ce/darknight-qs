@@ -65,6 +65,12 @@ QtObject {
     readonly property string bluetooth: "󰂯"  // md-bluetooth U+F00AF
     readonly property string bluetoothOff: "󰂲"  // md-bluetooth_off U+F00B2
     readonly property string bluetoothConnect: "󰂱"  // md-bluetooth_connect U+F00B1
+    readonly property string wifiStrength1: "󰤟"  // md-wifi_strength_1 U+F091F
+    readonly property string wifiStrength2: "󰤢"  // md-wifi_strength_2 U+F0922
+    readonly property string wifiStrength3: "󰤥"  // md-wifi_strength_3 U+F0925
+    readonly property string wifiStrength4: "󰤨"  // md-wifi_strength_4 U+F0928
+    readonly property string wifiOff: "󰖪"  // md-wifi_off U+F05AA
+    readonly property string wifiDisconnected: "󰤯"  // md-wifi_strength_outline U+F092F
     readonly property string headphones: "󰋋"  // md-headphones U+F02CB
     readonly property string headset: "󰋎"  // md-headset U+F02CE
     readonly property string speaker: "󰓃"  // md-speaker U+F04C3
@@ -73,5 +79,28 @@ QtObject {
     readonly property string gamepad: "󰊗"  // md-gamepad_variant U+F0297
     readonly property string cellphone: "󰄜"  // md-cellphone U+F011C
     readonly property string laptop: "󰌢"  // md-laptop U+F0322
+    readonly property string brightness: "󰃟"  // U+F00DF; the font has no plain md-brightness glyph
     readonly property string monitor: "󰍹"  // md-monitor U+F0379
+    readonly property string battery: "󰁹"  // md-battery U+F0079
+    readonly property string batteryAlert: "󰂃"  // md-battery_alert U+F0083
+    readonly property string battery10: "󰁺"  // md-battery_10 U+F007A
+    readonly property string battery20: "󰁻"  // md-battery_20 U+F007B
+    readonly property string battery30: "󰁼"  // md-battery_30 U+F007C
+    readonly property string battery40: "󰁽"  // md-battery_40 U+F007D
+    readonly property string battery50: "󰁾"  // md-battery_50 U+F007E
+    readonly property string battery60: "󰁿"  // md-battery_60 U+F007F
+    readonly property string battery70: "󰂀"  // md-battery_70 U+F0080
+    readonly property string battery80: "󰂁"  // md-battery_80 U+F0081
+    readonly property string battery90: "󰂂"  // md-battery_90 U+F0082
+    readonly property string batteryCharging10: "󰢜"  // md-battery_charging_10 U+F089C
+    readonly property string batteryCharging20: "󰂆"  // md-battery_charging_20 U+F0086
+    readonly property string batteryCharging30: "󰂇"  // md-battery_charging_30 U+F0087
+    readonly property string batteryCharging40: "󰂈"  // md-battery_charging_40 U+F0088
+    readonly property string batteryCharging50: "󰢝"  // md-battery_charging_50 U+F089D
+    readonly property string batteryCharging60: "󰂉"  // md-battery_charging_60 U+F0089
+    readonly property string batteryCharging70: "󰢞"  // md-battery_charging_70 U+F089E
+    readonly property string batteryCharging80: "󰂊"  // md-battery_charging_80 U+F008A
+    readonly property string batteryCharging90: "󰂋"  // md-battery_charging_90 U+F008B
+    readonly property string batteryCharging100: "󰂅"  // md-battery_charging_100 U+F0085
+    readonly property string bolt: "󱐋"  // md-lightning_bolt U+F140B
 }

@@ -95,7 +95,7 @@ ShellRoot {
             Item {
                 id: idBarModules
 
-                readonly property var slots: [idClockSlot, idWorkspacesSlot, idTraySlot, idCavaSlot, idMediaSlot, idAudioSlot, idBluetoothSlot, idNotificationsSlot, idPowerSlot]
+                readonly property var slots: [idClockSlot, idWorkspacesSlot, idTraySlot, idCavaSlot, idMediaSlot, idAudioSlot, idBatterySlot, idBrightnessSlot, idWifiSlot, idBluetoothSlot, idNotificationsSlot, idPowerSlot]
                 readonly property var widths: idBarModules.measure(slot => slot.implicitWidth)
                 readonly property var visibleMap: idBarModules.measure(slot => slot.shown)
                 readonly property var dragGeometry: ({ widths: idBarModules.widths, visible: idBarModules.visibleMap, spacing: Globals.spacing, width: idBarModules.width })
@@ -195,6 +195,45 @@ ShellRoot {
                 }
 
                 BarSlot {
+                    id: idBatterySlot
+
+                    key: "battery"
+                    x: idBarModules.slotX(idBatterySlot)
+                    dragGeometry: idBarModules.dragGeometry
+
+                    Battery {
+                        monitorName: idPanelWindow.monitorName
+                        triggerScreen: idPanelWindow.modelData
+                    }
+                }
+
+                BarSlot {
+                    id: idBrightnessSlot
+
+                    key: "brightness"
+                    x: idBarModules.slotX(idBrightnessSlot)
+                    dragGeometry: idBarModules.dragGeometry
+
+                    Brightness {
+                        monitorName: idPanelWindow.monitorName
+                        triggerScreen: idPanelWindow.modelData
+                    }
+                }
+
+                BarSlot {
+                    id: idWifiSlot
+
+                    key: "wifi"
+                    x: idBarModules.slotX(idWifiSlot)
+                    dragGeometry: idBarModules.dragGeometry
+
+                    Wifi {
+                        monitorName: idPanelWindow.monitorName
+                        triggerScreen: idPanelWindow.modelData
+                    }
+                }
+
+                BarSlot {
                     id: idBluetoothSlot
 
                     key: "bluetooth"
@@ -265,6 +304,8 @@ ShellRoot {
                 id: idActiveWindow
 
                 triggerScreen: idPanelWindow.modelData
+                // Leaves room for a hairline (spacing + 2 px) on each side.
+                centerRoom: Math.max(0, Math.min(idSlab.width / 2 - idSlab.leftClusterEdge, idSlab.rightClusterEdge - idSlab.width / 2) - Globals.spacing - 2)
 
                 anchors {
                     horizontalCenter: parent.horizontalCenter
@@ -293,6 +334,8 @@ ShellRoot {
 
     VolumeOsd {}
 
+    BrightnessOsd {}
+
     DashboardCenter {}
 
     NotificationCenter {}
@@ -304,6 +347,12 @@ ShellRoot {
     AudioCenter {}
 
     BluetoothCenter {}
+
+    BatteryCenter {}
+
+    BrightnessCenter {}
+
+    WifiCenter {}
 
     PowerCenter {}
 

@@ -40,6 +40,20 @@ if grep -q 'BarVisibilityService' "$ROOT/modules/ActiveWindow.qml"; then
     fail "ActiveWindow is gated by bar visibility; the dashboard trigger must stay"
 fi
 
+# Hardware-gated modules: availability is bound to the owning service, an
+# unavailable key is never visible, setVisible keeps the saved preference of
+# keys it does not touch, and the settings rail hides an unavailable toggle.
+grep -q 'available: BrightnessService.available' "$BSVC" \
+    || fail "brightness entry is not gated on BrightnessService.available"
+grep -q 'available: WifiService.available' "$BSVC" \
+    || fail "wifi entry is not gated on WifiService.available"
+grep -q 'return root.isAvailable(key) && ' "$BSVC" \
+    || fail "isVisible does not return false for an unavailable module"
+grep -q 'root.moduleVisible\[k\] === false' "$BSVC" \
+    || fail "setVisible persists availability instead of the saved preference"
+grep -q 'BarVisibilityService.isAvailable(idModuleRow.modelData.key)' "$BVIEW" \
+    || fail "LayoutSettingsView shows a toggle for an unavailable module"
+
 test -f "$BVIEW" \
     || fail "windows/LayoutSettingsView.qml is missing"
 if grep -qnE '#[0-9a-fA-F]{3,8}' "$BVIEW" "$BSVC"; then

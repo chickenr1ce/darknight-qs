@@ -21,6 +21,11 @@ Singleton {
     property bool settleGraceUsed: false
     property int toggleEpoch: 0
     property int pollEpoch: 0
+    // Geometry captured just before a display starts mirroring, keyed by output
+    // name: { mode, position, scale }. Restored on extend and on re-enable.
+    // Geometry captured before mirroring, keyed by output name, stored as JSON so the
+    // property stays typed.
+    property string geometryMemoryJson: "{}"
 
     readonly property var enabledMonitors: root.monitors.filter(monitor => !monitor.disabled)
     readonly property bool multiMonitor: root.enabledMonitors.length > 1
@@ -152,21 +157,11 @@ Singleton {
     }
 
     function rowState(name: string): var {
-        const list = root.monitors;
-        let enabled = 0;
-        for (let i = 0; i < list.length; i++) {
-            if (!list[i].disabled)
-                enabled += 1;
-        }
-        for (let i = 0; i < list.length; i++) {
-            if (list[i].name !== name)
-                continue;
-            return {
-                monitor: list[i],
-                lastDisplay: !list[i].disabled && enabled <= 1
-            };
-        }
-        return null;
+        return MonitorLogic.displayRowState(root.monitors, name);
+    }
+
+    function mirrorChoices(name: string): var {
+        return MonitorLogic.eligibleSources(name, root.monitors);
     }
 
     function refreshMonitors(): void {
@@ -199,18 +194,9 @@ Singleton {
             return;
         const list = [];
         for (let i = 0; i < parsed.length; i++) {
-            const monitor = parsed[i];
-            if (!monitor || typeof monitor.name !== "string" || monitor.name === "")
-                continue;
-            list.push({
-                name: monitor.name,
-                description: typeof monitor.description === "string" ? monitor.description : "",
-                model: typeof monitor.model === "string" ? monitor.model : "",
-                disabled: monitor.disabled === true,
-                mode: MonitorLogic.modeFor(monitor),
-                position: MonitorLogic.positionFor(monitor),
-                scale: MonitorLogic.scaleFor(monitor)
-            });
+            const entry = MonitorLogic.monitorEntry(parsed[i]);
+            if (entry !== null)
+                list.push(entry);
         }
         const names = [];
         for (let i = 0; i < list.length; i++)
@@ -223,21 +209,84 @@ Singleton {
             root.toggleSettling = false;
     }
 
-    function setEnabled(name: string, enabled: bool): void {
-        if (root.toggleBusy)
-            return;
-        const monitor = root.monitorByName(name);
-        if (!monitor)
-            return;
-        const spec = MonitorLogic.setEnabledSpec(HyprlandDispatch.escapeLua(name), monitor, enabled, root.multiMonitor);
-        if (spec === null)
-            return;
+    function runSpec(spec: string): void {
         root.toggleEpoch += 1;
         root.settleGraceUsed = false;
         root.toggleSettling = true;
         idCommandProcess.command = ["hyprctl", "eval", spec];
         idCommandProcess.running = true;
         idCommandWatchdog.restart();
+    }
+
+    function setEnabled(name: string, enabled: bool): void {
+        if (root.toggleBusy)
+            return;
+        const monitor = root.monitorByName(name);
+        if (!monitor)
+            return;
+        const remembered = root.rememberedGeometry(name);
+        const spec = MonitorLogic.setEnabledSpec(name, monitor, enabled, root.multiMonitor, HyprlandDispatch.escapeLua, remembered);
+        if (spec === null)
+            return;
+        if (enabled)
+            root.forgetGeometry(name);
+        root.runSpec(spec);
+    }
+
+    function rememberedGeometry(name: string): var {
+        return JSON.parse(root.geometryMemoryJson)[name] ?? null;
+    }
+
+    function forgetGeometry(name: string): void {
+        const memory = JSON.parse(root.geometryMemoryJson);
+        if (!(name in memory))
+            return;
+        delete memory[name];
+        root.geometryMemoryJson = JSON.stringify(memory);
+    }
+
+    // source "" ends the mirror. Returns "ok: requested" once the spec is sent, or an
+    // "error: ..." line for IPC. The result is the request, not confirmed state.
+    function setMirror(name: string, source: string): string {
+        if (root.toggleBusy)
+            return "error: a display change is in progress";
+        const monitor = root.monitorByName(name);
+        if (!monitor)
+            return "error: unknown display " + name;
+        const remembered = root.rememberedGeometry(name);
+        const spec = MonitorLogic.setMirrorSpec(name, monitor, source, root.monitors, HyprlandDispatch.escapeLua, remembered);
+        if (spec === null)
+            return "error: cannot mirror " + name + " onto " + (source === "" ? "its own layout" : source);
+        if (source !== "" && monitor.mirrorOf === "" && remembered === null) {
+            // Hyprland parks a mirrored output off-screen, so keep the layout it has now.
+            const memory = JSON.parse(root.geometryMemoryJson);
+            memory[name] = { mode: monitor.mode, position: monitor.position, scale: monitor.scale };
+            root.geometryMemoryJson = JSON.stringify(memory);
+        }
+        if (source === "")
+            root.forgetGeometry(name);
+        root.runSpec(spec);
+        return "ok: requested";
+    }
+
+    IpcHandler {
+        target: "display"
+
+        function mirror(output: string, source: string): string {
+            return root.setMirror(output, source);
+        }
+
+        function extend(output: string): string {
+            return root.setMirror(output, "");
+        }
+
+        function list(): string {
+            return JSON.stringify(root.monitors.map(monitor => ({
+                name: monitor.name,
+                disabled: monitor.disabled,
+                mirrorOf: monitor.mirrorOf
+            })));
+        }
     }
 
     function applySettings(jsonText: string): void {

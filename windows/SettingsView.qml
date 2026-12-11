@@ -47,6 +47,13 @@ ColumnLayout {
         Component { WeatherSettingsView {} }
     ]
 
+    // Opening Settings (switching to the tab, or reopening the dashboard on it)
+    // focuses the search field so typing searches right away.
+    onVisibleChanged: {
+        if (root.visible)
+            root.focusSearch();
+    }
+
     Connections {
         id: idSettingsTarget
 
@@ -54,6 +61,17 @@ ColumnLayout {
 
         function onTargetSectionChanged(): void {
             root.activeKey = SettingsService.targetSection;
+        }
+    }
+
+    Connections {
+        id: idSettingsDashboardWatch
+
+        target: DashboardService
+
+        function onDashboardVisibleChanged(): void {
+            if (DashboardService.dashboardVisible && DashboardService.activeTab === "settings")
+                root.focusSearch();
         }
     }
 
@@ -71,6 +89,16 @@ ColumnLayout {
 
     function addSection(section): void {
         root.sectionItems = root.sectionItems.concat([section]);
+    }
+
+    // Selects any earlier query, so the first keystroke replaces it.
+    function focusSearch(): void {
+        if (DashboardService.activeTab !== "settings")
+            return;
+        Qt.callLater(() => {
+            idSettingsSearch.forceActiveFocus();
+            idSettingsSearch.selectAll();
+        });
     }
 
     Rectangle {

@@ -158,6 +158,14 @@ grep -q 'name: "monitor-settings"' "$MSVC" \
 if grep -q 'hyprctl", "keyword"' "$MSVC"; then
     fail "MonitorService uses hyprctl keyword, which the Lua config parser rejects"
 fi
+grep -q 'MonitorLogic.setMirrorSpec' "$MSVC" \
+    || fail "MonitorService does not build mirror specs through MonitorLogic"
+grep -q 'target: "display"' "$MSVC" \
+    || fail "MonitorService has no display IPC target"
+grep -q 'MonitorLogic.monitorEntry' "$MSVC" \
+    || fail "MonitorService does not normalise monitor entries through MonitorLogic"
+grep -q 'id: idMirrorDropdown' "$MVIEW" \
+    || fail "monitors settings has no per-row Mirror dropdown"
 # A refresh that lands mid-poll is held and drained by the run now; the node
 # gate for the hold/drain is scripts/test-coalesced-run.sh, so here only the
 # adoption is pinned.

@@ -30,8 +30,15 @@ ModuleBox {
     // to the bar interior, past which the compositor clips raw instead of eliding.
     readonly property int maxCharsWidth: Math.ceil(idCharMetrics.advanceWidth * root.maxChars)
     readonly property int visibleBarWidth: parent.width - 2 * Globals.slabInset
+    // Free width on the narrower side of the centered title, between the bar
+    // center and the nearest module cluster (set by shell.qml; -1 = unbounded).
+    // The title is centered, so it may use twice that, and it elides instead
+    // of drawing over the modules when the bar is crowded.
+    property real centerRoom: -1
+    readonly property int clusterWidth: root.centerRoom < 0 ? root.visibleBarWidth : Math.floor(2 * root.centerRoom)
 
-    maxWidth: Math.min(root.maxCharsWidth, root.visibleBarWidth)
+    // ModuleBox treats 0 as "no cap", so a full squeeze keeps 1 px.
+    maxWidth: Math.max(1, Math.min(root.maxCharsWidth, root.visibleBarWidth, root.clusterWidth))
 
     Component.onCompleted: idTitleSeedProcess.running = true
 
