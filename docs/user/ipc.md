@@ -172,8 +172,8 @@ Every function answers `error: no battery` on a machine without one.
 
 | Function | Args | Returns | Notes |
 | --- | --- | --- | --- |
-| `up` | — | status | Steps the screen backlight up by 5%. |
-| `down` | — | status | Steps the screen backlight down by 5%. |
+| `up` | — | status | Steps the screen backlight up to the next multiple of 5%. |
+| `down` | — | status | Steps the screen backlight down to the next multiple of 5%, with a floor of 1%. |
 | `set` | `<percent>` | status | Sets the screen backlight to an integer percent, clamped to 1–100. |
 | `kbdUp` | — | status | Steps the keyboard backlight up one level and raises the keyboard OSD. |
 | `kbdDown` | — | status | Steps the keyboard backlight down one level and raises the keyboard OSD. |

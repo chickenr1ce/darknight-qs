@@ -85,6 +85,22 @@ check('step/up', br.stepPercent(50, 1, 5), 55);
 check('step/down', br.stepPercent(50, -1, 5), 45);
 check('step/down-floor', br.stepPercent(3, -1, 5), 1);
 check('step/up-ceiling', br.stepPercent(98, 1, 5), 100);
+check('step/up-from-floor', br.stepPercent(1, 1, 5), 5);
+check('step/up-snaps', br.stepPercent(16, 1, 5), 20);
+check('step/down-snaps', br.stepPercent(16, -1, 5), 15);
+check('step/down-to-floor', br.stepPercent(5, -1, 5), 1);
+check('step-level/from-floor', br.stepLevel(655, 65535, 1, 5), 3277);
+check('step-level/holds-floor', br.stepLevel(655, 65535, -1, 5), 655);
+check('step-level/no-max', br.stepLevel(0, 0, 1, 5), 0);
+for (const max of [3, 10, 15, 100, 255, 65535]) {
+    let level = br.rawLevelForPercent(1, max);
+    for (let i = 0; i < 100 && level < max; i++)
+        level = br.stepLevel(level, max, 1, 5);
+    check('step-level/reaches-top-' + max, level, max);
+    for (let i = 0; i < 100 && level > br.rawLevelForPercent(1, max); i++)
+        level = br.stepLevel(level, max, -1, 5);
+    check('step-level/reaches-floor-' + max, level, br.rawLevelForPercent(1, max));
+}
 check('level/for-percent', br.rawLevelForPercent(50, 400), 200);
 check('level/floor', br.rawLevelForPercent(0, 400), 4);
 

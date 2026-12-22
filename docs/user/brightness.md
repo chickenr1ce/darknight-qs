@@ -1,7 +1,7 @@
 # Brightness
 
 The bar's brightness module shows the screen backlight as a percent. Scroll on
-it to step the level, and click it with any mouse button to open the brightness card below it.
+it to step the level to the next multiple of 5%, and click it with any mouse button to open the brightness card below it.
 Machines with a keyboard backlight also get a keyboard row in the card, and a
 short keyboard OSD appears when the keyboard level changes.
 
@@ -16,6 +16,9 @@ it is missing, the module stays hidden and the IPC calls answer an error.
   fully dark from the shell.
 - **Keyboard**: a slider over the keyboard's own levels, shown only when a
   keyboard backlight exists.
+
+Steps land on multiples of 5%. A backlight with only a few hardware levels moves
+one level at a time instead, so its percentages can fall between them.
 
 Hardware keys update the module and the card, because the shell polls the
 sysfs levels every 2 seconds. Writes are coalesced: a fast run of scroll steps

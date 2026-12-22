@@ -54,8 +54,10 @@ function clampPercent(percent) {
     return Math.min(100, Math.max(1, Math.round(percent)));
 }
 
+// Lands on the next multiple of step, so the 1% floor steps up to 5%, not 6%.
 function stepPercent(percent, direction, step) {
-    return clampPercent(percent + (direction > 0 ? step : -step));
+    const p = Math.round(percent);
+    return clampPercent(direction > 0 ? Math.floor(p / step) * step + step : Math.ceil(p / step) * step - step);
 }
 
 // Raw level written to the backlight. The floor of 1 keeps a small max_brightness
@@ -64,6 +66,17 @@ function rawLevelForPercent(percent, max) {
     if (max <= 0)
         return 0;
     return Math.max(1, Math.round(clampPercent(percent) * max / 100));
+}
+
+// Raw level one step away. A small max_brightness can round the next multiple
+// back to the current level; move one raw level then, so a step never sticks.
+function stepLevel(level, max, direction, step) {
+    if (max <= 0)
+        return 0;
+    const next = rawLevelForPercent(stepPercent(percentOf(level, max), direction, step), max);
+    if (next !== level)
+        return next;
+    return Math.min(max, Math.max(rawLevelForPercent(1, max), level + (direction > 0 ? 1 : -1)));
 }
 
 function clampLevel(level, max) {

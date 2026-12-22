@@ -62,7 +62,10 @@ Singleton {
     function setFraction(value: real): void {
         if (!root.screenAvailable || root.screenMax <= 0)
             return;
-        const raw = BrightnessLogic.rawLevelForPercent(BrightnessLogic.clampPercent(value * 100), root.screenMax);
+        root.setScreenLevel(BrightnessLogic.rawLevelForPercent(value * 100, root.screenMax));
+    }
+
+    function setScreenLevel(raw: int): void {
         root.screenWriteSeq += 1;
         root.screenLevel = raw;
         idScreenRun.request(raw);
@@ -72,8 +75,7 @@ Singleton {
     function step(direction: int): void {
         if (!root.screenAvailable || root.screenMax <= 0)
             return;
-        const current = BrightnessLogic.percentOf(root.screenLevel, root.screenMax);
-        root.setFraction(BrightnessLogic.stepPercent(current, direction, Globals.brightnessStep) / 100);
+        root.setScreenLevel(BrightnessLogic.stepLevel(root.screenLevel, root.screenMax, direction, Globals.brightnessStep));
     }
 
     function setKbdLevel(level: int): void {
