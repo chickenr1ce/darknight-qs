@@ -228,7 +228,6 @@ Card {
                     disabled: !(root.hasPlayer && root.player.shuffleSupported)
                     highlighted: root.shuffling
                     icon: Icons.shuffle
-                    iconNudge: -2
                     accessibleName: qsTr("Shuffle")
                     onClicked: MprisPlayers.toggleShuffle()
                 }

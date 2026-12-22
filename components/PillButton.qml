@@ -29,8 +29,6 @@ Item {
     property string icon: ""
     property int iconSize: Globals.uiPillSize
     property int labelSize: Globals.uiPillSize
-    // Measured optical nudge for a glyph whose ink sits off its advance centre.
-    property int iconNudge: 0
     // Optional cap on the label width; 0 keeps the label at its natural width.
     property int maxLabelWidth: 0
 
@@ -63,7 +61,6 @@ Item {
         id: idPillContent
 
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: root.iconNudge
         spacing: (!(root.icon === "") && !(root.text === "")) ? 5 : 0
 
         Icon {

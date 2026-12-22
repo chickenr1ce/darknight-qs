@@ -191,10 +191,6 @@ Card {
                     Layout.preferredWidth: root.heroIconSlot
                     Layout.alignment: Qt.AlignVCenter
 
-                    transform: Translate {
-                        x: root.heroInkShift(idWeatherPinMetrics)
-                    }
-
                     text: Icons.location
                     size: Globals.uiCaptionSize
                     color: Colors.textSubtle
@@ -234,10 +230,6 @@ Card {
 
                     Layout.preferredWidth: root.heroIconSlot
                     Layout.alignment: Qt.AlignVCenter
-
-                    transform: Translate {
-                        x: root.heroInkShift(idWeatherGlyphMetrics)
-                    }
 
                     text: WeatherService.glyph
                     size: Globals.uiDisplaySize
@@ -314,10 +306,5 @@ Card {
                 rangeLo: !(WeatherService.lowText === "") ? WeatherService.lowText : qsTr("—")
             }
         }
-    }
-
-    function heroInkShift(metrics): real {
-        const ink = metrics.tightBoundingRect;
-        return metrics.advanceWidth / 2 - (ink.x + ink.width / 2);
     }
 }

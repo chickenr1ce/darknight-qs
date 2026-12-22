@@ -317,6 +317,12 @@ Timer { id: idMediaTimer }
   box center (measured live via `grim` pixel reads at scale 1, verified
   2026-09-23). Correct with a named token (`glyphOpticalNudge`) and re-measure
   after any font-family change, since fallback resolution can shift bearings.
+- **`AlignHCenter` centers a glyph by its advance, not its drawing**: a Nerd
+  glyph can draw wider than its advance (Wi-Fi: 15.6 against 9.6 at 16px), so it
+  lands right of center by half the difference, even in an item sized to its
+  content. `components/Icon.qml` cancels that with opposite left and right
+  padding, so do not nudge an `Icon` by hand; a plain `Text` glyph still needs
+  the measured nudge above (measured 2026-12-22, `tests/icon-centering.qml`).
 - **ORD-1 now encodes the project order**: `id, layout, properties, signals,
   assignments, attached, states, transitions, handlers, children, functions`.
   `Layout.*` sits directly under `id`; group blocks (`anchors {}`, `font {}`,
