@@ -60,6 +60,7 @@ run "cava" ./scripts/test-cava.sh
 run "ipc" ./scripts/test-ipc.sh
 run "volume osd" ./scripts/test-volume-osd.sh
 run "brightness" ./scripts/test-brightness.sh
+run "keyboard" ./scripts/test-keyboard.sh
 run "battery" ./scripts/test-battery.sh
 run "media" ./scripts/test-media.sh
 run "lock" ./scripts/test-lock.sh

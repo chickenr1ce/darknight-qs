@@ -17,7 +17,7 @@ SettingsSection {
 
         model: FontService.roles
 
-        delegate: FontPickerRow {
+        delegate: SearchPickerRow {
             id: idFontRole
 
             Layout.fillWidth: true
@@ -28,7 +28,9 @@ SettingsSection {
             label: idFontRoleSearch.text
             hint: idFontRole.modelData.hint
             value: FontService.familyFor(idFontRole.modelData.key)
-            families: FontService.familiesFor(idFontRole.modelData.key)
+            placeholder: qsTr("Search fonts…")
+            accessibleName: qsTr("Choose %1 font").arg(idFontRoleSearch.text)
+            options: FontService.familiesFor(idFontRole.modelData.key)
             onSelected: family => FontService.setFamily(idFontRole.modelData.key, family)
 
             SettingsLabel {

@@ -52,41 +52,16 @@ SettingsSection {
         }
     }
 
-    RowLayout {
+    SettingsActionRow {
         id: idResetRow
 
         Layout.fillWidth: true
 
         visible: idBarVisibilitySearch.shown || idResetSearch.shown
-        spacing: Globals.rowSpacing
-
-        Text {
-            id: idResetLabel
-
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: idResetSearch.text
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
-        }
-
-        PillButton {
-            id: idResetButton
-
-            Layout.alignment: Qt.AlignVCenter
-
-            text: qsTr("Reset")
-            accessibleName: idResetSearch.text
-            disabled: BarLayoutService.isDefaultOrder
-            onClicked: BarLayoutService.reset()
-        }
+        label: idResetSearch.text
+        actionText: qsTr("Reset")
+        disabled: BarLayoutService.isDefaultOrder
+        onTriggered: BarLayoutService.reset()
     }
 
     Repeater {

@@ -98,7 +98,7 @@ sets it for its throwaway instance. They never lock. See
 | `settings` | `<section>` | `ok: <section>` / `error: no section <name>` / `error: no screen` | Opens the card on the Settings tab, deep-linked to a section. |
 
 Valid `<section>` keys, each declared by a `windows/*SettingsView.qml`: `apps`,
-`audio`, `bluetooth`, `calendar`, `cava`, `dashboard`, `fonts`, `layout`, `media`,
+`audio`, `bluetooth`, `calendar`, `cava`, `dashboard`, `fonts`, `keyboard`, `layout`, `media`,
 `monitors`, `motion`, `notifications`, `theme`, `themed-apps`, `weather`. A name that is not one of these
 is rejected with `error: no section <name>`; a name with characters outside
 `a-z0-9-` is echoed back as `?`.
@@ -183,6 +183,16 @@ Every function answers `error: no battery` on a machine without one.
 The status return is `ok` when the request reached the service, or
 `error: no screen backlight` / `error: no keyboard backlight` when that device is
 absent. See `docs/user/brightness.md` for the keybinds.
+
+### `keyboard`
+
+| Function | Args | Returns | Notes |
+| --- | --- | --- | --- |
+| `set` | `<layout>` | `ok` / `error: unknown layout` / `error: keyboard layout not read yet` | Switches every keyboard to an XKB layout, such as `us`, or a variant, such as `"us(intl)"`. |
+| `reset` | — | `ok` / `error: keyboard layout not read yet` | Goes back to the layout in the Hyprland config. |
+| `current` | — | layout code | The layout in use. |
+
+See `docs/user/keyboard.md` for how a pick and the config interact.
 
 ### Other targets
 

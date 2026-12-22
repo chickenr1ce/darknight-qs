@@ -11,7 +11,7 @@ SCENTER="$ROOT/windows/SettingsView.qml"
 # --- 20. fonts: one picker per role, one service, persisted ---
 FONTSVC="$ROOT/services/FontService.qml"
 FONTVIEW="$ROOT/windows/FontsSettingsView.qml"
-FONTROW="$ROOT/components/FontPickerRow.qml"
+FONTROW="$ROOT/components/SearchPickerRow.qml"
 
 # FontService owns enumeration, role mapping, and persistence; its setters
 # write the shared Globals families every Text binds to, so a pick repaints
@@ -26,7 +26,7 @@ grep -q 'name: "font-settings"' "$FONTSVC" \
 # One picker row renders every role, so Change, Search, and No match cannot
 # drift between Interface, Bar, and Icons.
 test -f "$FONTROW" \
-    || fail "components/FontPickerRow.qml is missing"
+    || fail "components/SearchPickerRow.qml is missing"
 
 test -f "$FONTVIEW" \
     || fail "windows/FontsSettingsView.qml is missing"
@@ -39,31 +39,21 @@ if grep -qnE '#[0-9a-fA-F]{3,8}' "$FONTVIEW" "$FONTROW"; then
     fail "fonts settings surface carries raw hex; palette tokens only"
 fi
 
-python3 - <<'EOF'
-import json
-import sys
+node - "$ROOT/tests/qmljs.js" "$ROOT/components/SearchPickerLogic.js" <<'NODEEOF'
+const qmljs = require(process.argv[2]);
+const check = qmljs.checker('fonts');
+const picker = qmljs.load(process.argv[3]);
 
-def check(name, got, want):
-    if got != want:
-        print(f"fonts FAIL: {name}: got {got!r}, want {want!r}", file=sys.stderr)
-        sys.exit(1)
-
-# Mirror of FontPickerRow.filtered: case-insensitive substring match, cap 40,
-# empty query shows the first page.
-def filter_fonts(families, query, cap=40):
-    needle = query.strip().lower()
-    out = []
-    for family in families:
-        if len(out) >= cap:
-            break
-        if needle == "" or needle in family.lower():
-            out.append(family)
-    return out
-
-check("fonts/filter-empty-caps", filter_fonts([f"F{i}" for i in range(50)], ""), [f"F{i}" for i in range(40)])
-check("fonts/filter-match", filter_fonts(["Geist", "Iosevka", "GeistMono"], "geist"), ["Geist", "GeistMono"])
-check("fonts/filter-none", filter_fonts(["Geist"], "nope"), [])
-EOF
+const many = Array.from({ length: 50 }, (_, i) => 'F' + i);
+check('filter/empty-caps', picker.filter(many, '', 40), many.slice(0, 40));
+check('filter/match', picker.filter(['Geist', 'Iosevka', 'GeistMono'], ' geist ', 40), ['Geist', 'GeistMono']);
+check('filter/none', picker.filter(['Geist'], 'nope', 40), []);
+check('filter/match-caps', picker.filter(many, 'f', 3), ['F0', 'F1', 'F2']);
+// Best first: last word, then start of text, then start of a word, then inside.
+check('filter/rank', picker.filter(['Belarusian', 'My usual', 'US thing', 'English (US) · us'], 'us', 40),
+    ['English (US) · us', 'US thing', 'My usual', 'Belarusian']);
+check('filter/regex-text', picker.filter(['a (b)', 'ab'], '(b', 40), ['a (b)']);
+NODEEOF
 
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}"
 if [ ! -x "$QMLTESTRUNNER" ]; then
@@ -77,6 +67,18 @@ else
         cat "$ICON_OUT" >&2
         rm -f "$ICON_OUT"
         fail "the icon centering test failed"
+    fi
+fi
+
+if [ -x "$QMLTESTRUNNER" ]; then
+    PICKER_OUT="$(mktemp)"
+    if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
+        "$QMLTESTRUNNER" -import "$ROOT/tests/fixtures/search-picker" -input "$ROOT/tests/search-picker.qml" >"$PICKER_OUT" 2>&1; then
+        rm -f "$PICKER_OUT"
+    else
+        cat "$PICKER_OUT" >&2
+        rm -f "$PICKER_OUT"
+        fail "the search picker test failed"
     fi
 fi
 

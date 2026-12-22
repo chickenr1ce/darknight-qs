@@ -368,6 +368,12 @@ Timer { id: idMediaTimer }
   Memoize with an explicit refresh function driven by `onLoaded` instead,
   early-returning on identical input (verified 2026-09-23).
 
+- **Qt's JavaScript engine lacks some built-ins that node has**:
+  `String.prototype.matchAll` is missing in Qt 6.12, so a `*Logic.js` file can
+  pass its node tests and still throw in the shell. Loop over `RegExp.exec`
+  instead, and trust `scripts/boot-check.sh` for this class (found live
+  2026-12-22).
+
 ### Dashboard type roles
 
 Every `Text` in the dashboard fills one role. The Control row is the shell's

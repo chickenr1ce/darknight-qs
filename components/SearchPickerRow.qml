@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.components
 import qs.config
+import "SearchPickerLogic.js" as SearchPickerLogic
 
 ColumnLayout {
     id: root
@@ -11,29 +12,31 @@ ColumnLayout {
     property string label: ""
     property string hint: ""
     property string value: ""
-    property var families: []
+    property string placeholder: qsTr("Search…")
+    property string accessibleName: root.label
+    property var options: []
     property bool expanded: false
     property int maxResults: 40
+    property Item returnFocusItem: null
 
-    readonly property string query: idFontSearch.text.trim()
-    readonly property var results: root.filtered()
+    readonly property string query: idPickerSearch.text.trim()
+    readonly property var results: SearchPickerLogic.filter(root.options, root.query, root.maxResults)
 
-    signal selected(string family)
+    signal selected(string option)
 
     spacing: Globals.spacing
 
     RowLayout {
-        id: idFontRow
+        id: idPickerRow
 
         Layout.fillWidth: true
 
         spacing: Globals.rowSpacing
 
         Text {
-            id: idFontLabel
+            id: idPickerLabel
 
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
+            Layout.alignment: Qt.AlignVCenter
 
             textFormat: Text.PlainText
             elide: Text.ElideRight
@@ -47,10 +50,13 @@ ColumnLayout {
         }
 
         Text {
-            id: idFontValue
+            id: idPickerValue
 
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignVCenter
 
+            horizontalAlignment: Text.AlignRight
             textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.value
@@ -64,19 +70,19 @@ ColumnLayout {
         }
 
         PillButton {
-            id: idFontToggle
+            id: idPickerToggle
 
             Layout.alignment: Qt.AlignVCenter
 
             highlighted: root.expanded
             text: root.expanded ? qsTr("Close") : qsTr("Change")
-            accessibleName: qsTr("Choose %1 font").arg(root.label)
-            onClicked: root.expanded = !root.expanded
+            accessibleName: root.accessibleName
+            onClicked: root.toggle()
         }
     }
 
     Text {
-        id: idFontHint
+        id: idPickerHint
 
         Layout.fillWidth: true
 
@@ -93,23 +99,24 @@ ColumnLayout {
     }
 
     Rectangle {
-        id: idFontSearchField
+        id: idPickerSearchField
 
         Layout.fillWidth: true
-        Layout.preferredHeight: idFontSearch.implicitHeight + 2 * Globals.fieldPadding
+        Layout.preferredHeight: idPickerSearch.implicitHeight + 2 * Globals.fieldPadding
 
         visible: root.expanded
         radius: Globals.pillRadius
         color: Colors.cardSecondary
         border.width: Globals.hairlineHeight
-        border.color: idFontSearch.activeFocus ? Colors.accent : Colors.border
+        border.color: idPickerSearch.activeFocus ? Colors.accent : Colors.border
 
         TextInput {
-            id: idFontSearch
+            id: idPickerSearch
 
             anchors.fill: parent
             anchors.margins: Globals.fieldPadding
 
+            enabled: idPickerSearchField.visible
             clip: true
             color: Colors.text
             selectByMouse: true
@@ -123,11 +130,11 @@ ColumnLayout {
                 anchors.fill: parent
 
                 verticalAlignment: Text.AlignVCenter
-                visible: idFontSearch.text === "" && !idFontSearch.activeFocus
+                visible: idPickerSearch.text === ""
 
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                text: qsTr("Search fonts…")
+                text: root.placeholder
                 color: Colors.textSubtle
 
                 font {
@@ -139,32 +146,32 @@ ColumnLayout {
     }
 
     Repeater {
-        id: idFontResults
+        id: idPickerResults
 
         model: root.expanded ? root.results : []
 
         delegate: NavItem {
-            id: idFontResult
+            id: idPickerResult
 
             Layout.fillWidth: true
 
             required property string modelData
 
-            text: idFontResult.modelData
-            active: idFontResult.modelData === root.value
+            text: idPickerResult.modelData
+            active: idPickerResult.modelData === root.value
             onClicked: {
-                root.selected(idFontResult.modelData);
+                root.selected(idPickerResult.modelData);
                 root.collapse();
             }
         }
     }
 
     Text {
-        id: idFontMore
+        id: idPickerMore
 
         Layout.fillWidth: true
 
-        visible: root.expanded && root.results.length > 0 && root.families.length > root.results.length
+        visible: root.expanded && root.results.length === root.maxResults && root.options.length > root.maxResults
         textFormat: Text.PlainText
         text: qsTr("Showing first %1 — keep typing to narrow.").arg(root.results.length)
         color: Colors.textSubtle
@@ -176,7 +183,7 @@ ColumnLayout {
     }
 
     Text {
-        id: idFontEmpty
+        id: idPickerEmpty
 
         Layout.fillWidth: true
 
@@ -191,24 +198,21 @@ ColumnLayout {
         }
     }
 
-    function filtered(): var {
-        const source = root.families;
-        const needle = root.query.toLowerCase();
-        const out = [];
-        if (needle === "") {
-            for (let i = 0; i < source.length && out.length < root.maxResults; i++)
-                out.push(source[i]);
-            return out;
+    function toggle(): void {
+        if (root.expanded) {
+            root.collapse();
+            return;
         }
-        for (let i = 0; i < source.length && out.length < root.maxResults; i++) {
-            if (source[i].toLowerCase().indexOf(needle) !== -1)
-                out.push(source[i]);
-        }
-        return out;
+        root.returnFocusItem = root.Window.activeFocusItem;
+        root.expanded = true;
+        idPickerSearch.forceActiveFocus();
     }
 
     function collapse(): void {
+        if (idPickerSearch.activeFocus && root.returnFocusItem)
+            root.returnFocusItem.forceActiveFocus();
+        root.returnFocusItem = null;
         root.expanded = false;
-        idFontSearch.clear();
+        idPickerSearch.clear();
     }
 }

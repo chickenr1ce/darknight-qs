@@ -175,6 +175,16 @@ if grep -qnE '#[0-9a-fA-F]{3,8}' "$MVIEW" "$MSVC"; then
     fail "monitors settings surface carries raw hex; palette tokens only"
 fi
 
+# Keyboard section: the layout picker is the shared search row, and its reset
+# row is the shape the Layout section uses.
+KVIEW="$ROOT/windows/KeyboardSettingsView.qml"
+grep -q 'SearchPickerRow {' "$KVIEW" \
+    || fail "keyboard settings does not compose the shared SearchPickerRow"
+for view in "$KVIEW" "$ROOT/windows/LayoutSettingsView.qml"; do
+    grep -q 'SettingsActionRow {' "$view" \
+        || fail "$(basename "$view") does not compose the shared SettingsActionRow"
+done
+
 # Media section: one toggle per seen MPRIS app. The shared MprisPlayers state
 # file that pairs the dashboard player with the bar is pinned in
 # test-dashboard-data.sh §5, so here the view and its palette boundary remain.

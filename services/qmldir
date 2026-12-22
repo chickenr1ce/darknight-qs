@@ -24,6 +24,7 @@ singleton AudioService 1.0 AudioService.qml
 singleton BluetoothService 1.0 BluetoothService.qml
 singleton BatteryService 1.0 BatteryService.qml
 singleton BrightnessService 1.0 BrightnessService.qml
+singleton KeyboardService 1.0 KeyboardService.qml
 singleton WifiService 1.0 WifiService.qml
 singleton SpotifyService 1.0 SpotifyService.qml
 singleton WeatherService 1.0 WeatherService.qml

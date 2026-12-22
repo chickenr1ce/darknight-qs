@@ -37,6 +37,7 @@ ColumnLayout {
         Component { CavaSettingsView {} },
         Component { DashboardSettingsView {} },
         Component { FontsSettingsView {} },
+        Component { KeyboardSettingsView {} },
         Component { LayoutSettingsView {} },
         Component { MediaSettingsView {} },
         Component { MonitorSettingsView {} },
