@@ -70,6 +70,19 @@ function scaleFor(monitor) {
     return scale > 0 ? scale : 1;
 }
 
+// hyprctl reports a mirror source as a monitor id ("2"), while specs take names.
+// raws is the full hyprctl list. A value matching no id is kept as it is.
+function mirrorSourceName(mirrorOf, raws) {
+    const source = mirrorSourceFor(mirrorOf);
+    if (source === "")
+        return "";
+    for (let i = 0; i < raws.length; i++) {
+        if (raws[i] && String(raws[i].id) === source && typeof raws[i].name === "string")
+            return raws[i].name;
+    }
+    return source;
+}
+
 // "none" and a missing value both mean the display is not mirroring.
 function mirrorSourceFor(mirrorOf) {
     if (typeof mirrorOf !== "string" || mirrorOf === "none")
@@ -77,8 +90,8 @@ function mirrorSourceFor(mirrorOf) {
     return mirrorOf;
 }
 
-// One entry per hyprctl monitor, with mirrorOf already normalised.
-function monitorEntry(raw) {
+// One entry per hyprctl monitor, with mirrorOf already normalised to a name.
+function monitorEntry(raw, raws) {
     if (!raw || typeof raw.name !== "string" || raw.name === "")
         return null;
     return {
@@ -86,11 +99,22 @@ function monitorEntry(raw) {
         description: typeof raw.description === "string" ? raw.description : "",
         model: typeof raw.model === "string" ? raw.model : "",
         disabled: raw.disabled === true,
-        mirrorOf: mirrorSourceFor(raw.mirrorOf),
+        mirrorOf: mirrorSourceName(raw.mirrorOf, raws || []),
         mode: modeFor(raw),
         position: positionFor(raw),
         scale: scaleFor(raw)
     };
+}
+
+// Entries for a whole hyprctl list; items without a name are dropped.
+function monitorEntries(raws) {
+    const entries = [];
+    for (let i = 0; i < raws.length; i++) {
+        const entry = monitorEntry(raws[i], raws);
+        if (entry !== null)
+            entries.push(entry);
+    }
+    return entries;
 }
 
 // Hyprland parks a mirrored output off-screen, so the geometry it reports while

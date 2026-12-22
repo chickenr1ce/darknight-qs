@@ -162,7 +162,7 @@ grep -q 'MonitorLogic.setMirrorSpec' "$MSVC" \
     || fail "MonitorService does not build mirror specs through MonitorLogic"
 grep -q 'target: "display"' "$MSVC" \
     || fail "MonitorService has no display IPC target"
-grep -q 'MonitorLogic.monitorEntry' "$MSVC" \
+grep -q 'MonitorLogic.monitorEntries(parsed)' "$MSVC" \
     || fail "MonitorService does not normalise monitor entries through MonitorLogic"
 grep -q 'id: idMirrorDropdown' "$MVIEW" \
     || fail "monitors settings has no per-row Mirror dropdown"

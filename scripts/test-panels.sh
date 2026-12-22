@@ -345,6 +345,18 @@ check('mirror/refuse-unmirror-noop', ml.setMirrorSpec('DP-2', withMirror(TWO[1],
 
 check('entry/none-normalised', ml.monitorEntry(RAW).mirrorOf, '');
 check('entry/source-kept', ml.monitorEntry(Object.assign({}, RAW, { mirrorOf: 'DP-1' })).mirrorOf, 'DP-1');
+// Shape captured from hyprctl 0.57.2: mirrorOf is the source's id, as a string.
+const IDS = [
+    { id: 0, name: 'eDP-1', mirrorOf: 'none', disabled: true },
+    { id: 1, name: 'DP-5', mirrorOf: '2', disabled: false },
+    { id: 2, name: 'DP-6', mirrorOf: 'none', disabled: false }
+];
+const IDENTRIES = ml.monitorEntries(IDS);
+check('entry/id-to-name', IDENTRIES.map(entry => entry.mirrorOf), ['', 'DP-6', '']);
+check('entry/list-drops-junk', ml.monitorEntries([null, {}, IDS[2]]).map(entry => entry.name), ['DP-6']);
+check('entry/id-zero', ml.monitorEntry({ name: 'DP-5', mirrorOf: '0' }, IDS).mirrorOf, 'eDP-1');
+check('entry/id-unknown-kept', ml.monitorEntry({ name: 'DP-5', mirrorOf: '7' }, IDS).mirrorOf, '7');
+check('entry/id-source-is-locked', ml.displayRowState(IDENTRIES, 'DP-6').mirroredBy, 'DP-5');
 check('entry/missing-mirror', ml.monitorEntry({ name: 'DP-2' }).mirrorOf, '');
 check('entry/mode-position-scale', [ml.monitorEntry(RAW).mode, ml.monitorEntry(RAW).position, ml.monitorEntry(RAW).scale],
       ['1920x1080@165', '2560x100', 1]);

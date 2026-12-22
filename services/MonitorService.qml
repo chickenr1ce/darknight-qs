@@ -192,12 +192,7 @@ Singleton {
         root.monitorsLoaded = true;
         if (!Array.isArray(parsed))
             return;
-        const list = [];
-        for (let i = 0; i < parsed.length; i++) {
-            const entry = MonitorLogic.monitorEntry(parsed[i]);
-            if (entry !== null)
-                list.push(entry);
-        }
+        const list = MonitorLogic.monitorEntries(parsed);
         const names = [];
         for (let i = 0; i < list.length; i++)
             names.push(list[i].name);
