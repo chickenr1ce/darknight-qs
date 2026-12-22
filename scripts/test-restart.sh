@@ -38,6 +38,9 @@ log="$dir/log.log"
 printf 'Launching config: "%s/shell.qml"\n' "$config" >"$log"
 case "${QS_STUB_MODE:-ok}" in
     ok) echo 'Configuration Loaded' >>"$log" ;;
+    slow-ok) sleep 1; echo 'Configuration Loaded' >>"$log" ;;
+    slow-fail) sleep 1; echo 'Failed to load configuration' >>"$log" ;;
+    hang) ;;
     fail)
         echo 'Failed to load configuration' >>"$log"
         echo '  caused by @services/Broken.qml[3:5]: Broken is not a type' >>"$log"
@@ -70,6 +73,22 @@ if QS_STUB_MODE=fail "$RESTART" --probe "$CFG" --timeout 5 >"$TMP/out" 2>&1; the
 fi
 grep -q 'failed to load' "$TMP/out" || fail "failed path did not report the failure: $(cat "$TMP/out")"
 grep -q 'caused by' "$TMP/out" || fail "failed path did not print the cause: $(cat "$TMP/out")"
+
+# The log appears before the result: wait for the result.
+if ! QS_STUB_MODE=slow-ok "$RESTART" --probe "$CFG" --timeout 5 >"$TMP/out" 2>&1; then
+    fail "slow load exited nonzero: $(cat "$TMP/out")"
+fi
+grep -q 'loaded' "$TMP/out" || fail "slow load did not report loaded: $(cat "$TMP/out")"
+if QS_STUB_MODE=slow-fail "$RESTART" --probe "$CFG" --timeout 5 >"$TMP/out" 2>&1; then
+    fail "slow failure exited 0: $(cat "$TMP/out")"
+fi
+grep -q 'failed to load' "$TMP/out" || fail "slow failure was not reported: $(cat "$TMP/out")"
+
+# A log that never gets a result still ends at the timeout.
+if QS_STUB_MODE=hang "$RESTART" --probe "$CFG" --timeout 1 >"$TMP/out" 2>&1; then
+    fail "hung load exited 0: $(cat "$TMP/out")"
+fi
+grep -q 'no load result' "$TMP/out" || fail "hung load was not reported: $(cat "$TMP/out")"
 
 # No --probe and no default config: boot without a load check, exit 0.
 export XDG_CONFIG_HOME="$TMP/noconfig"

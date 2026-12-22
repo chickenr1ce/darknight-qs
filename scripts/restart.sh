@@ -80,12 +80,15 @@ fi
 
 [[ -n "$VERIFY_CONFIG" ]] || exit 0
 
-# Wait for the new instance's log, then report whether it loaded.
+# Wait for the load result, not just the log: the log exists from launch, about
+# half a second before the config has loaded.
 LOG=""
 for _ in $(seq 1 $((TIMEOUT * 2))); do
-    LOG="$("$SCRIPT_DIR/instance.sh" log --config "$VERIFY_CONFIG" 2>/dev/null || true)"
-    [[ -n "$LOG" && "$LOG" != "$BEFORE" ]] && break
-    LOG=""
+    CANDIDATE="$("$SCRIPT_DIR/instance.sh" log --config "$VERIFY_CONFIG" 2>/dev/null || true)"
+    if [[ -n "$CANDIDATE" && "$CANDIDATE" != "$BEFORE" ]]; then
+        LOG="$CANDIDATE"
+        grep -qE 'Configuration Loaded|Failed to load configuration' "$LOG" && break
+    fi
     sleep 0.5
 done
 
