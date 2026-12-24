@@ -22,6 +22,10 @@ PanelService {
     property var orderKeys: []
     property bool osdEnabled: true
 
+    // The percent last requested for the default sink, -1 when its own level
+    // counts. ADR 0017 has the why.
+    property real sinkRequest: -1
+
     readonly property var pipewireNodes: Pipewire.nodes?.values ?? []
 
     readonly property var mprisPlayers: Mpris.players?.values ?? []
@@ -39,6 +43,7 @@ PanelService {
     readonly property var discoveredSourceNodes: root.discover(AudioLogic.isSourceNode)
     readonly property var appStreams: AudioLogic.sortStreams(root.discover(AudioLogic.isAppStream))
 
+    onDefaultSinkChanged: root.sinkRequest = -1
     onHiddenKeysChanged: root.persist()
     onOrderKeysChanged: root.persist()
     onOsdEnabledChanged: root.persist()
@@ -55,6 +60,22 @@ PanelService {
         // until the node is bound, and a virtual source is not typed as an audio
         // node, so discovery and the "in use by" list need every node bound.
         objects: root.pipewireNodes
+    }
+
+    Timer {
+        id: idSinkSettleTimer
+
+        interval: Globals.volumeSettleMs
+        onTriggered: root.sinkRequest = AudioLogic.settledPercent(root.sinkRequest, root.defaultSink?.audio?.volume, Globals.volumeStep)
+    }
+
+    Connections {
+        target: root.defaultSink?.audio ?? null
+
+        function onVolumesChanged(): void {
+            if (!idSinkSettleTimer.running)
+                root.sinkRequest = -1;
+        }
     }
 
     component DefaultNodeRun: QueuedProcess {
@@ -187,6 +208,20 @@ PanelService {
         return AudioLogic.nextSinkIndex(entries, entry => root.isDefaultNode(entry.node));
     }
 
+    function levelOf(node): real {
+        if (!node?.audio)
+            return 0;
+        return root.sinkRequest >= 0 && root.isDefaultNode(node) ? root.sinkRequest / 100 : node.audio.volume;
+    }
+
+    function writeVolume(node, volume: real): void {
+        if (root.isDefaultNode(node)) {
+            root.sinkRequest = volume * 100;
+            idSinkSettleTimer.restart();
+        }
+        node.audio.volume = volume;
+    }
+
     function percentForVolume(volume): int {
         return AudioLogic.percentForVolume(volume);
     }
@@ -221,7 +256,7 @@ PanelService {
         if (!node?.audio)
             return;
         const volume = AudioLogic.volumeForPercent(percent);
-        node.audio.volume = volume;
+        root.writeVolume(node, volume);
         if (!AudioLogic.isAppStream(node))
             return;
         const player = MprisLogic.syncedPlayerFor(node, root.mprisPlayers);
@@ -232,7 +267,7 @@ PanelService {
     function stepVolume(node, direction: int): void {
         if (!node?.audio)
             return;
-        node.audio.volume = AudioLogic.stepPercent(node.audio.volume * 100, direction, Globals.volumeStep) / 100;
+        root.writeVolume(node, AudioLogic.stepPercent(root.levelOf(node) * 100, direction, Globals.volumeStep) / 100);
     }
 
     function toggleMute(node): void {
@@ -243,7 +278,7 @@ PanelService {
     function volumeStatus(): string {
         if (!root.defaultSink?.audio)
             return "error: no sink";
-        return AudioLogic.statusText(root.defaultSink.audio.volume, root.defaultSink.audio.muted);
+        return AudioLogic.statusText(root.levelOf(root.defaultSink), root.defaultSink.audio.muted);
     }
 
     function applySettings(jsonText: string): void {

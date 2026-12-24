@@ -103,6 +103,13 @@ function statusText(volume, muted) {
     return muted ? "muted" : percentText(volume);
 }
 
+// What to show once a write settles: a sink with coarse hardware levels lands
+// near the requested percent, so the request stands unless the device ended up
+// a whole step away. -1 means show the device's own level.
+function settledPercent(requested, volume, step) {
+    return requested >= 0 && Math.abs(Number(volume) * 100 - requested) < step ? requested : -1;
+}
+
 function stepPercent(current, direction, step) {
     const p = Math.round(Number(current)) || 0;
     if (direction > 0)

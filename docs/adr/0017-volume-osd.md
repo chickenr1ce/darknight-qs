@@ -39,6 +39,22 @@ sink's PipeWire properties.
   so a focus change while the OSD is up does not move it.
 - **Click-through.** `mask: Region {}` keeps the input region empty, so the OSD
   never steals a click.
+- **Overlay layer.** Hyprland draws an opaque fullscreen window alone (the
+  `solitary` field of `hyprctl monitors -j`), and a Top layer mapped over it does
+  not end that: `hyprctl layers` lists the OSD while nothing reaches the screen.
+  Hyprland also hides a Top layer that is up when the fullscreen state changes.
+  An Overlay layer avoids both, so `components/OsdWindow.qml` maps on
+  `WlrLayer.Overlay` for the volume and brightness readouts (verified live
+  2026-12-24, Hyprland 0.57.2). A translucent test window never goes solitary and
+  hides the bug; `mpv --vo=x11 --fs` reproduces it.
+- **Requested level.** Some sinks only accept coarse hardware levels (a Pebble V3
+  asked for 50% settles at 50.6%, read as 51%). `AudioService.levelOf` keeps the
+  percent the shell last requested for the default sink while the write settles
+  (`Globals.volumeSettleMs`), and after that until another writer changes the
+  volume. A sink that lands a whole step away shows its own level. Every readout
+  and the next step use it, so steps stay on multiples of five and a step down
+  cannot stick. A relative `wpctl set-volume 5%+` bypasses the shell and still
+  adds to the hardware's own level (added 2026-12-24).
 - **Content.** A `Card` holds an `Icon` (`Icons.volumeOff` with no sink audio,
   `Icons.volumeMute` muted, else `Icons.volumeHigh`, matching `modules/Audio.qml`),
   a level bar filled to `min(volume, 1)` and dimmed while muted, and the raw

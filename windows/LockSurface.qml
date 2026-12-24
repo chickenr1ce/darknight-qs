@@ -36,7 +36,7 @@ Item {
     readonly property bool messageIsError: LockService.messageIsError(root.authState, LockService.pamMessage, LockService.pamMessageIsError)
     readonly property string lockedSince: LockService.lockedAt > 0 ? Qt.formatDateTime(new Date(LockService.lockedAt), "HH:mm") : ""
     readonly property string volumeGlyph: AudioService.defaultSink ? AudioService.volumeGlyph(AudioService.defaultSink.audio) : Icons.volumeOff
-    readonly property string volumeText: AudioService.defaultSink && AudioService.defaultSink.audio ? AudioService.percentText(AudioService.defaultSink.audio.volume) + "%" : ""
+    readonly property string volumeText: AudioService.defaultSink && AudioService.defaultSink.audio ? AudioService.percentText(AudioService.levelOf(AudioService.defaultSink)) + "%" : ""
     readonly property bool revealShown: LockService.revealShown({
         fieldLength: idLockField.text.length,
         authState: root.authState,

@@ -206,6 +206,7 @@ QtObject {
     readonly property int volumeLabelWidth: 84
     readonly property int volumeValueWidth: 40
     readonly property int volumeStep: 5
+    readonly property int volumeSettleMs: 500
     readonly property int brightnessStep: 5
     readonly property int brightnessPollMs: 2000
     readonly property int meterHeight: 3

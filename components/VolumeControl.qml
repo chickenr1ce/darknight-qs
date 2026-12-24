@@ -24,7 +24,7 @@ RowLayout {
 
     readonly property var audioNode: root.node?.audio ?? null
     readonly property bool hasAudio: root.audioNode !== null
-    readonly property int percent: AudioService.percentForVolume(root.audioNode?.volume ?? 0)
+    readonly property int percent: AudioService.percentForVolume(AudioService.levelOf(root.node))
     readonly property string muteGlyph: AudioService.volumeGlyph(root.audioNode, root.micGlyphs)
     readonly property string muteAccessibleName: root.accessibleName === "" ? qsTr("Toggle mute")
         : qsTr("Mute") + " " + root.accessibleName
@@ -64,7 +64,7 @@ RowLayout {
         Layout.preferredWidth: Globals.volumeValueWidth
 
         horizontalAlignment: Text.AlignRight
-        text: AudioService.percentText(root.audioNode?.volume ?? 0) + "%"
+        text: AudioService.percentText(AudioService.levelOf(root.node)) + "%"
         color: Colors.textSubtle
 
         font {

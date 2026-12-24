@@ -265,6 +265,11 @@ check('step/down-0', al.stepPercent(0, -1, 5), 0);
 check('step/down-120', al.stepPercent(120, -1, 5), 115);
 check('step/nan', al.stepPercent(NaN, 1, 5), 5);
 check('step/zero', al.stepPercent(42, 0, 5), 42);
+check('settled/coarse-sink', al.settledPercent(50, 0.5059, 5), 50);
+check('settled/exact', al.settledPercent(55, 0.55, 5), 55);
+check('settled/refused', al.settledPercent(5, 0.12, 5), -1);
+check('settled/no-request', al.settledPercent(-1, 0.02, 5), -1);
+check('settled/no-sink', al.settledPercent(50, undefined, 5), -1);
 check('step/round-first', al.stepPercent(47.6, 1, 5), 50);
 
 // statusText reports the raw rounded percent for the IPC readout: it is not

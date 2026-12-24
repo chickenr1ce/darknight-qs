@@ -41,6 +41,8 @@ for prop in implicitWidth implicitHeight; do
         fail "VolumeOsd hardcodes $prop instead of a Globals token"
     fi
 done
+grep -q 'WlrLayershell.layer: WlrLayer.Overlay' "$ROOT/components/OsdWindow.qml" \
+    || fail "OsdWindow is not on the Overlay layer, so a fullscreen window hides it"
 test -f "$ROOT/docs/adr/0017-volume-osd.md" \
     || fail "docs/adr/0017-volume-osd.md is missing"
 

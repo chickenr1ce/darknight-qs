@@ -22,7 +22,7 @@ PanelModule {
 
     readonly property var audioNode: root.defaultSink ? (root.defaultSink.audio ?? null) : null
     readonly property string volumeGlyph: AudioService.volumeGlyph(root.audioNode)
-    readonly property string volumeText: root.audioNode === null ? "" : AudioService.percentText(root.audioNode.volume) + "%"
+    readonly property string volumeText: root.audioNode === null ? "" : AudioService.percentText(AudioService.levelOf(root.defaultSink)) + "%"
 
     onClicked: mouse => {
         if (mouse.button === Qt.RightButton)

@@ -16,8 +16,8 @@ OsdWindow {
 
     muted: root.audioNode !== null && root.audioNode.muted
     glyph: AudioService.volumeGlyph(root.audioNode)
-    fraction: AudioService.volumeFraction(root.audioNode?.volume ?? 0)
-    percentText: AudioService.percentText(root.audioNode?.volume ?? 0) + "%"
+    fraction: AudioService.volumeFraction(AudioService.levelOf(AudioService.defaultSink))
+    percentText: AudioService.percentText(AudioService.levelOf(AudioService.defaultSink)) + "%"
     widestPercent: "150%"
 
     onRaising: root.screen = MonitorService.focusedScreen()

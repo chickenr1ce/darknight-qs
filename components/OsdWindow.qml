@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Wayland
 import qs.components
 import qs.config
 
@@ -40,6 +41,9 @@ PanelWindow {
     implicitHeight: Globals.osdHeight
 
     mask: Region {}
+
+    // A Top layer is not drawn over a solitary fullscreen game. ADR 0017 has the why.
+    WlrLayershell.layer: WlrLayer.Overlay
 
     Component.onCompleted: root.arm()
 
