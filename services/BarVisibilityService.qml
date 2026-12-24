@@ -32,16 +32,15 @@ Singleton {
         id: idVisibilityState
 
         name: "bar-visibility"
-        createDir: true
         onParsed: text => root.applyVisibility(text)
     }
 
+    function moduleFor(key: string): var {
+        return root.modules.find(module => module.key === key) ?? null;
+    }
+
     function hasModule(key: string): bool {
-        for (let i = 0; i < root.modules.length; i++) {
-            if (root.modules[i].key === key)
-                return true;
-        }
-        return false;
+        return root.moduleFor(key) !== null;
     }
 
     // Hardware-gated modules (battery, brightness, Wi-Fi) carry an `available` flag
@@ -49,11 +48,8 @@ Singleton {
     // available. An unavailable module is hidden everywhere, but its saved
     // preference is kept for the machine that has the hardware.
     function isAvailable(key: string): bool {
-        for (let i = 0; i < root.modules.length; i++) {
-            if (root.modules[i].key === key)
-                return root.modules[i].available !== false;
-        }
-        return false;
+        const module = root.moduleFor(key);
+        return module !== null && module.available !== false;
     }
 
     function isVisible(key: string): bool {
@@ -64,49 +60,25 @@ Singleton {
             }
             return false;
         }
-        return root.isAvailable(key) && !(root.moduleVisible[key] === false);
+        return root.isAvailable(key) && root.moduleVisible[key] !== false;
     }
 
-    function sameVisibility(a, b): bool {
-        for (let i = 0; i < root.modules.length; i++) {
-            const key = root.modules[i].key;
-            if (!(a[key] === b[key]))
-                return false;
-        }
-        return true;
-    }
-
-    function parseVisibility(jsonText: string): var {
-        const keys = [];
-        for (let i = 0; i < root.modules.length; i++)
-            keys.push(root.modules[i].key);
-        return StateParsers.parseVisibility(jsonText, keys);
+    function preferences(changes): var {
+        return StateParsers.visibilityPreferences(root.modules.map(module => module.key), root.moduleVisible, changes);
     }
 
     function applyVisibility(jsonText: string): void {
-        const next = root.parseVisibility(jsonText);
-        if (root.sameVisibility(root.moduleVisible, next))
-            return;
-        root.moduleVisible = next;
+        const next = StateParsers.parseVisibility(jsonText, root.modules.map(module => module.key));
+        if (root.modules.some(module => root.moduleVisible[module.key] !== next[module.key]))
+            root.moduleVisible = next;
     }
 
     function saveVisibility(): void {
-        const payload = {};
-        for (let i = 0; i < root.modules.length; i++) {
-            const key = root.modules[i].key;
-            payload[key] = !(root.moduleVisible[key] === false);
-        }
-        idVisibilityState.saveJson(payload);
+        idVisibilityState.saveJson(root.preferences({}));
     }
 
     function setVisible(key: string, visible: bool): void {
-        if (!root.hasModule(key) || !root.isAvailable(key) || root.isVisible(key) === visible)
-            return;
-        const next = {};
-        for (let i = 0; i < root.modules.length; i++) {
-            const k = root.modules[i].key;
-            next[k] = k === key ? visible : !(root.moduleVisible[k] === false);
-        }
-        root.moduleVisible = next;
+        if (root.isAvailable(key) && root.isVisible(key) !== visible)
+            root.moduleVisible = root.preferences({ [key]: visible });
     }
 }

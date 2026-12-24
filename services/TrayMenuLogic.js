@@ -1,16 +1,8 @@
 .pragma library
 
-const BUTTON_CHECK = 1;
-const BUTTON_RADIO = 2;
+// QsMenuButtonType: 0 none, 1 checkbox, 2 radio button.
+const CHECK_KINDS = ["", "check", "radio"];
 const STATE_CHECKED = 2;
-
-function checkKind(entry) {
-    if (entry.buttonType === BUTTON_CHECK)
-        return "check";
-    if (entry.buttonType === BUTTON_RADIO)
-        return "radio";
-    return "";
-}
 
 function describeEntry(entry, children) {
     if (!entry)
@@ -30,32 +22,20 @@ function describeEntry(entry, children) {
         image: entry.icon ? String(entry.icon) : "",
         enabled: entry.enabled !== false,
         danger: false,
-        check: checkKind(entry),
+        check: CHECK_KINDS[entry.buttonType] ?? "",
         checked: entry.checkState === STATE_CHECKED,
         submenu: submenu,
         entry: entry
     };
 }
 
+// Drops skipped entries, and separators that lead, trail or repeat.
 function tidy(list) {
-    const out = [];
-    for (let i = 0; i < list.length; i++) {
-        const item = list[i];
-        if (!item)
-            continue;
-        if (item.kind === "separator" && (out.length === 0 || out[out.length - 1].kind === "separator"))
-            continue;
-        out.push(item);
-    }
-    while (out.length > 0 && out[out.length - 1].kind === "separator")
-        out.pop();
-    return out;
+    const items = list.filter(Boolean);
+    return items.filter((item, i) => item.kind !== "separator"
+        || (i > 0 && items[i - 1].kind !== "separator" && items.slice(i).some(next => next.kind !== "separator")));
 }
 
 function describe(entries, childLists) {
-    const list = entries || [];
-    const out = [];
-    for (let i = 0; i < list.length; i++)
-        out.push(describeEntry(list[i], childLists ? childLists[i] : []));
-    return tidy(out);
+    return tidy((entries || []).map((entry, i) => describeEntry(entry, childLists ? childLists[i] : [])));
 }

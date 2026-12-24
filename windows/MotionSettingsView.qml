@@ -27,8 +27,6 @@ SettingsSection {
     }
 
     SettingsToggleRow {
-        id: idMotionRow
-
         Layout.fillWidth: true
 
         visible: idMotionSearch.shown || idAnimationSearch.shown

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import qs.components
 import qs.config
 
 ColumnLayout {
@@ -15,77 +16,36 @@ ColumnLayout {
 
     spacing: Globals.spacing
 
-    Text {
-        id: idTextLabel
-
+    UiText {
         Layout.fillWidth: true
 
-        textFormat: Text.PlainText
         elide: Text.ElideRight
         text: root.label
-        color: Colors.text
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiBodySize
-        }
     }
 
-    Rectangle {
-        id: idTextField
+    InputField {
+        id: idTextInput
 
         Layout.fillWidth: true
-        Layout.preferredHeight: idTextInput.implicitHeight + 2 * Globals.fieldPadding
 
-        radius: Globals.pillRadius
-        color: Colors.cardSecondary
-        border.width: Globals.hairlineHeight
-        border.color: idTextInput.activeFocus ? Colors.accent : Colors.border
-
-        TextInput {
-            id: idTextInput
-
-            anchors.fill: parent
-            anchors.margins: Globals.fieldPadding
-
-            clip: true
-            color: Colors.text
-            selectByMouse: true
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
-
-            onEditingFinished: {
-                root.edited(idTextInput.text);
-                idTextInput.focus = false;
-            }
+        onEditingFinished: {
+            root.edited(idTextInput.text);
+            idTextInput.input.focus = false;
         }
 
         Binding {
             target: idTextInput
             property: "text"
             value: root.value
-            when: !idTextInput.activeFocus
+            when: !idTextInput.input.activeFocus
             restoreMode: Binding.RestoreNone
         }
     }
 
-    Text {
-        id: idTextHint
-
+    HintText {
         Layout.fillWidth: true
 
-        visible: root.hint !== ""
-        textFormat: Text.PlainText
         text: root.hint
-        color: Colors.textSubtle
         wrapMode: Text.WordWrap
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 }

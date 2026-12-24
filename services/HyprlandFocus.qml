@@ -11,6 +11,7 @@ import "AppLogic.js" as AppLogic
 Singleton {
     id: root
 
+    readonly property var toplevels: Hyprland.toplevels?.values ?? []
     property var requestQueue: []
     property var pendingTokens: []
     property int retryLeft: 0
@@ -23,13 +24,12 @@ Singleton {
             console.warn("HyprlandFocus: no keys in notification tokens, cannot focus");
             return false;
         }
-        const selectorAddress = root.addressFor(keys);
-        if (!(selectorAddress === "")) {
-            root.requestQueue = root.requestQueue.concat([selectorAddress]);
-            root.pumpQueue();
+        const address = root.addressFor(keys);
+        if (address !== "") {
+            root.enqueue([address]);
             return true;
         }
-        if ((Hyprland.toplevels?.values ?? []).length > 0) {
+        if (root.toplevels.length > 0) {
             console.warn("HyprlandFocus: no window matches keys " + JSON.stringify(keys));
             return false;
         }
@@ -45,82 +45,54 @@ Singleton {
         const address = HyprlandDispatch.selector(rawAddress);
         if (address === "")
             return false;
-        root.requestQueue = root.requestQueue.concat([address]);
-        root.pumpQueue();
+        root.enqueue([address]);
         return true;
     }
 
-    function flushPending() {
-        const pending = root.pendingTokens;
+    function flushPending(): void {
+        const pending = root.pendingTokens.map(tokens => root.keysFor(tokens));
         root.pendingTokens = [];
-        for (let i = 0; i < pending.length; i++) {
-            const keys = root.keysFor(pending[i]);
-            const selectorAddress = root.addressFor(keys);
-            if (selectorAddress === "") {
+        const addresses = [];
+        for (const keys of pending) {
+            const address = root.addressFor(keys);
+            if (address !== "")
+                addresses.push(address);
+            else
                 console.warn("HyprlandFocus: no window matches keys " + JSON.stringify(keys));
-                continue;
-            }
-            root.requestQueue = root.requestQueue.concat([selectorAddress]);
         }
-        root.pumpQueue();
+        root.enqueue(addresses);
     }
 
-    function normalizeUnique(rawValues) {
-        const values = [];
-        for (let i = 0; i < rawValues.length; i++) {
-            const value = String(rawValues[i] ?? "").toLowerCase().trim();
-            if (value !== "" && !(values.includes(value)))
-                values.push(value);
-        }
-        return values;
+    function keysFor(rawValues): var {
+        return [...new Set(rawValues.map(value => String(value ?? "").toLowerCase().trim()).filter(Boolean))];
     }
 
-    function keysFor(rawTokens) {
-        return root.normalizeUnique(rawTokens);
-    }
-
-    function classSources(toplevel) {
+    function classSources(toplevel): var {
         const ipc = toplevel.lastIpcObject ?? {};
-        const appId = toplevel.wayland ? toplevel.wayland.appId : "";
-        return root.normalizeUnique([ipc["class"], ipc["initialClass"], appId]);
+        return root.keysFor([ipc["class"], ipc["initialClass"], toplevel.wayland?.appId]);
     }
 
-    function classMatches(source, key) {
-        return AppLogic.classMatches(source, key);
+    function titleOf(toplevel): string {
+        return String(toplevel.lastIpcObject?.title || toplevel.title || "").toLowerCase();
     }
 
-    function addressFor(keys) {
-        const toplevels = Hyprland.toplevels?.values ?? [];
-        const candidates = [];
-        for (let i = 0; i < toplevels.length; i++) {
-            const sources = root.classSources(toplevels[i]);
-            for (let k = 0; k < keys.length; k++) {
-                let matched = false;
-                for (let s = 0; s < sources.length && !matched; s++)
-                    matched = root.classMatches(sources[s], keys[k]);
-                if (matched) {
-                    candidates.push(toplevels[i]);
-                    break;
-                }
-            }
-        }
-        if (candidates.length === 0)
-            return "";
-        let target = candidates[0];
-        let foundTitleMatch = false;
-        for (let i = 0; i < candidates.length && !foundTitleMatch; i++) {
-            const ipc = candidates[i].lastIpcObject ?? {};
-            const ipcTitle = String(ipc["title"] ?? "");
-            const windowTitle = (ipcTitle !== "" ? ipcTitle : String(candidates[i].title ?? "")).toLowerCase();
-            for (let k = 0; k < keys.length; k++) {
-                if (keys[k].length >= 3 && windowTitle.includes(keys[k])) {
-                    target = candidates[i];
-                    foundTitleMatch = true;
-                    break;
-                }
-            }
-        }
-        return HyprlandDispatch.selector(target.address);
+    // The window whose class matches a key, preferring one whose title names a key too.
+    function addressFor(keys): string {
+        const candidates = root.toplevels.filter(toplevel => {
+            const sources = root.classSources(toplevel);
+            return keys.some(key => sources.some(source => AppLogic.classMatches(source, key)));
+        });
+        const titled = candidates.find(toplevel => {
+            const title = root.titleOf(toplevel);
+            return keys.some(key => key.length >= 3 && title.includes(key));
+        });
+        const target = titled ?? candidates[0];
+        return target ? HyprlandDispatch.selector(target.address) : "";
+    }
+
+    function enqueue(addresses): void {
+        root.requestQueue = root.requestQueue.concat(addresses);
+        root.pumpQueue();
     }
 
     function pumpQueue() {
@@ -144,7 +116,11 @@ Singleton {
         id: idCursorPosProcess
 
         command: ["hyprctl", "cursorpos"]
-        stdout: idCursorPosCollector
+        stdout: StdioCollector {
+            id: idCursorPosCollector
+
+            onStreamFinished: root.focusActive(HyprlandDispatch.parseCursorPos(idCursorPosCollector.text))
+        }
     }
 
     Timer {
@@ -153,7 +129,7 @@ Singleton {
         interval: Globals.focusRetryMs
         repeat: true
         onTriggered: {
-            if ((Hyprland.toplevels?.values ?? []).length === 0 && root.retryLeft > 0) {
+            if (root.toplevels.length === 0 && root.retryLeft > 0) {
                 root.retryLeft -= 1;
                 return;
             }
@@ -180,29 +156,22 @@ Singleton {
         onTriggered: {
             if (!root.snapshotPending)
                 return;
-            root.snapshotPending = false;
             console.warn("HyprlandFocus: cursor snapshot timed out, focusing without restore");
             idCursorPosProcess.running = false;
-            HyprlandDispatch.focusWindow(root.activeAddress);
-            root.activeAddress = "";
-            root.pumpQueue();
+            root.focusActive(null);
         }
     }
 
-    StdioCollector {
-        id: idCursorPosCollector
-
-        onStreamFinished: {
-            idFocusWatchdog.stop();
-            if (!root.snapshotPending)
-                return;
-            root.snapshotPending = false;
-            const point = HyprlandDispatch.parseCursorPos(idCursorPosCollector.text);
-            HyprlandDispatch.focusWindow(root.activeAddress);
-            root.activeAddress = "";
-            if (point)
-                HyprlandDispatch.moveCursor(point.x, point.y);
-            root.pumpQueue();
-        }
+    // Focuses the pending window, then puts the cursor back at `point`.
+    function focusActive(point): void {
+        idFocusWatchdog.stop();
+        if (!root.snapshotPending)
+            return;
+        root.snapshotPending = false;
+        HyprlandDispatch.focusWindow(root.activeAddress);
+        root.activeAddress = "";
+        if (point)
+            HyprlandDispatch.moveCursor(point.x, point.y);
+        root.pumpQueue();
     }
 }

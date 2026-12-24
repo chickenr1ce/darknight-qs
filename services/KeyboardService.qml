@@ -46,67 +46,36 @@ Singleton {
         id: idKeyboardState
 
         name: "keyboard-layout"
-        createDir: true
         onParsed: text => root.applyState(text)
         onLoadedChanged: idReadRun.request()
     }
 
     Connections {
-        id: idReloadWatch
-
         target: Hyprland
 
         function onRawEvent(event): void {
             if (event.name !== "configreloaded")
                 return;
-            root.reconcileReason = idApplyRun.running ? "start" : "reload";
+            root.reconcileReason = idApplyRun.busy ? "start" : "reload";
             root.epoch += 1;
             idReadRun.request();
         }
     }
 
-    Process {
-        id: idReadProcess
-
-        command: ["hyprctl", "-j", "--batch", "getoption input:kb_layout ; getoption input:kb_variant"]
-        stdout: StdioCollector {
-            id: idReadCollector
-
-            onStreamFinished: root.applyRead(idReadCollector.text)
-        }
-        onExited: code => idReadRun.finished(code === 0)
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idReadRun
 
-        process: idReadProcess
-        starter: root.startRead
+        command: ["hyprctl", "-j", "--batch", "getoption input:kb_layout ; getoption input:kb_variant"]
         maxRetries: 5
-        onRetry: idReadRetryTimer.restart()
+        prepare: root.startRead
+        onDone: root.applyRead(idReadRun.text)
     }
 
-    Timer {
-        id: idReadRetryTimer
-
-        interval: 1000
-        onTriggered: idReadRun.release()
-    }
-
-    Process {
-        id: idApplyProcess
-
-        onExited: code => {
-            idApplyRun.finished(code === 0);
-            idReadRun.request();
-        }
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idApplyRun
 
-        process: idApplyProcess
-        starter: root.startApply
+        prepare: choice => ["hyprctl", "eval", KeyboardLogic.applySpec(choice, HyprlandDispatch.escapeLua)]
+        onDone: idReadRun.request()
     }
 
     IpcHandler {
@@ -135,16 +104,10 @@ Singleton {
     }
 
     function startRead(): bool {
-        if (!idKeyboardState.loaded || idApplyRun.running)
+        if (!idKeyboardState.loaded || idApplyRun.busy)
             return false;
         root.readEpoch = root.epoch;
-        idReadProcess.running = true;
         return true;
-    }
-
-    function startApply(choice): void {
-        idApplyProcess.command = ["hyprctl", "eval", KeyboardLogic.applySpec(choice, HyprlandDispatch.escapeLua)];
-        idApplyProcess.running = true;
     }
 
     function applyRead(text: string): void {
@@ -216,10 +179,6 @@ Singleton {
     }
 
     function saveState(): void {
-        const payload = {};
-        payload["picked"] = root.picked;
-        payload["config"] = root.config;
-        payload["session"] = root.session;
-        idKeyboardState.saveJson(payload);
+        idKeyboardState.saveJson({ picked: root.picked, config: root.config, session: root.session });
     }
 }

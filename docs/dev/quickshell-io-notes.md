@@ -15,10 +15,14 @@ change, and file load).
   issued there uses the previous arguments — observed as a poll argv
   missing the just-added zone. Defer with `Qt.callLater`; see the
   bindings rule in `docs/dev/CODING_STANDARDS.md`.
-- Latest-wins runs live in `services/CoalescedRun.qml` with
+- A service whose process is polled or re-requested declares a
+  `services/QueuedProcess.qml`: a `Process` with the run, both collectors and the
+  retry timer built in. `prepare(arg)` returns the command, `request(arg)` asks for
+  a run, and `done(ok)` fires after it closed, with `text` and `errorText` filled.
+- Under it, latest-wins runs live in `services/CoalescedRun.qml` with
   `services/CoalescedRunLogic.js`: the module owns request-or-remember-latest,
-  drain on exit, a bounded retry, and an injectable starter. A service declares
-  the run's `starter` and `process` instead of hand-rolling a queued flag. An
+  drain on exit, a bounded retry, and an injectable starter. Never
+  hand-roll a queued flag. An
   ordered FIFO is a different shape and stays hand-rolled
   (`services/HyprlandFocus.qml`). Never restart a run to pick up new arguments;
   queue instead.
@@ -52,7 +56,7 @@ change, and file load).
   the loading and loaded flags — lives in `services/StateFile.qml` (`StateFile`).
   Pure parsers live in `services/StateParsers.js` so a harness can call
   them without booting a QML singleton. A service declares
-  `StateFile { name; inCache; createDir; onParsed: ... }` and calls
+  `StateFile { name; inCache; onParsed: ... }` and calls
   `save(text)` / `reload()`; `loading` is true while `parsed` dispatches
   and `loaded` turns true on the first load or load failure, so change
   handlers guard on `idSomeState.loading || !idSomeState.loaded` instead
@@ -66,8 +70,8 @@ change, and file load).
 
 - Every persistence site composes `services/StateFile.qml`: `CalendarService`
   (zones, hidden calendars, events cache), `CavaService` (cava tuning), and
-  `BarVisibilityService` (module visibility). The module owns the `mkdir -p`
-  ordering, the `FileView` watch, the parse hook, the equality guard, and the
+  `BarVisibilityService` (module visibility). The module makes a missing
+  folder after the first failed load (a save creates it anyway, a watch cannot), the `FileView` watch, the parse hook, the equality guard, and the
   loading and loaded flags, so no caller carries its own `ready` or
   `applyingSettings`.
 - A `property var` map's initializer fires `onChanged` at construction, before

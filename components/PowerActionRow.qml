@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import qs.components
 import qs.config
 
 Item {
@@ -32,24 +33,17 @@ Item {
     Accessible.name: root.label
 
     Rectangle {
-        id: idRowWash
-
         anchors.fill: parent
 
         color: Colors.cardSecondary
         opacity: root.armed || root.hovered ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Globals.hoverMs
-                easing.type: Easing.OutQuad
-            }
+            HoverFade {}
         }
     }
 
     Rectangle {
-        id: idRowEdge
-
         anchors {
             left: parent.left
             verticalCenter: parent.verticalCenter
@@ -62,10 +56,7 @@ Item {
         opacity: root.armed ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Globals.hoverMs
-                easing.type: Easing.OutQuad
-            }
+            HoverFade {}
         }
     }
 
@@ -84,9 +75,6 @@ Item {
         spacing: root.px(Globals.rowSpacing)
 
         Rectangle {
-            id: idRowGlyphBox
-
-            Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: root.glyphSize
             Layout.preferredHeight: root.glyphSize
 
@@ -95,16 +83,10 @@ Item {
             scale: root.pressed ? Globals.pressScaleModule : (root.armed ? 1.08 : 1.0)
 
             Behavior on scale {
-                NumberAnimation {
-                    duration: Globals.reducedMotion ? 0 : (root.pressed ? Globals.pressReleaseMs : Globals.pressMs)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Globals.easeOutCurve
-                }
+                EaseOut { ms: root.pressed ? Globals.pressReleaseMs : Globals.pressMs }
             }
 
             Rectangle {
-                id: idRowGlyphGlow
-
                 anchors.fill: parent
 
                 radius: root.px(Globals.cardRadius)
@@ -112,16 +94,11 @@ Item {
                 opacity: root.armed ? 1 : 0
 
                 Behavior on opacity {
-                    NumberAnimation {
-                        duration: Globals.hoverMs
-                        easing.type: Easing.OutQuad
-                    }
+                    HoverFade {}
                 }
             }
 
             Text {
-                id: idRowGlyph
-
                 anchors {
                     centerIn: parent
                     horizontalCenterOffset: root.px(root.glyphOpticalNudge)
@@ -139,28 +116,15 @@ Item {
             }
         }
 
-        Text {
-            id: idRowLabel
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.label
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: root.px(Globals.uiBodySize)
-            }
+            font.pixelSize: root.px(Globals.uiBodySize)
         }
 
         Rectangle {
-            id: idRowHintChip
-
-            Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: idRowHintLabel.implicitWidth + 2 * root.px(Globals.fieldPadding)
             Layout.preferredHeight: idRowHintLabel.implicitHeight + 2 * root.px(Globals.hairlineHeight)
 
@@ -169,19 +133,14 @@ Item {
             border.width: root.px(Globals.hairlineHeight)
             border.color: root.armed ? Colors.accent : Colors.border
 
-            Text {
+            UiText {
                 id: idRowHintLabel
 
                 anchors.centerIn: parent
 
-                textFormat: Text.PlainText
                 text: root.hint
                 color: root.armed ? Colors.text : Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: root.px(Globals.uiCaptionSize)
-                }
+                font.pixelSize: root.px(Globals.uiCaptionSize)
             }
         }
     }

@@ -10,8 +10,6 @@ Item {
     implicitHeight: Globals.hairlineHeight + 2 * (Globals.spacing - Globals.listSpacing)
 
     Rectangle {
-        id: idSectionDividerLine
-
         anchors.verticalCenter: parent.verticalCenter
 
         width: parent.width

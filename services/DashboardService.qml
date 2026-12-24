@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import qs.services
+import "Json.js" as Json
 
 Singleton {
     id: root
@@ -35,7 +36,6 @@ Singleton {
         id: idJunctionState
 
         name: "dashboard-junction"
-        createDir: true
         onParsed: text => root.applyJunctionRadius(text)
     }
 
@@ -43,23 +43,11 @@ Singleton {
         target: "dashboard"
 
         function toggle(): string {
-            const screen = MonitorService.focusedScreen();
-            if (screen === null)
-                return "error: no screen";
-            root.ipcRequest = true;
-            root.toggleDashboardAt(screen, screen.width / 2);
-            root.ipcRequest = false;
-            return "ok";
+            return root.fromIpc((screen, x) => root.toggleDashboardAt(screen, x));
         }
 
         function open(): string {
-            const screen = MonitorService.focusedScreen();
-            if (screen === null)
-                return "error: no screen";
-            root.ipcRequest = true;
-            root.openDashboardAt(screen, screen.width / 2);
-            root.ipcRequest = false;
-            return "ok";
+            return root.fromIpc((screen, x) => root.openDashboardAt(screen, x));
         }
 
         function close(): string {
@@ -68,38 +56,30 @@ Singleton {
         }
 
         function apps(): string {
-            const screen = MonitorService.focusedScreen();
-            if (screen === null)
-                return "error: no screen";
-            root.ipcRequest = true;
-            root.toggleTabAt("apps", screen, screen.width / 2);
-            root.ipcRequest = false;
-            return "ok";
+            return root.fromIpc((screen, x) => root.toggleTabAt("apps", screen, x));
         }
 
         function performance(): string {
-            const screen = MonitorService.focusedScreen();
-            if (screen === null)
-                return "error: no screen";
-            root.ipcRequest = true;
-            root.toggleTabAt("performance", screen, screen.width / 2);
-            root.ipcRequest = false;
-            return "ok";
+            return root.fromIpc((screen, x) => root.toggleTabAt("performance", screen, x));
         }
 
         function settings(section: string): string {
-            const safe = /^[a-z0-9-]{1,32}$/.test(section) ? section : "?";
-            const known = SettingsService.sectionKeys.includes(section);
-            if (!known)
-                return "error: no section " + safe;
-            const screen = MonitorService.focusedScreen();
-            if (screen === null)
-                return "error: no screen";
-            root.ipcRequest = true;
-            root.openSettingsAt(screen, screen.width / 2, section);
-            root.ipcRequest = false;
-            return "ok: " + section;
+            if (!SettingsService.sectionKeys.includes(section))
+                return "error: no section " + (/^[a-z0-9-]{1,32}$/.test(section) ? section : "?");
+            const reply = root.fromIpc((screen, x) => root.openSettingsAt(screen, x, section));
+            return reply === "ok" ? "ok: " + section : reply;
         }
+    }
+
+    // Runs an open or toggle on the focused screen, marked as a keyboard request.
+    function fromIpc(action): string {
+        const screen = MonitorService.focusedScreen();
+        if (screen === null)
+            return "error: no screen";
+        root.ipcRequest = true;
+        action(screen, screen.width / 2);
+        root.ipcRequest = false;
+        return "ok";
     }
 
     function markOpenSource(): void {
@@ -114,30 +94,27 @@ Singleton {
         idPanelState.toggleAt(screen, centerX)
     }
 
-    function openAppsAt(screen, centerX: real): void {
+    function openTabAt(key: string, screen, centerX: real): void {
         root.markOpenSource();
-        root.activeTab = "apps";
+        root.activeTab = key;
         idPanelState.openAt(screen, centerX);
     }
 
-    function toggleTabAt(key: string, screen, centerX: real): void {
-        root.markOpenSource();
-        if (!root.dashboardVisible) {
-            root.activeTab = key;
-            idPanelState.openAt(screen, centerX);
-            return;
-        }
-        if (root.activeTab === key) {
-            idPanelState.toggle();
-            return;
-        }
-        root.activeTab = key;
+    function openAppsAt(screen, centerX: real): void {
+        root.openTabAt("apps", screen, centerX);
     }
 
     function openDashboardAt(screen, centerX: real): void {
-        root.markOpenSource();
-        root.activeTab = "dashboard";
-        idPanelState.openAt(screen, centerX)
+        root.openTabAt("dashboard", screen, centerX);
+    }
+
+    function toggleTabAt(key: string, screen, centerX: real): void {
+        if (!root.dashboardVisible)
+            root.openTabAt(key, screen, centerX);
+        else if (root.activeTab === key)
+            idPanelState.toggle();
+        else
+            root.activeTab = key;
     }
 
     function selectTab(key: string): void {
@@ -150,10 +127,8 @@ Singleton {
     }
 
     function openSettingsAt(screen, centerX: real, sectionKey: string): void {
-        root.markOpenSource();
-        root.activeTab = "settings";
         SettingsService.requestSection(sectionKey);
-        idPanelState.openAt(screen, centerX);
+        root.openTabAt("settings", screen, centerX);
     }
 
     function close(): void {
@@ -164,37 +139,17 @@ Singleton {
         idPanelState.closeFromOutside()
     }
 
-    function clampJunctionRadius(value, fallback: int): int {
-        const n = Math.round(Number(value));
-        if (isNaN(n))
-            return fallback;
-        return Math.max(0, Math.min(Globals.junctionRadiusMax, n));
-    }
-
     function setJunctionRadius(value): void {
-        const next = root.clampJunctionRadius(value, root.junctionRadius);
-        if (next !== root.junctionRadius)
-            root.junctionRadius = next;
+        const radius = Math.round(Number(value));
+        if (!isNaN(radius))
+            root.junctionRadius = Math.max(0, Math.min(Globals.junctionRadiusMax, radius));
     }
 
     function applyJunctionRadius(jsonText: string): void {
-        let parsed = null;
-        try
-        {
-            parsed = JSON.parse(jsonText);
-        }
-        catch (e)
-        {
-            return;
-        }
-        if (!parsed || typeof parsed !== "object")
-            return;
-        root.setJunctionRadius(parsed.junctionRadius);
+        root.setJunctionRadius(Json.object(jsonText)?.junctionRadius);
     }
 
     function saveJunctionRadius(): void {
-        const payload = {};
-        payload["junctionRadius"] = root.junctionRadius;
-        idJunctionState.saveJson(payload);
+        idJunctionState.saveJson({ junctionRadius: root.junctionRadius });
     }
 }

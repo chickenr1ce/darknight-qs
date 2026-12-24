@@ -19,7 +19,6 @@ import "CoalescedRunLogic.js" as CoalescedRunLogic
 QtObject {
     id: root
 
-    property bool gated: false
     property int maxRetries: 0
     property var starter: null
     property var process: null
@@ -33,8 +32,6 @@ QtObject {
     // the service; a running-false with no witness defers a check that closes
     // a launch which never started.
     property Connections processConnection: Connections {
-        id: idProcessConnection
-
         target: root.process
 
         function onExited(exitCode, exitStatus) {
@@ -52,7 +49,7 @@ QtObject {
     signal retry()
 
     function request(arg) {
-        const r = CoalescedRunLogic.request(root.state, arg, { gated: root.gated });
+        const r = CoalescedRunLogic.request(root.state, arg);
         root.state = r.state;
         if (r.start)
             root.launch(r.arg);
@@ -75,11 +72,6 @@ QtObject {
         root.state = r.state;
         if (r.start)
             root.launch(r.arg);
-    }
-
-    function ungate() {
-        root.gated = false;
-        root.release();
     }
 
     function resetAttempts() {

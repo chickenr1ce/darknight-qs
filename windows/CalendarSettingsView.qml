@@ -55,20 +55,11 @@ SettingsSection {
         color: Colors.border
     }
 
-    Text {
-        id: idSettingsHint
-
+    HintText {
         Layout.fillWidth: true
 
         visible: idFeedsSearch.shown
-        textFormat: Text.PlainText
         text: qsTr("Unticking a calendar repolls without it.")
-        color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 
     Column {
@@ -89,24 +80,14 @@ SettingsSection {
 
                 spacing: Globals.rowSpacing
 
-                Text {
+                UiText {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
 
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: modelData
-                    color: Colors.text
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                    }
                 }
 
                 ToggleSwitch {
-                    Layout.alignment: Qt.AlignVCenter
-
                     checked: !CalendarService.hiddenCalendars.includes(modelData)
                     accessibleName: qsTr("Show %1").arg(modelData)
                     onToggled: CalendarService.setCalendarHidden(modelData, checked)

@@ -43,11 +43,9 @@ Item {
     scale: idPressScale.scale
 
     Accessible.role: Accessible.Button
-    Accessible.name: !(root.accessibleName === "") ? root.accessibleName : root.text
+    Accessible.name: root.accessibleName || root.text
 
     Rectangle {
-        id: idPillBackground
-
         anchors.fill: parent
 
         visible: !root.quiet && (!root.ghost || root.hovered || root.highlighted)
@@ -61,12 +59,10 @@ Item {
         id: idPillContent
 
         anchors.centerIn: parent
-        spacing: (!(root.icon === "") && !(root.text === "")) ? 5 : 0
+        spacing: (root.icon !== "" && root.text !== "") ? 5 : 0
 
         Icon {
-            id: idPillIcon
-
-            visible: !(root.icon === "")
+            visible: root.icon !== ""
 
             anchors.verticalCenter: parent.verticalCenter
             text: root.icon
@@ -74,22 +70,17 @@ Item {
             color: idLabel.color
         }
 
-        Text {
+        UiText {
             id: idLabel
 
             anchors.verticalCenter: parent.verticalCenter
 
             width: root.maxLabelWidth > 0 ? Math.min(implicitWidth, root.maxLabelWidth) : implicitWidth
             elide: root.maxLabelWidth > 0 ? Text.ElideRight : Text.ElideNone
-            textFormat: Text.PlainText
             text: root.text
             color: !root.disabled && root.highlighted ? ((root.quiet || root.subtle) ? Colors.accent : Colors.onAccent) : (!root.disabled && root.hovered ? Colors.text : Colors.textSubtle)
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: root.labelSize
-                weight: Font.Medium
-            }
+            font.pixelSize: root.labelSize
+            font.weight: Font.Medium
         }
     }
 

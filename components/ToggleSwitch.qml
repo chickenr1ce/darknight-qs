@@ -39,8 +39,6 @@ Item {
     }
 
     Rectangle {
-        id: idSwitchTrack
-
         anchors.fill: parent
 
         radius: height / 2
@@ -57,8 +55,6 @@ Item {
     }
 
     Rectangle {
-        id: idSwitchKnob
-
         anchors.verticalCenter: parent.verticalCenter
 
         x: root.checked ? root.width - width - Globals.switchKnobInset : Globals.switchKnobInset

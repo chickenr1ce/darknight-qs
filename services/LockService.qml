@@ -17,12 +17,7 @@ Singleton {
 
     readonly property string userName: Quickshell.env("USER") || ""
     readonly property string userInitial: LockLogic.initial(root.userName)
-    readonly property var powerActions: {
-        const rows = PowerLogic.rows("lock");
-        for (let i = 0; i < rows.length; i++)
-            rows[i].glyph = Icons[rows[i].glyph];
-        return rows;
-    }
+    readonly property var powerActions: PowerLogic.rows("lock").map(row => Object.assign(row, { glyph: Icons[row.glyph] }))
     readonly property string authState: root.session.authState
     readonly property int attempts: root.session.attempts
     readonly property string pamMessage: root.session.pamMessage
@@ -37,8 +32,7 @@ Singleton {
     function apply(result: var): void {
         root.locked = result.state.locked;
         root.session = result.state;
-        for (let i = 0; i < result.effects.length; i++)
-            root.applyEffect(result.effects[i]);
+        result.effects.forEach(effect => root.applyEffect(effect));
     }
 
     function dispatch(event: var): void {
@@ -65,35 +59,30 @@ Singleton {
     }
 
     function applyEffect(effect: var): void {
-        if (effect.kind === "pamStart") {
+        switch (effect.kind) {
+        case "pamStart":
             root.startAuth(effect.password);
-            return;
-        }
-        if (effect.kind === "pamRespond") {
+            break;
+        case "pamRespond":
             root.respondAuth();
-            return;
-        }
-        if (effect.kind === "pamAbort") {
+            break;
+        case "pamAbort":
             idPamAdapter.password = "";
             if (!root.session.previewOpen)
                 idPam.abort();
-            return;
-        }
-        if (effect.kind === "pamReset") {
+            break;
+        case "pamReset":
             idPamAdapter.password = "";
-            return;
-        }
-        if (effect.kind === "restartFailureTimer") {
+            break;
+        case "restartFailureTimer":
             idFailureReset.restart();
-            return;
-        }
-        if (effect.kind === "stopFailureTimer") {
+            break;
+        case "stopFailureTimer":
             idFailureReset.stop();
-            return;
-        }
-        if (effect.kind === "run") {
-            idRunProcess.command = effect.argv;
-            idRunProcess.running = true;
+            break;
+        case "run":
+            idRunProcess.exec(effect.argv);
+            break;
         }
     }
 
@@ -182,15 +171,10 @@ Singleton {
         config: "login"
 
         onPamMessage: {
-            if (idPam.responseRequired) {
+            if (idPam.responseRequired)
                 root.dispatch({ kind: "pamPrompt" });
-                return;
-            }
-            root.dispatch({
-                kind: "pamMessage",
-                text: idPam.message,
-                isError: idPam.messageIsError
-            });
+            else
+                root.dispatch({ kind: "pamMessage", text: idPam.message, isError: idPam.messageIsError });
         }
 
         onCompleted: result => root.dispatch({

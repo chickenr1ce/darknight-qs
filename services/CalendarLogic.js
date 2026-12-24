@@ -7,84 +7,47 @@ function isoFor(year, month, day) {
 }
 
 function monthCells(year, month, todayIso, selectedIso, eventDays) {
-    const first = new Date(year, month, 1);
-    const lead = (first.getDay() + 6) % 7;
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const daysInPrev = new Date(year, month, 0).getDate();
-    const cells = [];
-    for (let i = 0; i < 42; i++) {
-        const dayIndex = i - lead + 1;
-        let cellYear = year;
-        let cellMonth = month;
-        let cellDay = dayIndex;
-        let inMonth = true;
-        if (dayIndex < 1) {
-            cellDay = daysInPrev + dayIndex;
-            cellMonth = month - 1;
-            inMonth = false;
-            if (cellMonth < 0) {
-                cellMonth = 11;
-                cellYear -= 1;
-            }
-        } else if (dayIndex > daysInMonth) {
-            cellDay = dayIndex - daysInMonth;
-            cellMonth = month + 1;
-            inMonth = false;
-            if (cellMonth > 11) {
-                cellMonth = 0;
-                cellYear += 1;
-            }
-        }
-        const iso = isoFor(cellYear, cellMonth, cellDay);
-        cells.push({
+    const lead = (new Date(year, month, 1).getDay() + 6) % 7;
+    return Array.from({ length: 42 }, (_, i) => {
+        const date = new Date(year, month, i - lead + 1);
+        const iso = isoFor(date.getFullYear(), date.getMonth(), date.getDate());
+        return {
             iso: iso,
-            day: cellDay,
-            inMonth: inMonth,
+            day: date.getDate(),
+            inMonth: date.getMonth() === month,
             isToday: iso === todayIso,
             isSelected: iso === selectedIso,
             hasEvents: (eventDays[iso] || []).length > 0
-        });
-    }
-    return cells;
+        };
+    });
 }
 
 function shiftMonth(year, month, delta) {
-    let nextMonth = month + delta;
-    let nextYear = year;
-    while (nextMonth < 0) {
-        nextMonth += 12;
-        nextYear -= 1;
-    }
-    while (nextMonth > 11) {
-        nextMonth -= 12;
-        nextYear += 1;
-    }
-    return { year: nextYear, month: nextMonth };
+    const months = year * 12 + month + delta;
+    return { year: Math.floor(months / 12), month: ((months % 12) + 12) % 12 };
 }
 
 function isStale(nowMs, fetchedAtMs, failed, staleAfterMs) {
-    if (failed)
-        return true;
-    if (!(fetchedAtMs > 0))
-        return false;
-    return (nowMs - fetchedAtMs) > staleAfterMs;
+    return failed || (fetchedAtMs > 0 && nowMs - fetchedAtMs > staleAfterMs);
 }
 
 function zoneLabel(iana) {
-    const parts = iana.split("/");
-    return parts[parts.length - 1].replace("_", " ");
+    return iana.split("/").pop().replace("_", " ");
+}
+
+// HH:mm for a zone `diffMinutes` ahead of the given local time.
+function clockAt(date, diffMinutes) {
+    const minutes = (date.getHours() * 60 + date.getMinutes() + diffMinutes + 2880) % 1440;
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
 function zoneDiff(diff) {
-    if (diff === undefined || diff === null || diff === "")
+    if ((diff ?? "") === "")
         return "";
-    const minutes = Number(diff);
-    const sign = minutes < 0 ? "-" : "+";
-    const abs = Math.abs(minutes);
-    const h = Math.floor(abs / 60);
-    const mm = abs % 60;
-    const body = mm === 0 ? h + "h" : h + ":" + String(mm).padStart(2, "0") + "h";
-    return "(" + sign + body + ")";
+    const minutes = Math.abs(Number(diff));
+    const sign = diff < 0 ? "-" : "+";
+    const rest = minutes % 60 === 0 ? "" : ":" + String(minutes % 60).padStart(2, "0");
+    return `(${sign}${Math.floor(minutes / 60)}${rest}h)`;
 }
 
 function zoneTitle(label, diff) {
@@ -101,7 +64,5 @@ function withZone(list, iana, max) {
 
 function withoutZone(list, iana) {
     const zones = list || [];
-    if (!zones.includes(iana))
-        return zones;
-    return zones.filter(zone => zone !== iana);
+    return zones.includes(iana) ? zones.filter(zone => zone !== iana) : zones;
 }

@@ -31,25 +31,20 @@ Singleton {
     ]
 
     onVisibleTabChanged: {
-        if (root.visibleTab) {
-            root.refresh();
-            root.rebuild();
-        } else {
+        if (!root.visibleTab) {
             idWorkspacesRefreshTimer.stop();
+            return;
         }
+        root.refresh();
+        root.rebuild();
     }
 
     Connections {
-        id: idHyprlandWatch
-
         target: Hyprland
 
         function onRawEvent(event): void {
-            if (!root.visibleTab)
-                return;
-            if (!root.capturesLayout(event.name))
-                return;
-            idWorkspacesRefreshTimer.restart();
+            if (root.visibleTab && root.layoutEvents.includes(event.name))
+                idWorkspacesRefreshTimer.restart();
         }
 
         function onActiveToplevelChanged(): void {
@@ -67,20 +62,13 @@ Singleton {
         id: idWorkspacesRefreshTimer
 
         interval: Globals.workspacesRefreshMs
-        repeat: false
-        onTriggered: {
-            if (!root.visibleTab)
-                return;
-            root.refresh();
-        }
+        onTriggered: root.refresh()
     }
 
     // lastIpcObject is a snapshot that only moves on a refresh, and a changed
     // snapshot does not reliably re-run a JS binding that reads it, so each
     // watched object drives an explicit, coalesced rebuild.
     Instantiator {
-        id: idToplevelWatchers
-
         model: root.visibleTab ? Hyprland.toplevels : null
 
         delegate: Connections {
@@ -94,8 +82,6 @@ Singleton {
     }
 
     Instantiator {
-        id: idMonitorWatchers
-
         model: root.visibleTab ? Hyprland.monitors : null
 
         delegate: Connections {
@@ -112,8 +98,6 @@ Singleton {
     }
 
     Instantiator {
-        id: idWorkspaceWatchers
-
         model: root.visibleTab ? Hyprland.workspaces : null
 
         delegate: Connections {
@@ -133,8 +117,6 @@ Singleton {
     }
 
     Connections {
-        id: idToplevelListWatch
-
         target: Hyprland.toplevels
 
         function onValuesChanged(): void {
@@ -143,8 +125,6 @@ Singleton {
     }
 
     Connections {
-        id: idMonitorListWatch
-
         target: Hyprland.monitors
 
         function onValuesChanged(): void {
@@ -153,8 +133,6 @@ Singleton {
     }
 
     Connections {
-        id: idWorkspaceListWatch
-
         target: Hyprland.workspaces
 
         function onValuesChanged(): void {
@@ -163,8 +141,6 @@ Singleton {
     }
 
     Connections {
-        id: idMonitorServiceWatch
-
         target: MonitorService
 
         function onEnabledMonitorsChanged(): void {
@@ -179,10 +155,6 @@ Singleton {
         function onWorkspacesPerMonitorChanged(): void {
             root.scheduleRebuild();
         }
-    }
-
-    function capturesLayout(name): bool {
-        return root.layoutEvents.indexOf(String(name ?? "")) !== -1;
     }
 
     function refresh(): void {
@@ -200,7 +172,7 @@ Singleton {
 
     function rebuild(): void {
         root.rebuildPending = false;
-        root.model = root.buildModel();
+        root.model = WorkspaceLogic.model(root.snapshot());
     }
 
     // --- one-line delegates into WorkspaceLogic ---
@@ -216,99 +188,44 @@ Singleton {
         return WorkspaceLogic.moveDecision(sourceId, targetId);
     }
 
-    function inBlocks(workspaceId, blocks): bool {
-        return WorkspaceLogic.inBlocks(workspaceId, blocks);
-    }
-
-    function monitorSnapshot(source): var {
-        return WorkspaceLogic.monitorSnapshot(source);
-    }
-
-    function monitorBlocks(entries, perMonitor, windows, activeIds, focusedName, focusedAddress): var {
-        return WorkspaceLogic.monitorBlocks(entries, perMonitor, windows, activeIds, focusedName, focusedAddress);
-    }
-
     // --- model plumbing ---
 
     // Every live read the model needs, captured once as plain data. The rules
     // that turn it into the model live in WorkspaceLogic.
     function snapshot(): var {
-        const snapshot = root.monitorsSnapshot();
-        snapshot.toplevels = root.toplevelsSnapshot();
-        snapshot.workspaces = root.workspacesSnapshot();
-        snapshot.focusedName = root.focusedMonitorName;
-        snapshot.focusedAddress = Hyprland.activeToplevel ? Hyprland.activeToplevel.address : "";
-        return snapshot;
+        return Object.assign(root.monitorsSnapshot(), {
+            toplevels: root.hyprToplevels.map(root.toplevelSnapshot),
+            workspaces: root.hyprWorkspaces.map(workspace => ({ id: workspace.id, active: workspace.active })),
+            focusedName: root.focusedMonitorName,
+            focusedAddress: Hyprland.activeToplevel?.address ?? ""
+        });
     }
 
     // The monitor half alone, for callers that need no window data.
     function monitorsSnapshot(): var {
         const names = MonitorService.orderedMonitors;
-        const enabled = MonitorService.enabledMonitors;
-        const enabledNames = [];
-        for (let i = 0; i < enabled.length; i++) {
-            if (enabled[i] && enabled[i].name)
-                enabledNames.push(enabled[i].name);
-        }
         const firstWorkspace = {};
-        for (let i = 0; i < names.length; i++)
-            firstWorkspace[names[i]] = MonitorService.firstWorkspaceFor(names[i]);
-        const hypr = root.hyprMonitors;
-        const monitors = [];
-        for (let i = 0; i < hypr.length; i++) {
-            if (hypr[i] && hypr[i].name)
-                monitors.push(root.monitorSnapshot(hypr[i]));
-        }
+        for (const name of names)
+            firstWorkspace[name] = MonitorService.firstWorkspaceFor(name);
         return {
             monitorNames: names,
-            enabledNames: enabledNames,
-            monitors: monitors,
+            enabledNames: MonitorService.enabledMonitors.map(monitor => monitor.name),
+            monitors: root.hyprMonitors.map(WorkspaceLogic.monitorSnapshot),
             firstWorkspace: firstWorkspace,
             perMonitor: MonitorService.workspacesPerMonitor
         };
     }
 
-    function toplevelsSnapshot(): var {
-        const tops = root.hyprToplevels;
-        const toplevels = [];
-        for (let i = 0; i < tops.length; i++) {
-            const top = tops[i];
-            if (!top)
-                continue;
-            const ipc = top.lastIpcObject ?? {};
-            const workspace = ipc.workspace;
-            toplevels.push({
-                address: top.address ?? "",
-                title: top.title ?? "",
-                urgent: top.urgent === true,
-                app: AppService.appNameForClass(ipc["class"]),
-                icon: AppService.iconForClass(ipc["class"]),
-                ipc: {
-                    class: ipc["class"],
-                    title: ipc.title,
-                    workspace: workspace ? { id: workspace.id } : null,
-                    at: ipc.at,
-                    size: ipc.size,
-                    floating: ipc.floating,
-                    fullscreen: ipc.fullscreen
-                }
-            });
-        }
-        return toplevels;
-    }
-
-    function workspacesSnapshot(): var {
-        const list = root.hyprWorkspaces;
-        const workspaces = [];
-        for (let i = 0; i < list.length; i++) {
-            if (list[i])
-                workspaces.push({ id: list[i].id, active: list[i].active === true });
-        }
-        return workspaces;
-    }
-
-    function buildModel(): var {
-        return WorkspaceLogic.model(root.snapshot());
+    function toplevelSnapshot(top): var {
+        const ipc = top.lastIpcObject ?? {};
+        return {
+            address: top.address,
+            title: top.title,
+            urgent: top.urgent,
+            app: AppService.appNameForClass(ipc["class"]),
+            icon: AppService.iconForClass(ipc["class"]),
+            ipc: ipc
+        };
     }
 
     // --- window menu ---
@@ -319,41 +236,26 @@ Singleton {
     function windowMoveTargets(record): var {
         const snapshot = root.monitorsSnapshot();
         const entries = WorkspaceLogic.monitorEntries(snapshot);
-        const monitors = [];
-        const blocks = [];
-        for (let i = 0; i < entries.length; i++) {
-            monitors.push({ name: entries[i].monitor.name });
-            blocks.push({ first: entries[i].first, count: snapshot.perMonitor });
-        }
-        const currentId = record ? record.workspaceId : -1;
-        return WorkspaceLogic.moveTargets(monitors, blocks, currentId);
-    }
-
-    function menuAction(item): string {
-        return WorkspaceLogic.menuAction(item);
+        return WorkspaceLogic.moveTargets(entries.map(entry => ({ name: entry.monitor.name })),
+            entries.map(entry => ({ first: entry.first, count: snapshot.perMonitor })), record?.workspaceId ?? -1);
     }
 
     function runMenuItem(item, record): void {
-        if (!record)
+        const action = WorkspaceLogic.menuAction(item);
+        if (!record || action === "")
             return;
-        const action = root.menuAction(item);
-        if (action === "")
-            return;
-        if (action === "moveWindow") {
+        if (action === "moveWindow")
             root.moveWindow(record.address, item.workspace);
-        } else if (action === "copyWindowClass" || action === "copyWindowTitle") {
-            root[action](record);
-        } else {
-            root[action](record.address);
-        }
+        else
+            root[action](action.startsWith("copy") ? record : record.address);
     }
 
     function copyWindowClass(record): void {
-        AppService.copyText(record ? record.cls : "");
+        AppService.copyText(record?.cls);
     }
 
     function copyWindowTitle(record): void {
-        AppService.copyText(record ? record.title : "");
+        AppService.copyText(record?.title);
     }
 
     // --- dispatch actions ---
@@ -363,32 +265,30 @@ Singleton {
     }
 
     function focusWindow(address): void {
-        const target = String(address ?? "");
-        if (target === "")
+        if (!address)
             return;
         DashboardService.close();
-        HyprlandFocus.focusAddress(target);
+        HyprlandFocus.focusAddress(String(address));
+    }
+
+    function windowChanged(): void {
+        Hyprland.refreshToplevels();
+        root.scheduleRebuild();
     }
 
     function moveWindow(address, id): void {
-        if (!HyprlandDispatch.moveWindowToWorkspace(address, id, false))
-            return;
-        Hyprland.refreshToplevels();
-        root.scheduleRebuild();
+        if (HyprlandDispatch.moveWindowToWorkspace(address, id, false))
+            root.windowChanged();
     }
 
     function toggleFloating(address): void {
-        if (!HyprlandDispatch.toggleFloating(address))
-            return;
-        Hyprland.refreshToplevels();
-        root.scheduleRebuild();
+        if (HyprlandDispatch.toggleFloating(address))
+            root.windowChanged();
     }
 
     function toggleFullscreen(address): void {
-        if (!HyprlandDispatch.toggleFullscreen(address, "fullscreen"))
-            return;
-        Hyprland.refreshToplevels();
-        root.scheduleRebuild();
+        if (HyprlandDispatch.toggleFullscreen(address, "fullscreen"))
+            root.windowChanged();
     }
 
     // Graceful close, the same call the Apps tab's Kill uses; nothing is
@@ -397,17 +297,7 @@ Singleton {
         const target = WorkspaceLogic.normalizeAddress(address);
         if (target === "")
             return;
-        const tops = root.hyprToplevels;
-        for (let i = 0; i < tops.length; i++) {
-            const top = tops[i];
-            if (!top || WorkspaceLogic.normalizeAddress(top.address) !== target)
-                continue;
-            const handle = top.wayland;
-            if (handle)
-                handle.close();
-            break;
-        }
-        Hyprland.refreshToplevels();
-        root.scheduleRebuild();
+        root.hyprToplevels.find(top => WorkspaceLogic.normalizeAddress(top.address) === target)?.wayland?.close();
+        root.windowChanged();
     }
 }

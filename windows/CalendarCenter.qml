@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import qs.components
 import qs.config
@@ -30,10 +29,6 @@ PanelShell {
         showBadge: false
 
         IconButton {
-            id: idPrevButton
-
-            Layout.alignment: Qt.AlignVCenter
-
             visible: !root.showingSettings
             glyph: Icons.chevronLeft
             accessibleName: qsTr("Previous month")
@@ -41,20 +36,12 @@ PanelShell {
         }
 
         PillButton {
-            id: idTodayButton
-
-            Layout.alignment: Qt.AlignVCenter
-
             visible: !root.showingSettings
             text: qsTr("Today")
             onClicked: CalendarService.showToday()
         }
 
         IconButton {
-            id: idNextButton
-
-            Layout.alignment: Qt.AlignVCenter
-
             visible: !root.showingSettings
             glyph: Icons.chevronRight
             accessibleName: qsTr("Next month")
@@ -62,10 +49,6 @@ PanelShell {
         }
 
         PillButton {
-            id: idSettingsButton
-
-            Layout.alignment: Qt.AlignVCenter
-
             visible: CalendarService.eventCalendars.length > 0 || root.showingSettings
             text: root.showingSettings ? qsTr("Done") : qsTr("Calendars")
             onClicked: root.showingSettings = !root.showingSettings
@@ -83,22 +66,17 @@ PanelShell {
         Repeater {
             model: [qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat"), qsTr("Sun")]
 
-            Text {
+            UiText {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
 
                 required property string modelData
 
                 horizontalAlignment: Text.AlignHCenter
-                textFormat: Text.PlainText
                 text: modelData
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiCaptionSize
-                    weight: Font.Medium
-                }
+                font.pixelSize: Globals.uiCaptionSize
+                font.weight: Font.Medium
             }
         }
     }
@@ -128,23 +106,15 @@ PanelShell {
                 border.width: modelData.isToday ? Globals.hairlineHeight : 0
                 border.color: Colors.accent
 
-                Text {
+                UiText {
                     anchors.centerIn: parent
 
-                    textFormat: Text.PlainText
                     text: modelData.day
                     color: modelData.isSelected ? Colors.onAccent : (modelData.inMonth ? Colors.text : Colors.textSecondary)
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                        weight: modelData.isToday ? Font.DemiBold : Font.Normal
-                    }
+                    font.weight: modelData.isToday ? Font.DemiBold : Font.Normal
                 }
 
                 Rectangle {
-                    id: idEventDot
-
                     width: Globals.eventDotSize
                     height: Globals.eventDotSize
                     radius: Globals.eventDotSize / 2
@@ -171,203 +141,134 @@ PanelShell {
     }
 
     CalendarSettingsView {
-        id: idCalendarSettings
-
         Layout.fillWidth: true
 
         showZones: false
         visible: root.showingSettings
     }
 
-    Item {
-        id: idBodySlot
+    ScrollArea {
+        id: idBodyScroll
 
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.preferredHeight: Math.min(idBodyColumn.implicitHeight, root.bodyScrollMax)
         Layout.maximumHeight: root.bodyScrollMax
 
         visible: !root.showingSettings
+        maxHeight: root.bodyScrollMax
 
-        Flickable {
-            id: idBodyFlickable
+        Column {
+            id: idBodyColumn
 
-            anchors.fill: parent
+            width: idBodyScroll.bodyWidth
 
-            contentWidth: width
-            contentHeight: idBodyColumn.implicitHeight
-            clip: true
-            interactive: contentHeight > height
-            boundsBehavior: Flickable.StopAtBounds
-            Controls.ScrollBar.vertical: ScrollBar { id: idBodyScrollBar }
+            spacing: Globals.spacing
+
+            SectionLabel {
+                width: idBodyColumn.width
+                text: CalendarService.dateLabel(CalendarService.selectedIso)
+            }
+
+            SectionLabel {
+                width: idBodyColumn.width
+
+                visible: CalendarService.eventsStale
+                text: CalendarService.staleLabel()
+                color: Colors.warning
+            }
 
             Column {
-                id: idBodyColumn
+                id: idAgendaColumn
 
-                width: idBodyFlickable.width - Globals.scrollbarWidth
+                width: idBodyColumn.width
 
-                spacing: Globals.spacing
+                spacing: Globals.listSpacing
 
-                SectionLabel {
-                    id: idAgendaTitle
+                Repeater {
+                    model: root.agendaRows
 
-                    width: idBodyColumn.width
-                    text: CalendarService.dateLabel(CalendarService.selectedIso)
-                }
-
-                SectionLabel {
-                    id: idStaleMarker
-
-                    width: idBodyColumn.width
-
-                    visible: CalendarService.eventsStale
-                    text: CalendarService.staleLabel()
-                    color: Colors.warning
-                }
-
-                Column {
-                    id: idAgendaColumn
-
-                    width: idBodyColumn.width
-
-                    spacing: Globals.listSpacing
-
-                    Repeater {
-                        model: root.agendaRows
-
-                        RowLayout {
-                            required property var modelData
-
-                            width: idAgendaColumn.width
-
-                            spacing: Globals.rowSpacing
-
-                            Text {
-                                Layout.preferredWidth: Globals.agendaTimeWidth
-
-                                visible: root.agendaHasTimes
-                                textFormat: Text.PlainText
-                                text: modelData.t
-                                color: Colors.textSubtle
-
-                                font {
-                                    family: Globals.uiFontFamily
-                                    pixelSize: Globals.uiBodySize
-                                }
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                text: modelData.s
-                                color: Colors.text
-
-                                font {
-                                    family: Globals.uiFontFamily
-                                    pixelSize: Globals.uiBodySize
-                                }
-                            }
-                        }
-                    }
-
-                    Text {
-                        id: idAgendaEmpty
+                    RowLayout {
+                        required property var modelData
 
                         width: idAgendaColumn.width
 
-                        visible: CalendarService.selectedDayEvents.length === 0
-                        textFormat: Text.PlainText
-                        text: qsTr("No events")
-                        color: Colors.textSubtle
+                        spacing: Globals.rowSpacing
 
-                        font {
-                            family: Globals.uiFontFamily
-                            pixelSize: Globals.uiBodySize
+                        UiText {
+                            Layout.preferredWidth: Globals.agendaTimeWidth
+
+                            visible: root.agendaHasTimes
+                            text: modelData.t
+                            color: Colors.textSubtle
+                        }
+
+                        UiText {
+                            Layout.fillWidth: true
+
+                            elide: Text.ElideRight
+                            text: modelData.s
                         }
                     }
                 }
 
-                Rectangle {
-                    id: idSectionDivider
+                UiText {
+                    width: idAgendaColumn.width
 
-                    width: idBodyColumn.width
-                    height: Globals.hairlineHeight
-
-                    color: Colors.border
-                }
-
-                RowLayout {
-                    id: idWorldHeader
-
-                    width: idBodyColumn.width
-
-                    spacing: Globals.rowSpacing
-
-                    SectionLabel {
-                        id: idWorldTitle
-
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        text: qsTr("World clock")
-                    }
-
-                    PillButton {
-                        id: idZoneEditButton
-
-                        Layout.alignment: Qt.AlignVCenter
-
-                        text: root.editingZones ? qsTr("Done") : qsTr("Edit")
-                        onClicked: {
-                            root.editingZones = !root.editingZones;
-                            if (root.editingZones)
-                                idZoneEditor.focusInput();
-                        }
-                    }
-                }
-
-                WorldClockEditor {
-                    id: idZoneEditor
-
-                    width: idBodyColumn.width
-                    editing: root.editingZones
+                    visible: CalendarService.selectedDayEvents.length === 0
+                    text: qsTr("No events")
+                    color: Colors.textSubtle
                 }
             }
-        }
 
-        SmoothWheel {
-            id: idBodySmoothWheel
+            Rectangle {
+                id: idSectionDivider
 
-            flickable: idBodyFlickable
+                width: idBodyColumn.width
+                height: Globals.hairlineHeight
+
+                color: Colors.border
+            }
+
+            RowLayout {
+                width: idBodyColumn.width
+
+                spacing: Globals.rowSpacing
+
+                SectionLabel {
+                    Layout.fillWidth: true
+                    text: qsTr("World clock")
+                }
+
+                PillButton {
+                    text: root.editingZones ? qsTr("Done") : qsTr("Edit")
+                    onClicked: {
+                        root.editingZones = !root.editingZones;
+                        if (root.editingZones)
+                            idZoneEditor.focusInput();
+                    }
+                }
+            }
+
+            WorldClockEditor {
+                id: idZoneEditor
+
+                width: idBodyColumn.width
+                editing: root.editingZones
+            }
         }
     }
 
     RowLayout {
-        id: idBodyScrollHint
-
         Layout.alignment: Qt.AlignHCenter
 
         visible: !root.showingSettings && idBodyColumn.implicitHeight > root.bodyScrollMax + Globals.hairlineHeight
         spacing: 4
 
-        Text {
-            id: idBodyScrollHintLabel
-
-            textFormat: Text.PlainText
+        HintText {
             text: qsTr("Scroll for more")
-            color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiCaptionSize
-            }
         }
 
         Icon {
-            Layout.alignment: Qt.AlignVCenter
-
             text: Icons.chevronDown
             size: Globals.uiCaptionSize
             color: Colors.textSubtle

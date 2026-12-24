@@ -1,77 +1,25 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import qs.config
 import qs.components
 import qs.services
 
-ModuleBox {
+PanelModule {
     id: root
 
-    property string monitorName: ""
-    property ShellScreen triggerScreen: null
+    readonly property bool hasUnread: NotificationServer.unreadCount > 0
 
-    visible: BarVisibilityService.isVisible("notifications") && Globals.onPrimaryMonitor(root.monitorName)
+    moduleKey: "notifications"
+    service: NotificationServer
+    reservedGlyphs: [Icons.bell, Icons.bellBadge, Icons.bellOffOutline]
 
-    readonly property bool hasUnread: NotificationServer.unreadCount > 0 && !NotificationServer.dndEnabled
+    onClicked: mouse => mouse.button === Qt.LeftButton ? root.togglePanel() : NotificationServer.toggleDnd()
 
-    minWidth: 2 * root.horizontalPadding + Math.max(idNotificationsBellEmptyMetrics.advanceWidth, idNotificationsBellUnreadMetrics.advanceWidth, idNotificationsBellDndMetrics.advanceWidth)
-
-    onClicked: mouse => {
-        if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton)
-            NotificationServer.toggleDnd();
-        else
-            idNotificationsTrigger.toggle();
-    }
-
-    TextMetrics {
-        id: idNotificationsBellEmptyMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.fontPixelSize
-        font.weight: Font.DemiBold
-        text: Icons.bell
-    }
-
-    TextMetrics {
-        id: idNotificationsBellUnreadMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.fontPixelSize
-        font.weight: Font.DemiBold
-        text: Icons.bellBadge
-    }
-
-    TextMetrics {
-        id: idNotificationsBellDndMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.fontPixelSize
-        font.weight: Font.DemiBold
-        text: Icons.bellOffOutline
-    }
-
-    Text {
-        id: idNotificationsIcon
-
+    BarText {
         Layout.alignment: Qt.AlignCenter
 
         text: NotificationServer.dndEnabled ? Icons.bellOffOutline : (root.hasUnread ? Icons.bellBadge : Icons.bell)
         color: NotificationServer.dndEnabled ? Colors.textSecondary : Colors.accent
-        font {
-            family: Globals.iconFontFamily
-            pixelSize: Globals.fontPixelSize
-            weight: Font.DemiBold
-        }
-    }
-
-    PanelTrigger {
-        id: idNotificationsTrigger
-
-        anchor: NotificationServer.barAnchor
-        panelState: NotificationServer.panelState
-        trigger: root
-        triggerScreen: root.triggerScreen
-        active: root.visible
+        font.family: Globals.iconFontFamily
     }
 }

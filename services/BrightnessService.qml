@@ -10,12 +10,8 @@ import "BrightnessLogic.js" as BrightnessLogic
 // Screen and keyboard backlight. Devices are discovered from sysfs; reads come
 // from sysfs and writes go through brightnessctl. Missing brightnessctl or
 // missing devices leave the service unavailable instead of failing.
-Singleton {
+PanelService {
     id: root
-
-    readonly property PanelState panelState: idPanelState
-
-    readonly property BarAnchor barAnchor: idBarAnchor
 
     property string screenName: ""
     property int screenLevel: 0
@@ -49,7 +45,7 @@ Singleton {
     // Skipped while a write is in flight or queued, so a stale read cannot
     // overwrite the optimistic level. Each write's exit re-reads.
     function reload(): void {
-        if (idScreenRun.running || idKbdRun.running)
+        if (idScreenRun.busy || idKbdRun.busy)
             return;
         root.screenReadSeq = root.screenWriteSeq;
         root.kbdReadSeq = root.kbdWriteSeq;
@@ -89,56 +85,43 @@ Singleton {
     }
 
     function kbdStep(direction: int): void {
-        if (!root.kbdAvailable)
-            return;
         root.setKbdLevel(BrightnessLogic.kbdStep(root.kbdLevel, root.kbdMax, direction));
     }
 
     function kbdCycle(): void {
-        if (!root.kbdAvailable)
-            return;
         root.setKbdLevel(BrightnessLogic.kbdCycle(root.kbdLevel, root.kbdMax));
     }
 
-    CoalescedRun {
+    // Runs an IPC action, or answers with an error when the device is missing.
+    function onScreen(action): string {
+        if (!root.screenAvailable)
+            return "error: no screen backlight";
+        action();
+        return "ok";
+    }
+
+    function onKeyboard(action): string {
+        if (!root.kbdAvailable)
+            return "error: no keyboard backlight";
+        action();
+        return "ok";
+    }
+
+    QueuedProcess {
         id: idScreenRun
 
-        process: idScreenProcess
-        starter: raw => {
-            idScreenProcess.exec(["brightnessctl", "--quiet", "--device=" + root.screenName, "set", String(raw)]);
-        }
+        prepare: raw => ["brightnessctl", "--quiet", "--device=" + root.screenName, "set", String(raw)]
+        onDone: root.reload()
     }
 
-    CoalescedRun {
+    QueuedProcess {
         id: idKbdRun
 
-        process: idKbdProcess
-        starter: level => {
-            idKbdProcess.exec(["brightnessctl", "--quiet", "--device=" + root.kbdName, "set", String(level)]);
-        }
+        prepare: level => ["brightnessctl", "--quiet", "--device=" + root.kbdName, "set", String(level)]
+        onDone: root.reload()
     }
 
     Process {
-        id: idScreenProcess
-
-        onExited: code => {
-            idScreenRun.finished(code === 0);
-            root.reload();
-        }
-    }
-
-    Process {
-        id: idKbdProcess
-
-        onExited: code => {
-            idKbdRun.finished(code === 0);
-            root.reload();
-        }
-    }
-
-    Process {
-        id: idDiscoverProcess
-
         running: true
         command: ["sh", "-c", 'command -v brightnessctl >/dev/null || exit 0; for d in /sys/class/backlight/*; do [ -e "$d" ] && echo backlight ${d##*/} $(cat "$d/type" 2>/dev/null); done; for d in /sys/class/leds/*::kbd_backlight; do [ -e "$d" ] && echo kbd ${d##*/}; done; exit 0']
 
@@ -155,7 +138,7 @@ Singleton {
         path: "file:///sys/class/backlight/" + root.screenName + "/brightness"
         printErrors: false
         onLoaded: {
-            if (BrightnessLogic.readIsCurrent(root.screenReadSeq, root.screenWriteSeq, idScreenRun.running))
+            if (BrightnessLogic.readIsCurrent(root.screenReadSeq, root.screenWriteSeq, idScreenRun.busy))
                 root.screenLevel = BrightnessLogic.parseLevel(idScreenActual.text());
         }
     }
@@ -174,7 +157,7 @@ Singleton {
         path: "file:///sys/class/leds/" + root.kbdName + "/brightness"
         printErrors: false
         onLoaded: {
-            if (BrightnessLogic.readIsCurrent(root.kbdReadSeq, root.kbdWriteSeq, idKbdRun.running))
+            if (BrightnessLogic.readIsCurrent(root.kbdReadSeq, root.kbdWriteSeq, idKbdRun.busy))
                 root.kbdLevel = BrightnessLogic.parseLevel(idKbdActual.text());
         }
     }
@@ -194,64 +177,35 @@ Singleton {
         onTriggered: root.reload()
     }
 
-    PanelState {
-        id: idPanelState
-    }
-
-    BarAnchor {
-        id: idBarAnchor
-    }
-
     IpcHandler {
         target: "brightness"
 
         function up(): string {
-            if (!root.screenAvailable)
-                return "error: no screen backlight";
-            root.step(1);
-            return "ok";
+            return root.onScreen(() => root.step(1));
         }
 
         function down(): string {
-            if (!root.screenAvailable)
-                return "error: no screen backlight";
-            root.step(-1);
-            return "ok";
+            return root.onScreen(() => root.step(-1));
         }
 
         function set(percent: int): string {
-            if (!root.screenAvailable)
-                return "error: no screen backlight";
-            root.setFraction(percent / 100);
-            return "ok";
+            return root.onScreen(() => root.setFraction(percent / 100));
         }
 
         function kbdUp(): string {
-            if (!root.kbdAvailable)
-                return "error: no keyboard backlight";
-            root.kbdStep(1);
-            return "ok";
+            return root.onKeyboard(() => root.kbdStep(1));
         }
 
         function kbdDown(): string {
-            if (!root.kbdAvailable)
-                return "error: no keyboard backlight";
-            root.kbdStep(-1);
-            return "ok";
+            return root.onKeyboard(() => root.kbdStep(-1));
         }
 
         function kbdCycle(): string {
-            if (!root.kbdAvailable)
-                return "error: no keyboard backlight";
-            root.kbdCycle();
-            return "ok";
+            return root.onKeyboard(() => root.kbdCycle());
         }
 
         function kbdSet(level: int): string {
-            if (!root.kbdAvailable)
-                return "error: no keyboard backlight";
-            root.setKbdLevel(level);
-            return "ok";
+            return root.onKeyboard(() => root.setKbdLevel(level));
         }
     }
 }

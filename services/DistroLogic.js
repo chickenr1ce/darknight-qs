@@ -55,13 +55,7 @@ const DISTRO_GLYPHS = {
 const DISTRO_FALLBACK_GLYPH = "";  // nf-linux-tux U+F31A
 
 function splitTokens(value) {
-    const raw = String(value).toLowerCase().split(/\s+/);
-    const tokens = [];
-    for (let i = 0; i < raw.length; i++) {
-        if (raw[i] !== "")
-            tokens.push(raw[i]);
-    }
-    return tokens;
+    return String(value).toLowerCase().split(/\s+/).filter(Boolean);
 }
 
 function unquote(value) {
@@ -73,23 +67,13 @@ function unquote(value) {
 }
 
 function parseOsRelease(text) {
-    const out = { id: "", idLike: [], prettyName: "" };
-    const lines = String(text).split(/\r?\n/);
-    for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
-        const eq = line.indexOf("=");
-        if (line === "" || line.charAt(0) === "#" || eq <= 0)
-            continue;
-        const key = line.substring(0, eq).trim();
-        const value = unquote(line.substring(eq + 1).trim());
-        if (key === "ID")
-            out.id = value.toLowerCase();
-        else if (key === "ID_LIKE")
-            out.idLike = splitTokens(value);
-        else if (key === "PRETTY_NAME")
-            out.prettyName = value;
+    const values = {};
+    for (const line of String(text).split(/\r?\n/)) {
+        const match = /^\s*(\w+)\s*=(.*)$/.exec(line);
+        if (match)
+            values[match[1]] = unquote(match[2].trim());
     }
-    return out;
+    return { id: (values.ID ?? "").toLowerCase(), idLike: splitTokens(values.ID_LIKE ?? ""), prettyName: values.PRETTY_NAME ?? "" };
 }
 
 // hasOwnProperty, not `in`: "constructor" would otherwise match Object.prototype.
@@ -98,14 +82,7 @@ function hasGlyph(token) {
 }
 
 function distroGlyph(id, idLike) {
-    const key = String(id || "").trim().toLowerCase();
-    if (hasGlyph(key))
-        return DISTRO_GLYPHS[key];
     const likes = Array.isArray(idLike) ? idLike : splitTokens(idLike || "");
-    for (let i = 0; i < likes.length; i++) {
-        const token = String(likes[i]).toLowerCase();
-        if (hasGlyph(token))
-            return DISTRO_GLYPHS[token];
-    }
-    return DISTRO_FALLBACK_GLYPH;
+    const token = [String(id || "").trim(), ...likes].map(name => String(name).toLowerCase()).find(hasGlyph);
+    return token === undefined ? DISTRO_FALLBACK_GLYPH : DISTRO_GLYPHS[token];
 }

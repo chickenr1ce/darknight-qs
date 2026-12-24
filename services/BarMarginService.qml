@@ -10,59 +10,43 @@ Singleton {
     id: root
 
     readonly property var rows: [
-        { key: "top", label: qsTr("Top margin"), hint: qsTr("Gap between the bar and the top of the screen."), max: Globals.barTopMarginMax },
-        { key: "side", label: qsTr("Side margin"), hint: qsTr("Gap between the bar and the screen edges."), max: Globals.barSideMarginMax }
+        { key: "top", token: "barTopMargin", label: qsTr("Top margin"), hint: qsTr("Gap between the bar and the top of the screen."), max: Globals.barTopMarginMax },
+        { key: "side", token: "barSideMargin", label: qsTr("Side margin"), hint: qsTr("Gap between the bar and the screen edges."), max: Globals.barSideMarginMax }
     ]
 
     StateFile {
         id: idMarginState
 
         name: "bar-margins"
-        createDir: true
         onParsed: text => root.applySettings(text)
     }
 
+    function rowFor(key: string): var {
+        return root.rows.find(row => row.key === key);
+    }
+
     function valueFor(key: string): int {
-        return key === "side" ? Globals.barSideMargin : Globals.barTopMargin;
+        return Globals[root.rowFor(key).token];
     }
 
-    function maximumFor(key: string): int {
-        return key === "side" ? Globals.barSideMarginMax : Globals.barTopMarginMax;
-    }
-
-    function clampMargin(key: string, value, fallback: int): int {
-        const n = Math.round(Number(value));
-        if (isNaN(n))
-            return fallback;
-        return Math.max(0, Math.min(root.maximumFor(key), n));
+    // False when the value is no number or changes nothing.
+    function applyMargin(key: string, value): bool {
+        const row = root.rowFor(key);
+        const next = Math.max(0, Math.min(row.max, Math.round(Number(value))));
+        if (isNaN(next) || next === Globals[row.token])
+            return false;
+        Globals[row.token] = next;
+        return true;
     }
 
     function setMargin(key: string, value): void {
-        const current = root.valueFor(key);
-        const next = root.clampMargin(key, value, current);
-        if (next === current)
-            return;
-        if (key === "side")
-            Globals.barSideMargin = next;
-        else
-            Globals.barTopMargin = next;
-        root.saveSettings();
+        if (root.applyMargin(key, value))
+            idMarginState.saveJson({ topMargin: Globals.barTopMargin, sideMargin: Globals.barSideMargin });
     }
 
     function applySettings(jsonText: string): void {
-        const parsed = StateParsers.parseBarMargins(jsonText);
-        if (parsed === null)
-            return;
-        if (parsed.topMargin !== undefined)
-            Globals.barTopMargin = root.clampMargin("top", parsed.topMargin, Globals.barTopMargin);
-        if (parsed.sideMargin !== undefined)
-            Globals.barSideMargin = root.clampMargin("side", parsed.sideMargin, Globals.barSideMargin);
-    }
-
-    function saveSettings(): void {
-        const payload = {};
-        payload["topMargin"] = Globals.barTopMargin;
-        payload["sideMargin"] = Globals.barSideMargin;
-        idMarginState.saveJson(payload);
+        const saved = StateParsers.parseBarMargins(jsonText);
+        root.applyMargin("top", saved?.topMargin);
+        root.applyMargin("side", saved?.sideMargin);
     }
 }

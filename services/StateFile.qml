@@ -1,26 +1,23 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
 import Quickshell
 import Quickshell.Io
 
+// A watched file under $XDG_STATE_HOME/quickshell (or the cache). parsed(text)
+// fires for each load whose text is new, never for the shell's own save.
 QtObject {
     id: root
 
     property string name: ""
     property bool inCache: false
-    property string path: root.inCache ? root.cacheFile(root.name) : root.stateFile(root.name)
-    property bool createDir: false
+    property string path: root.inCache
+        ? `${Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache"}/quickshell/${root.name}`
+        : root.stateFile(root.name)
     property bool loading: false
     property bool loaded: false
+    property string knownText
     property bool known: false
-    property string knownText: ""
 
-    property Process mkdirProcess: Process {
-        running: root.createDir && !(root.path === "")
-        command: ["mkdir", "-p", root.parentDir()]
-        onExited: root.reload()
-    }
+    readonly property string text: root.fileView.text()
 
     property FileView fileView: FileView {
         path: "file://" + root.path
@@ -28,40 +25,27 @@ QtObject {
         watchChanges: true
         onFileChanged: root.reload()
         onLoaded: root.applyLoaded()
-        onLoadFailed: root.loaded = true
+        onLoadFailed: {
+            root.loaded = true;
+            if (!root.dirEnsured) {
+                root.dirEnsured = true;
+                root.mkdirProcess.running = true;
+            }
+        }
     }
 
-    readonly property string text: root.fileView.text()
+    // A file in a missing folder cannot be watched, so the first failed load
+    // makes the folder and tries again.
+    property bool dirEnsured: false
+    property Process mkdirProcess: Process {
+        command: ["mkdir", "-p", root.path.slice(0, root.path.lastIndexOf("/"))]
+        onExited: root.reload()
+    }
 
     signal parsed(string text)
 
-    function stateBase(): string {
-        return Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state");
-    }
-
-    function cacheBase(): string {
-        return Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache");
-    }
-
-    function stateDir(): string {
-        return root.stateBase() + "/quickshell";
-    }
-
-    function cacheDir(): string {
-        return root.cacheBase() + "/quickshell";
-    }
-
     function stateFile(fileName: string): string {
-        return root.stateDir() + "/" + fileName;
-    }
-
-    function cacheFile(fileName: string): string {
-        return root.cacheDir() + "/" + fileName;
-    }
-
-    function parentDir(): string {
-        const slash = root.path.lastIndexOf("/");
-        return slash > 0 ? root.path.slice(0, slash) : "";
+        return `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/quickshell/${fileName}`;
     }
 
     function reload(): void {

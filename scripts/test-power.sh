@@ -171,9 +171,9 @@ if grep -qnE 'Colors\.(danger|red)|#ff5252' "$PCENTER" "$PSVC"; then
     fail "power panel carries red; danger travels by label plus confirm only"
 fi
 # The panel hide clears the arm, and a run hides the panel.
-grep -q 'onVisibleChanged: root.armedAction = ""' "$PSVC" \
+grep -q 'onPanelVisibleChanged: root.armedAction = ""' "$PSVC" \
     || fail "PowerService does not clear the armed action when the panel hides"
-grep -q 'idPanelState.visible = false' "$PSVC" \
+grep -q 'root.hidePanel()' "$PSVC" \
     || fail "the power run path does not hide the panel"
 
 # The bar card's shortcuts route the keys it draws. tests/power-keys.qml drives

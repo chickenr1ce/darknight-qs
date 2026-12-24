@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.components
 import qs.config
 
 Item {
@@ -13,7 +14,7 @@ Item {
 
     signal selected(int index)
 
-    readonly property string currentText: root.currentIndex >= 0 && root.currentIndex < root.options.length ? root.options[root.currentIndex] : ""
+    readonly property string currentText: root.options[root.currentIndex] ?? ""
     readonly property int triggerHeight: 28
 
     implicitWidth: 120
@@ -45,9 +46,7 @@ Item {
         border.width: Globals.hairlineHeight
         border.color: root.open || idDropdownTriggerMouseArea.containsMouse ? Colors.accent : Colors.border
 
-        Text {
-            id: idDropdownCurrent
-
+        UiText {
             anchors {
                 left: parent.left
                 right: idDropdownChev.left
@@ -57,18 +56,11 @@ Item {
             }
 
             verticalAlignment: Text.AlignVCenter
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.currentText
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
-        Text {
+        Icon {
             id: idDropdownChev
 
             anchors {
@@ -77,14 +69,8 @@ Item {
                 rightMargin: Globals.pillHPadding
             }
 
-            textFormat: Text.PlainText
             text: root.open ? Icons.chevronUp : Icons.chevronDown
             color: Colors.textSubtle
-
-            font {
-                family: Globals.iconFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
         MouseArea {
@@ -115,12 +101,10 @@ Item {
         spacing: 2
 
         Repeater {
-            id: idDropdownRepeater
-
             model: root.options
 
             delegate: Item {
-                id: idDropdownOption
+                id: idOption
 
                 required property string modelData
                 required property int index
@@ -129,8 +113,6 @@ Item {
                 height: root.triggerHeight
 
                 Rectangle {
-                    id: idDropdownOptionBg
-
                     anchors.fill: parent
 
                     radius: Globals.pillRadius
@@ -138,14 +120,11 @@ Item {
                     opacity: idDropdownOptionMouseArea.containsMouse ? 1 : 0
 
                     Behavior on opacity {
-                        NumberAnimation {
-                            duration: Globals.hoverMs
-                            easing.type: Easing.OutQuad
-                        }
+                        HoverFade {}
                     }
                 }
 
-                Text {
+                Icon {
                     id: idDropdownTick
 
                     anchors {
@@ -155,19 +134,11 @@ Item {
                     }
 
                     width: 12
-                    textFormat: Text.PlainText
-                    text: root.currentIndex === index ? Icons.check : ""
+                    text: root.currentIndex === idOption.index ? Icons.check : ""
                     color: Colors.accent
-
-                    font {
-                        family: Globals.iconFontFamily
-                        pixelSize: Globals.uiBodySize
-                    }
                 }
 
-                Text {
-                    id: idDropdownLabel
-
+                UiText {
                     anchors {
                         left: idDropdownTick.right
                         right: parent.right
@@ -176,15 +147,9 @@ Item {
                         rightMargin: Globals.pillHPadding
                     }
 
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    text: modelData
-                    color: root.currentIndex === index ? Colors.accent : Colors.text
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                    }
+                    text: idOption.modelData
+                    color: root.currentIndex === idOption.index ? Colors.accent : Colors.text
                 }
 
                 MouseArea {
@@ -195,7 +160,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         root.open = false;
-                        root.selected(index);
+                        root.selected(idOption.index);
                     }
                 }
             }
@@ -211,7 +176,7 @@ Item {
             return;
         }
         const next = Math.max(0, Math.min(root.options.length - 1, root.currentIndex + dir));
-        if (!(next === root.currentIndex))
+        if (next !== root.currentIndex)
             root.selected(next);
     }
 }

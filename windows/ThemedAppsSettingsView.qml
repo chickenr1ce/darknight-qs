@@ -13,8 +13,6 @@ SettingsSection {
     title: qsTr("Themed apps")
 
     Repeater {
-        id: idThemedAppRows
-
         model: ThemeService.themeTargets
 
         delegate: SettingsToggleRow {

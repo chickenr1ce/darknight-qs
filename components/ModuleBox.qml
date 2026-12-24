@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import qs.components
 import qs.config
 
 // Transparent hit-region: hover tint + underline, press squash; emits clicked(mouse)/wheelMoved(wheel).
@@ -39,8 +40,6 @@ Rectangle {
     scale: idPressScale.scale
     // Pill hugging the content while the full region stays the hit area.
     Rectangle {
-        id: idHoverTint
-
         anchors {
             fill: parent
             leftMargin: root.pillInset
@@ -54,10 +53,7 @@ Rectangle {
         opacity: root.isHovered ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Globals.hoverMs
-                easing.type: Easing.OutQuad
-            }
+            HoverFade {}
         }
     }
 

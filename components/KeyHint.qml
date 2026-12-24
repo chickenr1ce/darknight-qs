@@ -15,10 +15,6 @@ RowLayout {
     spacing: Globals.fieldPadding
 
     Rectangle {
-        id: idKeyCap
-
-        Layout.alignment: Qt.AlignVCenter
-
         implicitWidth: idKeyText.implicitWidth + 2 * Globals.fieldPadding
         implicitHeight: idKeyText.implicitHeight + 2 * Globals.hairlineHeight
         radius: Globals.pillRadius
@@ -43,10 +39,7 @@ RowLayout {
     }
 
     Text {
-        id: idKeyLabel
-
         Layout.fillWidth: true
-        Layout.alignment: Qt.AlignVCenter
 
         textFormat: Text.PlainText
         elide: Text.ElideRight

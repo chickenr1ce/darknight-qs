@@ -53,10 +53,7 @@ ModuleBox {
     // Keeps the dashboard trigger mounted with a placeholder when no window is
     // focused, so an empty workspace still has a hit target.
     Text {
-        id: idWindowLabel
-
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
 
         text: root.hasTitle ? root.title : qsTr("Desktop")
         color: root.hasTitle ? Colors.accent : Colors.textFaint

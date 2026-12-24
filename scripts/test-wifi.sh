@@ -16,8 +16,8 @@ LOGIC="$ROOT/services/WifiLogic.js"
 # --- 1. structure ---
 grep -q '^singleton WifiService 1.0 WifiService.qml' "$ROOT/services/qmldir" \
     || fail "WifiService is not registered in services/qmldir"
-grep -q 'WifiService.panelState' "$ROOT/services/Panels.qml" \
-    || fail "Panels does not hold WifiService.panelState"
+grep -qw 'WifiService' "$ROOT/services/Panels.qml" \
+    || fail "Panels does not list WifiService"
 grep -q 'key: "wifi"' "$ROOT/services/BarVisibilityService.qml" \
     || fail "the wifi module is missing from BarVisibilityService.modules"
 grep -q 'key: "wifi"' "$ROOT/shell.qml" \
@@ -95,15 +95,12 @@ check('security/label-sae', wl.securityLabel('sae'), 'WPA3');
 check('security/label-open', wl.securityLabel('open'), 'Open');
 check('security/label-fallback', wl.securityLabel('unknown'), 'Secured');
 
-// Bar label and status text.
-check('bar/label-none', wl.barLabel(''), '');
-check('bar/label', wl.barLabel('Home'), 'Home');
+// Status text.
 check('status/off', wl.statusText({ available: true, enabled: false }), 'Wi-Fi is off');
 check('status/no-adapter', wl.statusText({ available: false, enabled: true }), 'No Wi-Fi adapter');
 check('status/connecting', wl.statusText({ available: true, enabled: true, connecting: 'Cafe' }), 'Connecting to Cafe…');
 check('status/connected', wl.statusText({ available: true, enabled: true, connected: true, ssid: 'Home', signalStrength: 0.8 }), 'Home · 80%');
 check('status/idle', wl.statusText({ available: true, enabled: true, connected: false }), 'Not connected');
-check('tooltip/matches-status', wl.tooltipText({ available: true, enabled: true, connected: false }), 'Not connected');
 
 // IPC payload carries no secret field.
 const payload = wl.statusPayload({ available: true, enabled: true, connected: true, ssid: 'Home', signalStrength: 0.5, networkCount: 3, psk: 'hunter2' });

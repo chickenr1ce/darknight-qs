@@ -55,11 +55,9 @@ if grep -nE "$LEGACY_DISPATCH" "$SVC" "$VIEW"; then
 fi
 
 # --- 1b. the window menu (ticket 03) ---
-grep -q 'readonly property Item menuInputBox: idWorkspacesContextMenu.inputBox' "$VIEW" \
-    || fail "DashboardWorkspacesView does not expose its menu input box"
 grep -q 'WorkspaceService.runMenuItem(' "$VIEW" \
     || fail "DashboardWorkspacesView does not dispatch its menu through WorkspaceService.runMenuItem"
-grep -q 'idDashboardWorkspacesView.menuInputBox' "$ROOT/windows/DashboardCenter.qml" \
+grep -q 'idDashboardWorkspacesView.menu.inputBox' "$ROOT/windows/DashboardCenter.qml" \
     || fail "the Workspaces window menu is not in the dashboard input mask"
 grep -q 'activeTab === "workspaces"' "$ROOT/windows/DashboardCenter.qml" \
     || fail "the dashboard input mask does not switch by active tab"

@@ -17,29 +17,42 @@ unset GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 2
 
-FAILED=()
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/qs-check-XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
+
+# Job control gives each gate its own process group, so an interrupt can stop
+# the gate together with everything it started.
+set -m
+stop_gates() {
+    trap - INT TERM
+    local pid
+    for pid in $(jobs -p); do
+        kill -TERM -- "-$pid" 2>/dev/null
+    done
+    wait
+    exit "$1"
+}
+trap 'stop_gates 130' INT
+trap 'stop_gates 143' TERM
+
+# Gates run in parallel, each writing its output and exit code under $TMP; the
+# report below prints them in the order they are listed.
+JOBS="${QS_CHECK_JOBS:-$(nproc)}"
+((JOBS > 0)) || JOBS=1
+LABELS=()
 
 run() {
     local label="$1"
     shift
-    local out
-    out="$TMP/$(echo "$label" | tr ' ' '-')"
-    if "$@" >"$out" 2>&1; then
-        echo "ok   $label"
-    else
-        echo "FAIL $label"
-        sed 's/^/     /' "$out"
-        local keep="${QS_CHECK_KEEP_DIR:-${TMPDIR:-/tmp}}"
-        keep="$keep/qs-check-$(echo "$label" | tr ' ' '-').log"
-        if mkdir -p "$(dirname "$keep")" 2>/dev/null && cp "$out" "$keep" 2>/dev/null; then
-            echo "     kept: $keep"
-        else
-            echo "     warning: could not keep the output at $keep" >&2
-        fi
-        FAILED+=("$label")
-    fi
+    local out="$TMP/${label// /-}"
+    LABELS+=("$label")
+    while (($(jobs -rp | wc -l) >= JOBS)); do
+        wait -n
+    done
+    {
+        "$@" >"$out" 2>&1 </dev/null
+        echo "$?" >"$out.rc"
+    } &
 }
 
 run "type lint" ./scripts/lint.sh
@@ -83,9 +96,30 @@ run "calendar clock" ./scripts/test-calendar-clock.sh
 run "calendar fetch" ./scripts/test-calendar-fetch.sh
 run "instance" ./scripts/test-instance.sh
 run "live-log test" ./scripts/test-live-log.sh
+run "check" ./scripts/test-check.sh
 run "restart" ./scripts/test-restart.sh
 run "boot check" ./scripts/test-boot-check.sh
 run "live log" ./scripts/check-live-log.sh
+wait
+
+FAILED=()
+for label in "${LABELS[@]}"; do
+    out="$TMP/${label// /-}"
+    # A gate killed before it wrote a code counts as failed.
+    if [[ "$(cat "$out.rc" 2>/dev/null)" == 0 ]]; then
+        echo "ok   $label"
+        continue
+    fi
+    echo "FAIL $label"
+    sed 's/^/     /' "$out"
+    keep="${QS_CHECK_KEEP_DIR:-${TMPDIR:-/tmp}}/qs-check-${label// /-}.log"
+    if mkdir -p "$(dirname "$keep")" 2>/dev/null && cp "$out" "$keep" 2>/dev/null; then
+        echo "     kept: $keep"
+    else
+        echo "     warning: could not keep the output at $keep" >&2
+    fi
+    FAILED+=("$label")
+done
 
 echo
 if [[ ${#FAILED[@]} -gt 0 ]]; then

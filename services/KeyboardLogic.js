@@ -1,4 +1,5 @@
 .pragma library
+.import "Json.js" as Json
 
 var NONE = { layout: "", variant: "" };
 
@@ -100,15 +101,12 @@ function choiceFrom(value) {
 }
 
 function parseState(text) {
-    let parsed = null;
-    try {
-        parsed = JSON.parse(text);
-    } catch (e) {
-        return null;
-    }
-    if (parsed === null || typeof parsed !== "object")
-        return null;
-    return { picked: choiceFrom(parsed.picked), config: choiceFrom(parsed.config), session: typeof parsed.session === "string" ? parsed.session : "" };
+    const parsed = Json.object(text);
+    return parsed && {
+        picked: choiceFrom(parsed.picked),
+        config: choiceFrom(parsed.config),
+        session: typeof parsed.session === "string" ? parsed.session : ""
+    };
 }
 
 function reconcile(reason, current, picked, config) {

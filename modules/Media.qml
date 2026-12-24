@@ -6,16 +6,15 @@ import qs.components
 import qs.services
 
 // Media player: left-click toggles play/pause, right-click next track, middle-click previous track; wheel cycles players; state shows in text color only (the slab forbids module backgrounds).
-ModuleBox {
+PanelModule {
     id: root
-
-    property string monitorName: ""
 
     readonly property MprisPlayer activePlayer: MprisPlayers.activePlayer
     readonly property bool isPlaying: activePlayer?.playbackState === MprisPlaybackState.Playing || Boolean(activePlayer?.isPlaying)
 
+    moduleKey: "media"
+    available: root.activePlayer !== null
     maxWidth: 360
-    visible: BarVisibilityService.isVisible("media") && Globals.onPrimaryMonitor(root.monitorName) && activePlayer !== null
 
     onClicked: mouse => {
         if (mouse.button === Qt.RightButton)
@@ -27,11 +26,8 @@ ModuleBox {
     }
 
     onWheelMoved: wheel => {
-        if (wheel.angleDelta.y > 0) {
-            MprisPlayers.selectPlayer(-1);
-        } else if (wheel.angleDelta.y < 0) {
-            MprisPlayers.selectPlayer(1);
-        }
+        if (wheel.angleDelta.y !== 0)
+            MprisPlayers.selectPlayer(-Math.sign(wheel.angleDelta.y));
     }
 
     readonly property string statusGlyph: {
@@ -61,37 +57,26 @@ ModuleBox {
         spacing: 4
 
         Icon {
-            Layout.alignment: Qt.AlignVCenter
             text: Icons.music
             size: Globals.fontPixelSize
             color: root.isPlaying ? Colors.accent : Colors.textFaint
         }
 
         Icon {
-            Layout.alignment: Qt.AlignVCenter
             text: root.statusGlyph
             size: Globals.fontPixelSize
             color: root.isPlaying ? Colors.accent : Colors.textFaint
         }
 
-        Text {
+        BarText {
             id: idMediaLabel
 
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
 
             visible: root.trackText !== ""
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.trackText
             color: root.isPlaying ? Colors.accent : Colors.textFaint
-
-            font {
-                family: Globals.fontFamily
-                pixelSize: Globals.fontPixelSize
-                weight: Font.DemiBold
-            }
         }
     }
 }

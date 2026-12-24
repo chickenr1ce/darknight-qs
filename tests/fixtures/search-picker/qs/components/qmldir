@@ -4,3 +4,6 @@ PillButton 1.0 ../../../../../components/PillButton.qml
 PressFeedback 1.0 ../../../../../components/PressFeedback.qml
 PressScale 1.0 ../../../../../components/PressScale.qml
 SearchPickerRow 1.0 ../../../../../components/SearchPickerRow.qml
+ContextMenu 1.0 ../../../../../components/ContextMenu.qml
+WorkspaceWindow 1.0 ../../../../../components/WorkspaceWindow.qml
+AppIcon 1.0 ../../../../../components/AppIcon.qml

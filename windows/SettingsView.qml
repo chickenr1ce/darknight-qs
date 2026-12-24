@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import qs.components
 import qs.config
@@ -17,9 +16,9 @@ ColumnLayout {
     readonly property string query: idSettingsSearch.text.trim()
     readonly property var visibleSections: root.sections.filter(section => root.sectionMatches(section))
     readonly property var currentSection: root.visibleSections.find(section => section.key === root.activeKey) ?? root.visibleSections[0] ?? null
-    readonly property bool hasSection: !(root.currentSection === null)
+    readonly property bool hasSection: root.currentSection !== null
     readonly property string currentKey: root.hasSection ? root.currentSection.key : ""
-    readonly property bool searching: !(root.query === "")
+    readonly property bool searching: root.query !== ""
     readonly property bool titleMatched: root.hasSection && root.searching && SettingsFilter.matches(root.query, root.currentSection.title)
     readonly property string bodyFilter: root.titleMatched ? "" : root.query
     readonly property bool noMatch: root.searching && root.visibleSections.length === 0
@@ -56,8 +55,6 @@ ColumnLayout {
     }
 
     Connections {
-        id: idSettingsTarget
-
         target: SettingsService
 
         function onTargetSectionChanged(): void {
@@ -66,8 +63,6 @@ ColumnLayout {
     }
 
     Connections {
-        id: idSettingsDashboardWatch
-
         target: DashboardService
 
         function onDashboardVisibleChanged(): void {
@@ -77,8 +72,6 @@ ColumnLayout {
     }
 
     Binding {
-        id: idSettingsKeys
-
         target: SettingsService
         property: "sectionKeys"
         value: root.sections.map(section => section.key)
@@ -97,252 +90,135 @@ ColumnLayout {
         if (DashboardService.activeTab !== "settings")
             return;
         Qt.callLater(() => {
-            idSettingsSearch.forceActiveFocus();
-            idSettingsSearch.selectAll();
+            idSettingsSearch.focusInput();
+            idSettingsSearch.input.selectAll();
         });
     }
 
-    Rectangle {
-        id: idSearchField
+    InputField {
+        id: idSettingsSearch
 
         Layout.fillWidth: true
-        Layout.preferredHeight: idSettingsSearch.implicitHeight + 2 * Globals.fieldPadding
 
-        radius: Globals.pillRadius
-        color: Colors.cardSecondary
-        border.width: Globals.hairlineHeight
-        border.color: idSettingsSearch.activeFocus ? Colors.accent : Colors.border
-
-        TextInput {
-            id: idSettingsSearch
-
-            anchors.fill: parent
-            anchors.margins: Globals.fieldPadding
-
-            clip: true
-            color: Colors.text
-            selectByMouse: true
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
-
-            Text {
-                anchors.fill: parent
-
-                verticalAlignment: Text.AlignVCenter
-                visible: idSettingsSearch.text === "" && !idSettingsSearch.activeFocus
-
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                text: qsTr("Search settings…")
-                color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                }
-            }
-        }
+        placeholder: qsTr("Search settings…")
     }
 
     RowLayout {
-        id: idSettingsBody
-
         Layout.fillWidth: true
 
         spacing: Globals.rowSpacing
 
         // The rail scrolls once the section list outgrows the card's tallest
         // height, so a long list cannot push the panel past its max height.
-        Item {
-            id: idSettingsRailSlot
+        ScrollArea {
+            id: idSettingsRailScroll
 
             Layout.preferredWidth: Globals.settingsSidebarWidth
             Layout.minimumWidth: Globals.settingsSidebarWidth
             Layout.maximumWidth: Globals.settingsSidebarWidth
             Layout.fillHeight: true
-            Layout.preferredHeight: Math.min(idSettingsRail.implicitHeight, root.railMaxHeight)
 
-            Flickable {
-                id: idSettingsRailScroll
+            maxHeight: root.railMaxHeight
+            gutter: idSettingsRailScroll.flickable.interactive ? Globals.scrollbarWidth + Globals.scrollbarGutter : 0
 
-                anchors.fill: parent
+            ColumnLayout {
+                width: idSettingsRailScroll.bodyWidth
+                spacing: Globals.listSpacing
 
-                contentWidth: width
-                contentHeight: idSettingsRail.implicitHeight
-                clip: true
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-                Controls.ScrollBar.vertical: ScrollBar { id: idSettingsRailScrollBar }
+                Repeater {
+                    model: root.visibleSections
 
-                function reveal(item: Item): void {
-                    const top = item.y;
-                    const bottom = item.y + item.height;
-                    if (top < contentY)
-                        contentY = top;
-                    else if (bottom > contentY + height)
-                        contentY = bottom - height;
-                }
+                    delegate: NavItem {
+                        id: idSettingsNavItem
 
-                ColumnLayout {
-                    id: idSettingsRail
+                        Layout.fillWidth: true
 
-                    width: idSettingsRailScroll.width
-                        - (idSettingsRailScroll.interactive ? Globals.scrollbarWidth + Globals.scrollbarGutter : 0)
-                    spacing: Globals.listSpacing
+                        required property var modelData
 
-                    Repeater {
-                        id: idSettingsNav
-
-                        model: root.visibleSections
-
-                        delegate: NavItem {
-                            id: idSettingsNavItem
-
-                            Layout.fillWidth: true
-
-                            required property var modelData
-
-                            text: modelData.title
-                            active: root.hasSection && modelData.key === root.currentSection.key
-                            disabled: modelData.comingSoon
-                            onClicked: SettingsService.requestSection(modelData.key)
-                            onActiveChanged: if (idSettingsNavItem.active)
-                                Qt.callLater(() => idSettingsRailScroll.reveal(idSettingsNavItem))
+                        text: idSettingsNavItem.modelData.title
+                        active: idSettingsNavItem.modelData.key === root.currentKey
+                        disabled: idSettingsNavItem.modelData.comingSoon
+                        onClicked: SettingsService.requestSection(idSettingsNavItem.modelData.key)
+                        onActiveChanged: {
+                            if (idSettingsNavItem.active)
+                                Qt.callLater(() => idSettingsRailScroll.reveal(idSettingsNavItem));
                         }
                     }
                 }
-            }
-
-            SmoothWheel {
-                id: idSettingsRailSmoothWheel
-
-                flickable: idSettingsRailScroll
             }
         }
 
         Card {
-            id: idSettingsCard
-
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredWidth: 0
 
-            Text {
+            UiText {
                 id: idSettingsSectionTitle
 
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
                 Layout.bottomMargin: Globals.spacing / 2
 
                 visible: root.hasSection
 
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: root.hasSection ? root.currentSection.title : ""
-                color: Colors.text
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiTitleSize
-                    weight: Font.DemiBold
-                }
+                font.pixelSize: Globals.uiTitleSize
+                font.weight: Font.DemiBold
             }
 
-            Item {
-                id: idSettingsBodySlot
+            ScrollArea {
+                id: idSettingsScroll
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumWidth: 0
-                Layout.preferredHeight: Math.min(idSettingsScroll.contentHeight, Globals.settingsBodyMaxHeight)
 
-                Flickable {
-                    id: idSettingsScroll
+                maxHeight: Globals.settingsBodyMaxHeight
+                gutter: Globals.scrollbarWidth + Globals.scrollbarGutter
 
-                    anchors.fill: parent
+                ColumnLayout {
+                    width: idSettingsScroll.bodyWidth
+                    spacing: Globals.spacing
 
-                    contentWidth: width
-                    contentHeight: idSettingsSectionBody.implicitHeight
-                    clip: true
-                    interactive: contentHeight > height
-                    boundsBehavior: Flickable.StopAtBounds
-                    Controls.ScrollBar.vertical: ScrollBar { id: idSettingsScrollBar }
+                    Repeater {
+                        model: root.sectionTypes
 
-                    ColumnLayout {
-                        id: idSettingsSectionBody
-
-                        width: idSettingsScroll.width - Globals.scrollbarWidth - Globals.scrollbarGutter
-                        spacing: Globals.spacing
-
-                        Repeater {
-                            id: idSectionRepeater
-
-                            model: root.sectionTypes
-
-                            delegate: Loader {
-                                id: idSectionLoader
-
-                                Layout.fillWidth: true
-
-                                required property Component modelData
-
-                                visible: idSectionLoader.item !== null && idSectionLoader.item.key === root.currentKey
-                                sourceComponent: idSectionLoader.modelData
-                                onLoaded: root.addSection(idSectionLoader.item)
-
-                                Binding {
-                                    id: idSectionFilter
-
-                                    target: idSectionLoader.item
-                                    property: "filter"
-                                    value: root.bodyFilter
-                                }
-                            }
-                        }
-
-                        Text {
-                            id: idComingSoonNote
+                        delegate: Loader {
+                            id: idSectionLoader
 
                             Layout.fillWidth: true
 
-                            visible: root.hasSection && root.currentSection.comingSoon
+                            required property Component modelData
 
-                            textFormat: Text.PlainText
-                            text: qsTr("Coming soon")
-                            color: Colors.textSubtle
+                            visible: idSectionLoader.item !== null && idSectionLoader.item.key === root.currentKey
+                            sourceComponent: idSectionLoader.modelData
+                            onLoaded: root.addSection(idSectionLoader.item)
 
-                            font {
-                                family: Globals.uiFontFamily
-                                pixelSize: Globals.uiBodySize
-                            }
-                        }
-
-                        Text {
-                            id: idNoMatchNote
-
-                            Layout.fillWidth: true
-
-                            visible: root.noMatch
-
-                            textFormat: Text.PlainText
-                            text: qsTr("No match")
-                            color: Colors.textSubtle
-
-                            font {
-                                family: Globals.uiFontFamily
-                                pixelSize: Globals.uiBodySize
+                            Binding {
+                                target: idSectionLoader.item
+                                property: "filter"
+                                value: root.bodyFilter
                             }
                         }
                     }
-                }
 
-                SmoothWheel {
-                    id: idSettingsSmoothWheel
+                    UiText {
+                        Layout.fillWidth: true
 
-                    flickable: idSettingsScroll
+                        visible: root.hasSection && root.currentSection.comingSoon
+
+                        text: qsTr("Coming soon")
+                        color: Colors.textSubtle
+                    }
+
+                    UiText {
+                        Layout.fillWidth: true
+
+                        visible: root.noMatch
+
+                        text: qsTr("No match")
+                        color: Colors.textSubtle
+                    }
                 }
             }
         }

@@ -30,8 +30,6 @@ ClippingRectangle {
     Accessible.selected: root.active
 
     Image {
-        id: idTileImage
-
         anchors.fill: parent
         source: root.source
         sourceSize.width: Math.max(1, Math.round(root.implicitWidth)) * 2
@@ -44,8 +42,6 @@ ClippingRectangle {
     }
 
     Rectangle {
-        id: idTileCheckBackdrop
-
         anchors {
             top: parent.top
             right: parent.right
@@ -60,8 +56,6 @@ ClippingRectangle {
         visible: root.active
 
         Icon {
-            id: idTileCheck
-
             anchors.centerIn: parent
 
             text: Icons.check

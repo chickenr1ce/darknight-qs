@@ -34,25 +34,17 @@ const CONFIRM_KEYS = ["Return", "Enter"];
 // rows() is the card's model: hint is the row's position in its context, so the
 // drawn hint and the routed key come from the same number.
 function rows(context) {
-    if (!Object.prototype.hasOwnProperty.call(CONTEXTS, context))
-        return [];
     const only = CONTEXTS[context];
-    const entries = table();
-    const out = [];
-    for (let i = 0; i < entries.length; i++) {
-        const entry = entries[i];
-        if (only.length > 0 && only.indexOf(entry.id) === -1)
-            continue;
-        out.push({
-            id: entry.id,
-            label: entry.label,
-            dangerous: entry.dangerous === true,
-            argv: entry.argv,
-            glyph: entry.glyph,
-            hint: String(out.length + 1)
-        });
-    }
-    return out;
+    if (!Array.isArray(only))
+        return [];
+    return table().filter(entry => only.length === 0 || only.includes(entry.id)).map((entry, i) => ({
+        id: entry.id,
+        label: entry.label,
+        dangerous: entry.dangerous,
+        argv: entry.argv,
+        glyph: entry.glyph,
+        hint: String(i + 1)
+    }));
 }
 
 function confirmKeys() {
@@ -61,23 +53,15 @@ function confirmKeys() {
 
 function route(context, armed, key) {
     if (key === "Escape")
-        return armed === "" ? { kind: "close" } : { kind: "disarm" };
-    if (CONFIRM_KEYS.indexOf(key) !== -1)
-        return armed === "" ? { kind: "none" } : { kind: "confirm" };
-    const entries = rows(context);
-    for (let i = 0; i < entries.length; i++) {
-        if (entries[i].hint === key)
-            return { kind: "arm", id: entries[i].id };
-    }
-    return { kind: "none" };
+        return { kind: armed === "" ? "close" : "disarm" };
+    if (CONFIRM_KEYS.includes(key))
+        return { kind: armed === "" ? "none" : "confirm" };
+    const row = rows(context).find(entry => entry.hint === key);
+    return row ? { kind: "arm", id: row.id } : { kind: "none" };
 }
 
 function header(host, uptime) {
-    const hostName = host || "";
-    const up = uptime || "";
-    if (hostName !== "" && up !== "")
-        return qsTr("%1 · up %2").arg(hostName).arg(up);
-    return hostName !== "" ? hostName : up;
+    return host && uptime ? qsTr("%1 · up %2").arg(host).arg(uptime) : host || uptime || "";
 }
 
 function question(armed) {
@@ -87,27 +71,19 @@ function question(armed) {
 }
 
 function find(id) {
-    const entries = table();
-    for (let i = 0; i < entries.length; i++) {
-        if (entries[i].id === id)
-            return entries[i];
-    }
-    return null;
+    return table().find(entry => entry.id === id);
 }
 
 function label(id) {
-    const entry = find(id);
-    return entry ? entry.label : "";
+    return find(id)?.label ?? "";
 }
 
 function dangerous(id) {
-    const entry = find(id);
-    return entry ? entry.dangerous === true : false;
+    return find(id)?.dangerous ?? false;
 }
 
 function argv(id) {
-    const entry = find(id);
-    return entry ? entry.argv : null;
+    return find(id)?.argv ?? null;
 }
 
 // The armed action is the whole state; the service keeps everything else.
@@ -129,12 +105,8 @@ function press(state, id) {
 // Confirm runs the armed action's argv and disarms. With nothing armed it is
 // inert; an unknown armed id has no argv to run, so it stays armed untouched.
 function confirm(state) {
-    if (state.armed === "")
-        return { state: { armed: "" }, run: null };
     const command = argv(state.armed);
-    if (command === null)
-        return { state: { armed: state.armed }, run: null };
-    return { state: { armed: "" }, run: command };
+    return { state: { armed: command === null ? state.armed : "" }, run: command };
 }
 
 function cancel(state) {

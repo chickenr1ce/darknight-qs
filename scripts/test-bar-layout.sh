@@ -30,7 +30,7 @@ for fn in 'function move(' 'function positions(' 'function dropTarget('; do
     grep -q "$fn" "$LOGIC" \
         || fail "BarLayoutLogic.js does not define $fn"
 done
-for fn in 'function dragX(' 'function shouldCancelRelease(' 'function pressTransition(' 'function pressState(' 'function isRelease('; do
+for fn in 'function dragX(' 'function shouldCancelRelease(' 'function pressTransition('; do
     grep -q "$fn" "$LOGIC" \
         || fail "BarLayoutLogic.js does not define $fn"
 done
@@ -55,8 +55,6 @@ grep -q 'StateFile {' "$SVC" \
     || fail "BarLayoutService does not compose StateFile"
 grep -q 'name: "bar-layout"' "$SVC" \
     || fail "BarLayoutService does not persist to the bar-layout state file"
-grep -q 'createDir: true' "$SVC" \
-    || fail "BarLayoutService does not create its state directory"
 grep -q 'target: "bar"' "$SVC" \
     || fail "BarLayoutService has no bar IPC target"
 for fn in 'function order(' 'function move(' 'function reset('; do
@@ -303,7 +301,7 @@ check('cancel/below-bar', bl.shouldCancelRelease(61, 28, 4), true);
 
 // --- press lifecycle: arm / cancel / release / tray-dismiss ---
 // BarSlot passes the mapped event names in; the policy is here.
-const idle = bl.pressState();
+const idle = { pressed: false, armed: false, trayMenuOpenAtPress: false };
 const event = (state, name, ctx) => bl.pressTransition(state, name, ctx || {});
 const pressed = event(idle, bl.PRESS, {}).state;
 const armed = event(pressed, bl.HOLD).state;
@@ -311,10 +309,6 @@ const trayPressed = event(idle, bl.PRESS, { trayMenuVisible: true }).state;
 const trayArmed = event(trayPressed, bl.HOLD).state;
 const ended = { pressed: false, armed: false, trayMenuOpenAtPress: false };
 
-check('press/idle', idle, ended);
-check('press/is-release',
-      [bl.isRelease(bl.RELEASE), bl.isRelease(bl.PRESS), bl.isRelease(bl.HOLD), bl.isRelease(bl.DRAG_START), bl.isRelease(bl.DRAG_END), bl.isRelease(bl.OTHER)],
-      [true, false, false, false, false, false]);
 check('press/starts-hold', event(idle, bl.PRESS, { trayMenuVisible: true }),
       { state: trayPressed, effects: [bl.EFFECT_START_HOLD] });
 check('press/again-ignored', event(pressed, bl.PRESS, {}), { state: pressed, effects: [] });

@@ -20,8 +20,6 @@ Item {
     visible: false
 
     Instantiator {
-        id: idPowerHintKeys
-
         model: PowerService.actions
 
         delegate: Shortcut {
@@ -34,8 +32,6 @@ Item {
     }
 
     Instantiator {
-        id: idPowerConfirmKeys
-
         model: PowerService.confirmKeys
 
         delegate: Shortcut {

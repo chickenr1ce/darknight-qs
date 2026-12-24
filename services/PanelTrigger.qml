@@ -13,8 +13,6 @@ QtObject {
     property bool active: false
 
     property Connections toggleConnection: Connections {
-        id: idPanelTriggerConnection
-
         target: root.anchor
         function onToggleRequested() {
             if (root.active)

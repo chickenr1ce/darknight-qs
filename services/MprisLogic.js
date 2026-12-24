@@ -1,24 +1,26 @@
 .pragma library
+.import "Json.js" as Json
 
-const BROWSER_TOKENS = ["firefox", "firefox-esr", "waterfox", "floorp", "zen-browser", "chromium", "chrome", "brave", "vivaldi", "opera", "microsoft-edge", "thorium", "ladybird", "epiphany"]
+const BROWSER_TOKENS = ["firefox", "firefox-esr", "waterfox", "floorp", "zen-browser", "chromium", "chrome", "brave", "vivaldi",
+    "opera", "microsoft-edge", "thorium", "ladybird", "epiphany"]
 const BROWSER_EXACT = ["zen"]
 const VOLUME_SYNC_KEYS = ["spotify"]
 const PROXY_BUS_NAMES = ["org.mpris.mediaplayer2.playerctld"]
 
+function text(value) {
+    return String(value || "").toLowerCase().trim();
+}
+
+function withoutInstance(name) {
+    return name.split(".instance")[0];
+}
+
 function playerKey(player) {
-    if (!player)
-        return "";
-    let key = (player.desktopEntry || player.identity || player.dbusName || "").toLowerCase().trim();
-    const instance = key.indexOf(".instance");
-    if (instance !== -1)
-        key = key.slice(0, instance);
-    return key;
+    return withoutInstance(text(player?.desktopEntry || player?.identity || player?.dbusName));
 }
 
 function isProxy(player) {
-    if (!player)
-        return false;
-    return PROXY_BUS_NAMES.indexOf(String(player.dbusName || "").toLowerCase()) !== -1;
+    return PROXY_BUS_NAMES.includes(text(player?.dbusName));
 }
 
 function realPlayers(players) {
@@ -26,136 +28,74 @@ function realPlayers(players) {
 }
 
 function defaultAllowed(key) {
-    for (let i = 0; i < BROWSER_EXACT.length; i++) {
-        if (key === BROWSER_EXACT[i])
-            return false;
-    }
-    for (let i = 0; i < BROWSER_TOKENS.length; i++) {
-        if (key.indexOf(BROWSER_TOKENS[i]) !== -1)
-            return false;
-    }
-    return true;
+    return !BROWSER_EXACT.includes(key) && !BROWSER_TOKENS.some(token => key.includes(token));
 }
 
 function volumeSyncStreamKey(node) {
-    if (!node || !node.isStream)
-        return "";
-    const properties = node.properties || {};
-    const name = properties["application.name"] || properties["application.process.binary"] || node.name || "";
-    const key = String(name).toLowerCase().trim();
-    return VOLUME_SYNC_KEYS.indexOf(key) === -1 ? "" : key;
+    const properties = node?.properties || {};
+    const key = text(properties["application.name"] || properties["application.process.binary"] || node?.name);
+    return node?.isStream && VOLUME_SYNC_KEYS.includes(key) ? key : "";
 }
 
 function playerSyncKeys(player) {
-    if (!player)
-        return [];
-    const bus = String(player.dbusName || "").toLowerCase().replace("org.mpris.mediaplayer2.", "");
-    const instance = bus.indexOf(".instance");
-    const names = [playerKey(player), String(player.identity || "").toLowerCase().trim(), instance === -1 ? bus : bus.slice(0, instance)];
-    return names.filter(name => name !== "");
+    const bus = withoutInstance(text(player?.dbusName).replace("org.mpris.mediaplayer2.", ""));
+    return [playerKey(player), text(player?.identity), bus];
 }
 
 function syncedPlayerFor(node, players) {
     const key = volumeSyncStreamKey(node);
-    if (key === "")
-        return null;
-    const list = realPlayers(players);
-    for (let i = 0; i < list.length; i++) {
-        if (playerSyncKeys(list[i]).indexOf(key) !== -1)
-            return list[i];
-    }
-    return null;
+    return key !== "" && realPlayers(players).find(player => playerSyncKeys(player).includes(key)) || null;
 }
 
 function parseApps(jsonText) {
+    const stored = Json.object(jsonText)?.apps;
     const out = {};
-    let parsed = null;
-    try {
-        parsed = JSON.parse(jsonText);
-    }
-    catch (e)
-    {
+    if (!stored || typeof stored !== "object")
         return out;
-    }
-    if (!parsed || typeof parsed !== "object" || !parsed.apps || typeof parsed.apps !== "object")
-        return out;
-    const stored = parsed.apps;
-    for (const key in stored) {
-        const entry = stored[key];
-        if (!entry || typeof entry !== "object")
-            continue;
-        const item = {};
-        item["label"] = typeof entry.label === "string" && entry.label !== "" ? entry.label : key;
-        item["allowed"] = entry.allowed !== false;
-        out[key.toLowerCase()] = item;
+    for (const [key, entry] of Object.entries(stored)) {
+        if (entry && typeof entry === "object")
+            out[key.toLowerCase()] = {
+                label: typeof entry.label === "string" && entry.label !== "" ? entry.label : key,
+                allowed: entry.allowed !== false
+            };
     }
     return out;
 }
 
 function parsePreferred(jsonText) {
-    let parsed = null;
-    try {
-        parsed = JSON.parse(jsonText);
-    }
-    catch (e)
-    {
-        return "";
-    }
-    if (!parsed || typeof parsed !== "object" || typeof parsed.preferred !== "string")
-        return "";
-    return parsed.preferred.toLowerCase().trim();
+    const preferred = Json.object(jsonText)?.preferred;
+    return typeof preferred === "string" ? text(preferred) : "";
 }
 
+// The current player when it is kept or already preferred, else the preferred
+// one, else the current one, else the first.
 function pickIndex(keys, preferredKey, currentIndex, keepCurrent) {
     const list = keys || [];
-    if (list.length === 0)
-        return 0;
-    const hasCurrent = currentIndex >= 0 && currentIndex < list.length;
-    if (hasCurrent && (keepCurrent || (preferredKey !== "" && list[currentIndex] === preferredKey)))
-        return currentIndex;
-    if (preferredKey !== "") {
-        const preferred = list.indexOf(preferredKey);
-        if (preferred !== -1)
-            return preferred;
-    }
-    return hasCurrent ? currentIndex : 0;
+    const current = currentIndex >= 0 && currentIndex < list.length ? currentIndex : -1;
+    const preferred = preferredKey === "" ? -1 : list.indexOf(preferredKey);
+    if (preferred === -1 || (current !== -1 && (keepCurrent || list[current] === preferredKey)))
+        return Math.max(0, current);
+    return preferred;
 }
 
 function sameApps(a, b) {
     const keys = Object.keys(a);
-    if (keys.length !== Object.keys(b).length)
-        return false;
-    for (let i = 0; i < keys.length; i++) {
-        const key = keys[i];
-        if (!(key in b))
-            return false;
-        if ((a[key].allowed !== false) !== (b[key].allowed !== false))
-            return false;
-        if (a[key].label !== b[key].label)
-            return false;
-    }
-    return true;
+    return keys.length === Object.keys(b).length && keys.every(key => key in b
+        && (a[key].allowed !== false) === (b[key].allowed !== false) && a[key].label === b[key].label);
 }
 
+// Stored entries win; the players `current` adds go after them.
 function mergeApps(stored, current) {
-    for (const key in current) {
-        if (!(key in stored))
-            stored[key] = current[key];
-    }
-    return stored;
+    return Object.assign({}, stored, current, stored);
 }
 
 function formatTime(seconds) {
     const total = Math.max(0, Math.floor(Number(seconds) || 0));
-    const minutes = Math.floor(total / 60);
-    const secs = total % 60;
-    return minutes + ":" + (secs < 10 ? "0" : "") + secs;
+    return Math.floor(total / 60) + ":" + String(total % 60).padStart(2, "0");
 }
 
 function hasProgress(length, lengthSupported) {
-    if (!lengthSupported)
-        return false;
-    return Number.isFinite(length) && length > 0;
+    return Boolean(lengthSupported) && Number.isFinite(length) && length > 0;
 }
 
 function progress(position, length, lengthSupported) {
@@ -165,7 +105,7 @@ function progress(position, length, lengthSupported) {
 }
 
 function seekOffset(ratio, length, position) {
-    if (!Number.isFinite(ratio) || !Number.isFinite(length) || !Number.isFinite(position) || length <= 0)
+    if (![ratio, length, position].every(Number.isFinite) || length <= 0)
         return 0;
     return Math.max(0, Math.min(1, ratio)) * length - position;
 }
@@ -179,31 +119,25 @@ function nextLoopState(current, states) {
 }
 
 function canPlayPause(player) {
-    return Boolean(player) && Boolean(player.canTogglePlaying);
+    return Boolean(player?.canTogglePlaying);
 }
 
 function playPauseMethod(player) {
     if (!canPlayPause(player))
         return "";
-    if (typeof player.togglePlaying === "function")
-        return "togglePlaying";
-    if (typeof player.playPause === "function")
-        return "playPause";
-    return "";
+    return ["togglePlaying", "playPause"].find(name => typeof player[name] === "function") ?? "";
 }
 
 function canNext(player) {
-    return Boolean(player) && Boolean(player.canGoNext);
+    return Boolean(player?.canGoNext);
 }
 
 function canPrevious(player) {
-    return Boolean(player) && Boolean(player.canGoPrevious);
+    return Boolean(player?.canGoPrevious);
 }
 
 function nextShuffle(player) {
-    if (!player || !player.shuffleSupported)
-        return null;
-    return !player.shuffle;
+    return player?.shuffleSupported ? !player.shuffle : null;
 }
 
 function initialSelection() {

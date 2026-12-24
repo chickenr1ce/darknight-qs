@@ -1,15 +1,10 @@
 import QtQuick
+import qs.components
 import qs.config
 
-Text {
+UiText {
     id: root
 
-    textFormat: Text.PlainText
     wrapMode: Text.WordWrap
     color: Colors.textSubtle
-
-    font {
-        family: Globals.uiFontFamily
-        pixelSize: Globals.uiBodySize
-    }
 }

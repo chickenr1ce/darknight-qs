@@ -14,17 +14,18 @@ ColumnLayout {
     id: root
 
     property QtObject network: null
+    readonly property string name: root.network?.name ?? ""
     property bool expanded: false
     property bool keyboardSelected: false
     property real actionWidth: 0
     property bool forgetArmed: false
 
-    readonly property bool isConnected: Boolean(root.network && root.network.connected)
+    readonly property bool isConnected: root.network?.connected ?? false
     // "none", "password" or "enterprise": decided by WifiService.promptFor.
     readonly property string prompt: root.network ? WifiService.promptFor(root.network) : "none"
     readonly property bool needsPassword: root.prompt === "password"
     readonly property bool enterprise: root.prompt === "enterprise"
-    readonly property string failure: root.network && WifiService.failedName === root.network.name ? WifiService.failureText : ""
+    readonly property string failure: root.network && WifiService.failedName === root.name ? WifiService.failureText : ""
 
     signal connectRequested()
     signal submitPassword(string psk)
@@ -59,16 +60,11 @@ ColumnLayout {
     }
 
     RowLayout {
-        id: idMainRow
-
         Layout.fillWidth: true
         spacing: Globals.rowSpacing
 
         Icon {
-            id: idSignalGlyph
-
             Layout.preferredWidth: Globals.uiIconSize
-            Layout.alignment: Qt.AlignVCenter
 
             horizontalAlignment: Text.AlignLeft
             text: Icons.wifiStrength4
@@ -77,41 +73,25 @@ ColumnLayout {
         }
 
         ColumnLayout {
-            id: idLabels
-
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
             Layout.topMargin: Globals.listRowVPadding
             Layout.bottomMargin: Globals.listRowVPadding
 
             spacing: 0
 
-            Text {
-                id: idNetworkName
-
+            UiText {
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
 
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
-                text: root.network ? root.network.name : ""
+                text: root.name
                 color: root.keyboardSelected ? Colors.accent : Colors.text
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                    weight: Font.Medium
-                }
+                font.weight: Font.Medium
             }
 
-            Text {
-                id: idNetworkStatus
-
+            UiText {
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
 
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: {
                     if (root.failure !== "")
@@ -123,38 +103,28 @@ ColumnLayout {
                     return qsTr("%1 · %2%").arg(WifiService.securityLabel(root.network)).arg(WifiService.signalPercent(root.network));
                 }
                 color: root.failure !== "" ? Colors.danger : (root.isConnected ? Colors.accent : Colors.textSubtle)
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiCaptionSize
-                    features: ({ "tnum": 1 })
-                }
+                font.pixelSize: Globals.uiCaptionSize
+                font.features: ({ "tnum": 1 })
             }
         }
 
         PillButton {
-            id: idForget
-
-            Layout.alignment: Qt.AlignVCenter
-            visible: Boolean(root.network && root.network.known)
+            visible: root.network?.known ?? false
 
             text: root.forgetArmed ? qsTr("Confirm") : qsTr("Forget")
             accessibleName: root.forgetArmed
-                ? qsTr("Confirm forget %1").arg(root.network ? root.network.name : "")
-                : qsTr("Forget %1").arg(root.network ? root.network.name : "")
+                ? qsTr("Confirm forget %1").arg(root.name)
+                : qsTr("Forget %1").arg(root.name)
             onClicked: root.forgetClicked()
         }
 
         PillButton {
-            id: idNetworkAction
-
-            Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: root.actionWidth > 0 ? root.actionWidth : implicitWidth
 
             highlighted: root.isConnected
             disabled: root.enterprise
             text: root.isConnected ? qsTr("Disconnect") : (root.expanded ? qsTr("Cancel") : qsTr("Connect"))
-            accessibleName: qsTr("%1 %2").arg(text).arg(root.network ? root.network.name : "")
+            accessibleName: qsTr("%1 %2").arg(text).arg(root.name)
             onClicked: {
                 if (root.isConnected)
                     WifiService.disconnect();
@@ -169,18 +139,13 @@ ColumnLayout {
     // Password entry: the only place the PSK exists. It leaves through
     // submitPassword and is cleared straight after.
     RowLayout {
-        id: idPasswordRow
-
         Layout.fillWidth: true
         Layout.bottomMargin: Globals.listRowVPadding
         visible: root.expanded && root.needsPassword
         spacing: Globals.rowSpacing
 
         Rectangle {
-            id: idPasswordField
-
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
             implicitHeight: idPassword.implicitHeight + 2 * Globals.listRowVPadding
             radius: Globals.pillRadius
             color: Colors.cardSecondary
@@ -211,7 +176,7 @@ ColumnLayout {
                     pixelSize: Globals.uiBodySize
                 }
 
-                Accessible.name: qsTr("Password for %1").arg(root.network ? root.network.name : "")
+                Accessible.name: qsTr("Password for %1").arg(root.name)
 
                 onAccepted: {
                     const psk = idPassword.text;
@@ -244,12 +209,9 @@ ColumnLayout {
         }
 
         PillButton {
-            id: idJoin
-
-            Layout.alignment: Qt.AlignVCenter
             highlighted: true
             text: qsTr("Join")
-            accessibleName: qsTr("Join %1").arg(root.network ? root.network.name : "")
+            accessibleName: qsTr("Join %1").arg(root.name)
             onClicked: idPassword.accepted()
         }
     }

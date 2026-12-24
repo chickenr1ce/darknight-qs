@@ -1,8 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import Quickshell
 import qs.components
 import qs.config
 import qs.services
@@ -17,10 +17,8 @@ PanelShell {
     geometryName: "center.panel"
 
     function toggleGroup(appName: string) {
-        const expanding = root.expandedGroups[appName] !== true;
-        const next = Object.assign({}, root.expandedGroups);
-        next[appName] = next[appName] !== true;
-        root.expandedGroups = next;
+        const expanding = !root.expandedGroups[appName];
+        root.expandedGroups = Object.assign({}, root.expandedGroups, { [appName]: expanding });
         if (expanding) {
             root.pendingScrollApp = appName;
             idExpandScrollTimer.restart();
@@ -35,20 +33,20 @@ PanelShell {
         if (index < 0)
             return;
         const delegate = idGroupsRepeater.itemAt(index);
-        const viewHeight = idGroupsFlickable.height;
+        const viewHeight = idGroupsScroll.flickable.height;
         if (!delegate || !(viewHeight > 0))
             return;
         // qmllint disable missing-property
         const finalHeight = delegate.expandedTargetHeight;
         const bottom = delegate.y + finalHeight;
-        const finalContent = idGroupsFlickable.contentHeight - delegate.height + finalHeight;
+        const finalContent = idGroupsScroll.flickable.contentHeight - delegate.height + finalHeight;
         const maxY = Math.max(0, finalContent - viewHeight);
-        let destination = idGroupsFlickable.contentY;
+        let destination = idGroupsScroll.flickable.contentY;
         if (bottom > destination + viewHeight)
             destination = bottom - viewHeight;
         if (delegate.y < destination)
             destination = delegate.y;
-        idGroupsSmoothWheel.stop();
+        idGroupsScroll.wheel.stop();
         idScrollAnimator.to = Math.max(0, Math.min(destination, maxY));
         idScrollAnimator.restart();
     }
@@ -64,10 +62,6 @@ PanelShell {
         showBadge: true
 
         PillButton {
-            id: idDndButton
-
-            Layout.alignment: Qt.AlignVCenter
-
             quiet: true
             text: qsTr("DND")
             highlighted: NotificationServer.dndEnabled
@@ -75,10 +69,6 @@ PanelShell {
         }
 
         PillButton {
-            id: idClearAllButton
-
-            Layout.alignment: Qt.AlignVCenter
-
             quiet: true
             disabled: NotificationServer.unreadCount === 0
             text: qsTr("Clear All")
@@ -86,9 +76,7 @@ PanelShell {
         }
     }
 
-    Text {
-        id: idEmptyState
-
+    UiText {
         Layout.fillWidth: true
         Layout.preferredHeight: 60
 
@@ -96,14 +84,8 @@ PanelShell {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
 
-        textFormat: Text.PlainText
         text: qsTr("No notifications")
         color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiBodySize
-        }
     }
 
     Timer {
@@ -117,63 +99,49 @@ PanelShell {
     NumberAnimation {
         id: idScrollAnimator
 
-        target: idGroupsFlickable
+        target: idGroupsScroll.flickable
         property: "contentY"
         duration: Globals.reducedMotion ? 0 : Globals.centerOpenMs
         easing.type: Easing.OutCubic
     }
 
-    Item {
-        id: idGroupsSlot
+    ScrollArea {
+        id: idGroupsScroll
 
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.preferredHeight: Math.min(idGroupsColumn.implicitHeight, root.groupsScrollMax)
         Layout.maximumHeight: root.groupsScrollMax
 
         visible: NotificationServer.notifications.count > 0
+        maxHeight: root.groupsScrollMax
+        onWheelStarted: idScrollAnimator.stop()
 
-        Flickable {
-            id: idGroupsFlickable
+        Column {
+            id: idGroupsColumn
 
-            anchors.fill: parent
+            width: idGroupsScroll.bodyWidth
 
-            contentWidth: width
-            contentHeight: idGroupsColumn.implicitHeight
-            clip: true
-            interactive: contentHeight > height
-            boundsBehavior: Flickable.StopAtBounds
-            Controls.ScrollBar.vertical: ScrollBar { id: idGroupsScrollBar }
+            spacing: Globals.rowSpacing
 
-            Column {
-                id: idGroupsColumn
+            Repeater {
+                id: idGroupsRepeater
 
-                width: idGroupsFlickable.width - Globals.scrollbarWidth
+                // Matched by app, so a dismissal updates its group instead of
+                // rebuilding every row, which would make the scroll bar jump.
+                model: ScriptModel {
+                    values: NotificationServer.groups
+                    objectProp: "appName"
+                }
 
-                spacing: Globals.rowSpacing
+                delegate: NotificationGroup {
+                    required property var modelData
 
-                Repeater {
-                    id: idGroupsRepeater
-
-                    model: NotificationServer.groups
-
-                    delegate: NotificationGroup {
-                        required property var modelData
-
-                        appName: modelData.appName
-                        notifications: modelData.notifications
-                        expanded: root.expandedGroups[modelData.appName] === true
-                        onToggleRequested: root.toggleGroup(modelData.appName)
-                    }
+                    appName: modelData.appName
+                    notifications: modelData.notifications
+                    expanded: root.expandedGroups[modelData.appName] === true
+                    onToggleRequested: root.toggleGroup(modelData.appName)
                 }
             }
-        }
-
-        SmoothWheel {
-            id: idGroupsSmoothWheel
-
-            flickable: idGroupsFlickable
-            onWheelStarted: idScrollAnimator.stop()
         }
     }
 }

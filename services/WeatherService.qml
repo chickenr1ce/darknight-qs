@@ -20,7 +20,7 @@ Singleton {
     property string searchQuery: ""
     property var locationResults: []
     property bool locationSearched: false
-    readonly property bool searchBusy: idGeocodeRun.running
+    readonly property bool searchBusy: idGeocodeRun.busy
 
     property real temperatureC: 0
     property int weatherCode: -1
@@ -30,67 +30,40 @@ Singleton {
     property double fetchedAtMs: 0
     property bool lastPollFailed: false
     property bool locationPollIssued: false
-    property date now: new Date()
-
     readonly property bool hasData: root.fetchedAtMs > 0
-    readonly property bool stale: root.isStale(root.now.getTime(), root.fetchedAtMs, root.lastPollFailed)
-    readonly property string tempText: root.hasData ? root.formatTemp(root.temperatureC) : ""
-    readonly property string precipText: root.hasData ? root.formatPrecip(root.precipProb) : ""
-    readonly property string highText: root.hasData ? root.formatTemp(root.highC) : ""
-    readonly property string lowText: root.hasData ? root.formatTemp(root.lowC) : ""
-    readonly property string glyph: root.glyphFor(root.hasData ? root.weatherCode : -1)
+    readonly property bool stale: WeatherLogic.isStale(idClock.date.getTime(), root.fetchedAtMs, root.lastPollFailed, root.staleAfterMs)
+    readonly property string tempText: root.hasData ? WeatherLogic.formatTemp(root.temperatureC) : ""
+    readonly property string precipText: root.hasData ? WeatherLogic.formatPrecip(root.precipProb) : ""
+    readonly property string highText: root.hasData ? WeatherLogic.formatTemp(root.highC) : ""
+    readonly property string lowText: root.hasData ? WeatherLogic.formatTemp(root.lowC) : ""
+    readonly property string glyph: Icons[WeatherLogic.glyphKeyFor(root.hasData ? root.weatherCode : -1)]
 
     Timer {
-        id: idWeatherTimer
-
         interval: root.pollMs
         running: true
         repeat: true
-        onTriggered: root.repoll()
+        onTriggered: root.refresh()
     }
 
-    Timer {
-        id: idNowTimer
+    SystemClock {
+        id: idClock
 
-        interval: 60000
-        running: true
-        repeat: true
-        onTriggered: root.now = new Date()
+        precision: SystemClock.Minutes
     }
 
-    Process {
-        id: idWeatherProcess
-
-        command: ["curl", "-sS", "--max-time", "10", root.requestUrl()]
-        stdout: idWeatherCollector
-        stderr: idWeatherErrorCollector
-        onExited: code => {
-            if (code === 0)
-                root.applyPayload(idWeatherCollector.text);
-            else {
-                root.lastPollFailed = true;
-                console.warn("weather fetch failed with exit " + code + ": " + idWeatherErrorCollector.text.trim());
-            }
-            idWeatherRun.finished(code === 0);
-        }
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idWeatherRun
 
-        process: idWeatherProcess
-
-        starter: () => {
-            idWeatherProcess.running = true;
+        command: root.fetchCommand("https://api.open-meteo.com/v1/forecast?latitude=" + root.latitude + "&longitude=" + root.longitude
+            + "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1")
+        onDone: ok => {
+            if (ok)
+                root.applyPayload(idWeatherRun.text);
+            else {
+                root.lastPollFailed = true;
+                console.warn("weather fetch failed: " + idWeatherRun.errorText);
+            }
         }
-    }
-
-    StdioCollector {
-        id: idWeatherCollector
-    }
-
-    StdioCollector {
-        id: idWeatherErrorCollector
     }
 
     StateFile {
@@ -101,44 +74,24 @@ Singleton {
         onParsed: text => root.applyCache(text)
     }
 
-    Process {
-        id: idGeocodeProcess
-
-        command: ["curl", "-sS", "--max-time", "10", root.geocodeUrl(root.searchQuery)]
-        stdout: idGeocodeCollector
-        stderr: idGeocodeErrorCollector
-        onExited: code => {
-            if (code === 0)
-                root.applyLocations(idGeocodeCollector.text);
-            else
-                console.warn("weather geocode failed with exit " + code + ": " + idGeocodeErrorCollector.text.trim());
-            idGeocodeRun.finished(code === 0);
-        }
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idGeocodeRun
 
-        process: idGeocodeProcess
-
-        starter: () => {
-            idGeocodeProcess.running = true;
+        command: root.fetchCommand("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(root.searchQuery) + "&count=5&language=en&format=json")
+        onDone: ok => {
+            if (ok) {
+                root.locationResults = WeatherLogic.parseLocations(idGeocodeRun.text);
+                root.locationSearched = true;
+            } else {
+                console.warn("weather geocode failed: " + idGeocodeRun.errorText);
+            }
         }
-    }
-
-    StdioCollector {
-        id: idGeocodeCollector
-    }
-
-    StdioCollector {
-        id: idGeocodeErrorCollector
     }
 
     StateFile {
         id: idLocationState
 
         name: "weather-location"
-        createDir: true
         onParsed: text => root.applyLocation(text)
         onLoadedChanged: {
             if (idLocationState.loaded)
@@ -146,11 +99,11 @@ Singleton {
         }
     }
 
-    function refresh(): void {
-        root.repoll()
+    function fetchCommand(url: string): var {
+        return ["curl", "-sS", "--max-time", "10", url];
     }
 
-    function repoll(): void {
+    function refresh(): void {
         idWeatherRun.request();
     }
 
@@ -159,74 +112,48 @@ Singleton {
     // asks WeatherLogic whether it still owns the boot fetch.
     function bootPoll(): void {
         if (WeatherLogic.shouldBootPoll(root.locationPollIssued))
-            root.repoll();
-    }
-
-    function requestUrl(): string {
-        return "https://api.open-meteo.com/v1/forecast?latitude=" + root.latitude + "&longitude=" + root.longitude + "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1";
+            root.refresh();
     }
 
     function applyPayload(text: string): void {
-        const parsed = root.parseWeather(text);
+        const parsed = WeatherLogic.parseWeather(text);
         if (parsed === null) {
             root.lastPollFailed = true;
             return;
         }
-        root.temperatureC = parsed.temperatureC;
-        root.weatherCode = parsed.weatherCode;
-        root.precipProb = parsed.precipProb;
-        root.highC = parsed.highC;
-        root.lowC = parsed.lowC;
+        root.showReading(parsed);
         root.fetchedAtMs = Date.now();
         root.lastPollFailed = false;
         root.saveCache();
     }
 
+    function showReading(reading): void {
+        root.temperatureC = reading.temperatureC;
+        root.weatherCode = reading.weatherCode;
+        root.precipProb = reading.precipProb;
+        root.highC = reading.highC;
+        root.lowC = reading.lowC;
+    }
+
     function applyCache(text: string): void {
-        let parsed = null;
-        try
-        {
-            parsed = JSON.parse(text);
-        }
-        catch (e)
-        {
+        const reading = WeatherLogic.parseCache(text, root.latitude, root.longitude);
+        if (reading === null)
             return;
-        }
-        if (!parsed || typeof parsed !== "object")
-            return;
-        const fetched = Number(parsed.fetchedAtMs);
-        const temperatureC = Number(parsed.temperatureC);
-        const weatherCode = Math.round(Number(parsed.weatherCode));
-        if (!(fetched > 0) || isNaN(temperatureC) || isNaN(weatherCode))
-            return;
-        if (!(Number(parsed.latitude) === root.latitude && Number(parsed.longitude) === root.longitude))
-            return;
-        root.temperatureC = temperatureC;
-        root.weatherCode = weatherCode;
-        const precip = Number(parsed.precipProb);
-        root.precipProb = isNaN(precip) ? -1 : precip;
-        const high = Number(parsed.highC);
-        root.highC = isNaN(high) ? temperatureC : high;
-        const low = Number(parsed.lowC);
-        root.lowC = isNaN(low) ? temperatureC : low;
-        root.fetchedAtMs = fetched;
+        root.showReading(reading);
+        root.fetchedAtMs = reading.fetchedAtMs;
     }
 
     function saveCache(): void {
-        const payload = {};
-        payload["fetchedAtMs"] = root.fetchedAtMs;
-        payload["latitude"] = root.latitude;
-        payload["longitude"] = root.longitude;
-        payload["temperatureC"] = root.temperatureC;
-        payload["weatherCode"] = root.weatherCode;
-        payload["precipProb"] = root.precipProb;
-        payload["highC"] = root.highC;
-        payload["lowC"] = root.lowC;
-        idWeatherState.saveJson(payload);
-    }
-
-    function geocodeUrl(query: string): string {
-        return "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(query) + "&count=5&language=en&format=json";
+        idWeatherState.saveJson({
+            fetchedAtMs: root.fetchedAtMs,
+            latitude: root.latitude,
+            longitude: root.longitude,
+            temperatureC: root.temperatureC,
+            weatherCode: root.weatherCode,
+            precipProb: root.precipProb,
+            highC: root.highC,
+            lowC: root.lowC
+        });
     }
 
     function searchLocations(query: string): void {
@@ -234,86 +161,33 @@ Singleton {
         if (q === "")
             return;
         root.searchQuery = q;
-        Qt.callLater(root.repollGeocode);
-    }
-
-    function repollGeocode(): void {
         idGeocodeRun.request();
     }
 
-    function applyLocations(text: string): void {
-        root.locationResults = root.parseLocations(text);
-        root.locationSearched = true;
-    }
-
-    function parseLocations(text: string): var {
-        return WeatherLogic.parseLocations(text);
-    }
-
     function selectLocation(index: int): void {
-        if (index < 0 || index >= root.locationResults.length)
-            return;
         const entry = root.locationResults[index];
         if (!entry)
             return;
-        root.locationName = entry.name;
-        root.latitude = entry.latitude;
-        root.longitude = entry.longitude;
+        root.moveTo(entry);
         root.locationResults = [];
         root.locationSearched = false;
-        root.saveLocation();
-        root.repoll();
+        idLocationState.saveJson({ name: root.locationName, latitude: root.latitude, longitude: root.longitude });
     }
 
     function applyLocation(text: string): void {
-        let parsed = null;
-        try
-        {
-            parsed = JSON.parse(text);
-        }
-        catch (e)
-        {
+        const saved = WeatherLogic.parseLocation(text);
+        if (saved === null)
             return;
-        }
-        if (!WeatherLogic.isValidLocation(parsed))
+        if (saved.name === root.locationName && saved.latitude === root.latitude && saved.longitude === root.longitude)
             return;
-        const name = String(parsed.name || "").trim();
-        const latitude = Number(parsed.latitude);
-        const longitude = Number(parsed.longitude);
-        if (name === root.locationName && latitude === root.latitude && longitude === root.longitude)
-            return;
-        root.locationName = name;
-        root.latitude = latitude;
-        root.longitude = longitude;
         root.locationPollIssued = true;
-        root.repoll();
+        root.moveTo(saved);
     }
 
-    function saveLocation(): void {
-        const payload = {};
-        payload["name"] = root.locationName;
-        payload["latitude"] = root.latitude;
-        payload["longitude"] = root.longitude;
-        idLocationState.saveJson(payload);
-    }
-
-    function parseWeather(text: string): var {
-        return WeatherLogic.parseWeather(text);
-    }
-
-    function formatTemp(celsius: real): string {
-        return WeatherLogic.formatTemp(celsius);
-    }
-
-    function formatPrecip(percent: real): string {
-        return WeatherLogic.formatPrecip(percent);
-    }
-
-    function glyphFor(code: int): string {
-        return Icons[WeatherLogic.glyphKeyFor(code)];
-    }
-
-    function isStale(nowMs: double, fetchedAtMs: double, failed: bool): bool {
-        return WeatherLogic.isStale(nowMs, fetchedAtMs, failed, root.staleAfterMs);
+    function moveTo(location): void {
+        root.locationName = location.name;
+        root.latitude = location.latitude;
+        root.longitude = location.longitude;
+        root.refresh();
     }
 }

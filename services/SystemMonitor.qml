@@ -39,86 +39,55 @@ Singleton {
 
     signal sampled()
 
-    FileView {
-        id: idCpuStatFile
+    component SampleFile: FileView {
+        id: idFile
 
-        path: "/proc/stat"
+        required property var apply
+
         printErrors: false
-        onLoaded: {
-            const text = idCpuStatFile.text();
-            root.applyThreadSamples(SystemLogic.parseThreadSamples(text));
-            root.applyCpuSample(root.parseCpuSample(text));
+        onLoaded: idFile.apply(idFile.text())
+    }
+
+    readonly property list<QtObject> sampleFiles: [
+        SampleFile {
+            path: "/proc/stat"
+            apply: text => {
+                root.applyThreadSamples(SystemLogic.parseThreadSamples(text));
+                root.applyCpuSample(SystemLogic.parseCpuSample(text));
+            }
+        },
+        SampleFile {
+            path: "/proc/diskstats"
+            apply: text => root.applyDiskSample(SystemLogic.parseDiskSample(text))
+        },
+        SampleFile {
+            path: "/proc/meminfo"
+            apply: text => root.applyRamSample(text)
+        },
+        SampleFile {
+            path: "/proc/net/dev"
+            apply: text => root.applyNetSample(SystemLogic.parseNetSample(text))
+        },
+        SampleFile {
+            path: root.gpuBusyPath
+            apply: text => root.gpuUsagePercent = SystemLogic.parsePercent(text)
+        },
+        SampleFile {
+            path: root.cpuTempPath
+            apply: text => root.cpuTempC = SystemLogic.parseTemp(text)
+        },
+        SampleFile {
+            path: root.gpuTempPath
+            apply: text => root.gpuTempC = SystemLogic.parseTemp(text)
         }
-    }
-
-    FileView {
-        id: idDiskStatsFile
-
-        path: "/proc/diskstats"
-        printErrors: false
-        onLoaded: root.applyDiskSample(SystemLogic.parseDiskSample(idDiskStatsFile.text()))
-    }
-
-    FileView {
-        id: idRamInfoFile
-
-        path: "/proc/meminfo"
-        printErrors: false
-        onLoaded: root.applyRamSample(idRamInfoFile.text())
-    }
-
-    FileView {
-        id: idGpuBusyFile
-
-        path: root.gpuBusyPath
-        printErrors: false
-        onLoaded: root.gpuUsagePercent = root.parsePercent(idGpuBusyFile.text())
-    }
-
-    FileView {
-        id: idNetDevFile
-
-        path: "/proc/net/dev"
-        printErrors: false
-        onLoaded: root.applyNetSample(root.parseNetSample(idNetDevFile.text()))
-    }
-
-    FileView {
-        id: idCpuTempFile
-
-        path: root.cpuTempPath
-        printErrors: false
-        onLoaded: root.cpuTempC = root.parseTemp(idCpuTempFile.text())
-    }
-
-    FileView {
-        id: idGpuTempFile
-
-        path: root.gpuTempPath
-        printErrors: false
-        onLoaded: root.gpuTempC = root.parseTemp(idGpuTempFile.text())
-    }
+    ]
 
     Timer {
-        id: idMonitorTimer
-
         interval: root.pollMs
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: {
-            idCpuStatFile.reload();
-            idDiskStatsFile.reload();
-            idRamInfoFile.reload();
-            idGpuBusyFile.reload();
-            idNetDevFile.reload();
-            idCpuTempFile.reload();
-            idGpuTempFile.reload();
-        }
-    }
-
-    function parseCpuSample(text: string): var {
-        return SystemLogic.parseCpuSample(text);
+        onTriggered: root.sampleFiles.forEach(file => file.reload())
     }
 
     function applyCpuSample(sample): void {
@@ -152,31 +121,11 @@ Singleton {
         root.previousDiskWritten = sample.written;
     }
 
-    function parseRamPercent(text: string): real {
-        return SystemLogic.parseRamPercent(text);
-    }
-
-    function parseRamSample(text: string): var {
-        return SystemLogic.parseRamSample(text);
-    }
-
     function applyRamSample(text: string): void {
-        const sample = root.parseRamSample(text);
+        const sample = SystemLogic.parseRamSample(text);
         root.ramUsedBytes = sample.usedBytes;
         root.ramTotalBytes = sample.totalBytes;
-        root.ramUsagePercent = root.parseRamPercent(text);
-    }
-
-    function parseTemp(text: string): real {
-        return SystemLogic.parseTemp(text);
-    }
-
-    function parsePercent(text: string): real {
-        return SystemLogic.parsePercent(text);
-    }
-
-    function parseNetSample(text: string): var {
-        return SystemLogic.parseNetSample(text);
+        root.ramUsagePercent = SystemLogic.parseRamPercent(text);
     }
 
     function applyNetSample(sample): void {

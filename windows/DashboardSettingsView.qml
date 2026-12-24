@@ -20,8 +20,6 @@ SettingsSection {
     }
 
     SettingsSliderRow {
-        id: idJunctionRadiusRow
-
         Layout.fillWidth: true
 
         visible: idSeamSearch.shown

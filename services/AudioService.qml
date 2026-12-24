@@ -11,94 +11,33 @@ import "AudioLogic.js" as AudioLogic
 import "MprisLogic.js" as MprisLogic
 import "StateParsers.js" as StateParsers
 
-Singleton {
+PanelService {
     id: root
 
     readonly property PwNode defaultSink: Pipewire.defaultAudioSink
 
     readonly property PwNode defaultSource: Pipewire.defaultAudioSource
 
-    readonly property PanelState panelState: idPanelState
-
-    readonly property BarAnchor barAnchor: idBarAnchor
-
     property var hiddenKeys: []
     property var orderKeys: []
     property bool osdEnabled: true
 
-    readonly property var pipewireNodes: Pipewire.nodes && Pipewire.nodes.values ? Pipewire.nodes.values : []
+    readonly property var pipewireNodes: Pipewire.nodes?.values ?? []
 
-    readonly property var mprisPlayers: Mpris.players && Mpris.players.values ? Mpris.players.values : []
+    readonly property var mprisPlayers: Mpris.players?.values ?? []
 
-    readonly property var sinkNodes: root.orderedNodes(root.discoveredSinkNodes, root.orderKeys)
+    readonly property var sinkNodes: AudioLogic.orderedNodes(root.discoveredSinkNodes, root.orderKeys)
 
-    readonly property var sourceNodes: root.orderedNodes(root.discoveredSourceNodes, [])
+    readonly property var sourceNodes: AudioLogic.orderedNodes(root.discoveredSourceNodes, [])
 
-    readonly property var sinks: {
-        const out = [];
-        const nodes = root.sinkNodes;
-        for (let i = 0; i < nodes.length; i++) {
-            const node = nodes[i];
-            const key = root.keyFor(node);
-            if (root.hiddenKeys.indexOf(key) !== -1)
-                continue;
-            out.push({
-                node: node,
-                key: key,
-                label: root.rawLabelFor(node),
-                isDefault: root.isDefaultNode(node)
-            });
-        }
-        return out;
-    }
+    readonly property var sinks: root.sinkNodes
+        .filter(node => !root.hiddenKeys.includes(root.keyFor(node)))
+        .map(node => root.entryFor(node, root.isDefaultNode(node)))
+    readonly property var sources: root.sourceNodes.map(node => root.entryFor(node, root.isDefaultSourceNode(node)))
 
-    readonly property var discoveredSinkNodes: {
-        const nodes = root.pipewireNodes;
-        const out = [];
-        for (let i = 0; i < nodes.length; i++) {
-            root.retainNodeState(nodes[i]);
-            if (root.isSinkNode(nodes[i]))
-                out.push(nodes[i]);
-        }
-        return out;
-    }
-
-    readonly property var discoveredSourceNodes: {
-        const nodes = root.pipewireNodes;
-        const out = [];
-        for (let i = 0; i < nodes.length; i++) {
-            root.retainNodeState(nodes[i]);
-            if (root.isSourceNode(nodes[i]))
-                out.push(nodes[i]);
-        }
-        return out;
-    }
-
-    readonly property var sources: {
-        const out = [];
-        const nodes = root.sourceNodes;
-        for (let i = 0; i < nodes.length; i++) {
-            const node = nodes[i];
-            out.push({
-                node: node,
-                key: root.keyFor(node),
-                label: root.rawLabelFor(node),
-                isDefault: root.isDefaultSourceNode(node)
-            });
-        }
-        return out;
-    }
-
-    readonly property var appStreams: {
-        const nodes = root.pipewireNodes;
-        const out = [];
-        for (let i = 0; i < nodes.length; i++) {
-            root.retainNodeState(nodes[i]);
-            if (root.isAppStream(nodes[i]))
-                out.push(nodes[i]);
-        }
-        return root.sortStreams(out);
-    }
+    readonly property var discoveredSinkNodes: root.discover(AudioLogic.isSinkNode)
+    readonly property var discoveredSourceNodes: root.discover(AudioLogic.isSourceNode)
+    readonly property var appStreams: AudioLogic.sortStreams(root.discover(AudioLogic.isAppStream))
 
     onHiddenKeysChanged: root.persist()
     onOrderKeysChanged: root.persist()
@@ -108,7 +47,6 @@ Singleton {
         id: idAudioState
 
         name: "audio-outputs"
-        createDir: true
         onParsed: text => root.applySettings(text)
     }
 
@@ -119,57 +57,27 @@ Singleton {
         objects: root.pipewireNodes
     }
 
-    CoalescedRun {
-        id: idAudioDefaultSinkRun
-
-        process: idAudioDefaultSinkProcess
-
-        starter: nodeId => {
-            idAudioDefaultSinkProcess.command = ["wpctl", "set-default", String(nodeId)];
-            idAudioDefaultSinkProcess.running = true;
-        }
+    component DefaultNodeRun: QueuedProcess {
+        prepare: nodeId => ["wpctl", "set-default", String(nodeId)]
     }
 
-    Process {
-        id: idAudioDefaultSinkProcess
-
-        onExited: code => idAudioDefaultSinkRun.finished(code === 0)
+    DefaultNodeRun {
+        id: idDefaultSinkRun
     }
 
-    CoalescedRun {
-        id: idAudioDefaultSourceRun
-
-        process: idAudioDefaultSourceProcess
-
-        starter: nodeId => {
-            idAudioDefaultSourceProcess.command = ["wpctl", "set-default", String(nodeId)];
-            idAudioDefaultSourceProcess.running = true;
-        }
-    }
-
-    Process {
-        id: idAudioDefaultSourceProcess
-
-        onExited: code => idAudioDefaultSourceRun.finished(code === 0)
-    }
-
-    PanelState {
-        id: idPanelState
-    }
-
-    BarAnchor {
-        id: idBarAnchor
+    DefaultNodeRun {
+        id: idDefaultSourceRun
     }
 
     IpcHandler {
         target: "audio"
 
         function toggle(): string {
-            return idBarAnchor.requestToggle() ? "ok" : "error: audio module is hidden";
+            return root.togglePanel("audio");
         }
 
-        function close(): void {
-            idPanelState.closeFromOutside();
+        function close(): string {
+            return root.closePanel();
         }
     }
 
@@ -206,19 +114,16 @@ Singleton {
     // alone records no dependency on that node. Reading both here, for every
     // node, subscribes each discovery binding (the JS engine captures these
     // reads into its caller) to the state that can change a node's class.
-    function retainNodeState(node): void {
-        if (!node)
-            return;
-        void node.properties;
-        void node.ready;
+    function discover(isWanted): var {
+        return root.pipewireNodes.filter(node => {
+            void node?.properties;
+            void node?.ready;
+            return isWanted(node);
+        });
     }
 
-    function isSinkNode(node): bool {
-        return AudioLogic.isSinkNode(node);
-    }
-
-    function isSourceNode(node): bool {
-        return AudioLogic.isSourceNode(node);
+    function entryFor(node, isDefault: bool): var {
+        return { node: node, key: root.keyFor(node), label: root.rawLabelFor(node), isDefault: isDefault };
     }
 
     function keyFor(node): string {
@@ -233,10 +138,6 @@ Singleton {
         return AudioLogic.appName(node);
     }
 
-    function isAppStream(node): bool {
-        return AudioLogic.isAppStream(node);
-    }
-
     function streamTitle(node): string {
         return AudioLogic.streamTitle(node);
     }
@@ -245,66 +146,37 @@ Singleton {
         return AudioLogic.appIconName(node);
     }
 
-    function sortStreams(nodes): var {
-        return AudioLogic.sortStreams(nodes);
-    }
-
     function captureAppNames(linkGroups): var {
         return AudioLogic.captureAppNames(linkGroups);
     }
 
     function isHidden(node): bool {
-        return root.hiddenKeys.indexOf(root.keyFor(node)) !== -1;
+        return root.hiddenKeys.includes(root.keyFor(node));
     }
 
     function isDefaultNode(node): bool {
-        return Boolean(node) && Boolean(root.defaultSink) && node.id === root.defaultSink.id;
+        return Boolean(node) && node.id === root.defaultSink?.id;
     }
 
     function isDefaultSourceNode(node): bool {
-        return Boolean(node) && Boolean(root.defaultSource) && node.id === root.defaultSource.id;
-    }
-
-    function orderedNodes(nodes, orderKeys): var {
-        return AudioLogic.orderedNodes(nodes, orderKeys);
+        return Boolean(node) && node.id === root.defaultSource?.id;
     }
 
     function setHidden(node, hidden): void {
         const key = root.keyFor(node);
-        if (key === "")
+        if (key === "" || root.hiddenKeys.includes(key) === hidden)
             return;
-        const next = root.hiddenKeys.slice();
-        const index = next.indexOf(key);
-        if (hidden && index === -1)
-            next.push(key);
-        else if (!hidden && index !== -1)
-            next.splice(index, 1);
-        else
-            return;
-        root.hiddenKeys = next;
+        root.hiddenKeys = hidden ? root.hiddenKeys.concat([key]) : root.hiddenKeys.filter(other => other !== key);
     }
 
     function moveOutput(node, delta): void {
-        const key = root.keyFor(node);
-        const order = root.currentOrderKeys();
-        const index = order.indexOf(key);
-        if (index === -1)
-            return;
+        const order = root.sinkNodes.map(sink => root.keyFor(sink));
+        const index = order.indexOf(root.keyFor(node));
         const target = index + delta;
-        if (target < 0 || target >= order.length)
+        if (index === -1 || target < 0 || target >= order.length)
             return;
-        const next = order.slice();
-        next.splice(index, 1);
-        next.splice(target, 0, key);
-        root.orderKeys = next;
-    }
-
-    function currentOrderKeys(): var {
-        const nodes = root.sinkNodes;
-        const out = [];
-        for (let i = 0; i < nodes.length; i++)
-            out.push(root.keyFor(nodes[i]));
-        return out;
+        order.splice(target, 0, order.splice(index, 1)[0]);
+        root.orderKeys = order;
     }
 
     function indexOfKey(entries, key): int {
@@ -317,10 +189,6 @@ Singleton {
 
     function percentForVolume(volume): int {
         return AudioLogic.percentForVolume(volume);
-    }
-
-    function volumeForPercent(percent): real {
-        return AudioLogic.volumeForPercent(percent);
     }
 
     function percentText(volume): string {
@@ -341,39 +209,39 @@ Singleton {
 
     function setDefaultSink(node): void {
         if (node)
-            idAudioDefaultSinkRun.request(node.id);
+            idDefaultSinkRun.request(node.id);
     }
 
     function setDefaultSource(node): void {
         if (node)
-            idAudioDefaultSourceRun.request(node.id);
+            idDefaultSourceRun.request(node.id);
     }
 
     function setVolume(node, percent): void {
-        if (!node || !node.audio)
+        if (!node?.audio)
             return;
-        const volume = root.volumeForPercent(percent);
+        const volume = AudioLogic.volumeForPercent(percent);
         node.audio.volume = volume;
         if (!AudioLogic.isAppStream(node))
             return;
         const player = MprisLogic.syncedPlayerFor(node, root.mprisPlayers);
-        if (player && player.canControl && player.volumeSupported)
+        if (player?.canControl && player.volumeSupported)
             player.volume = volume;
     }
 
     function stepVolume(node, direction: int): void {
-        if (!node || !node.audio)
+        if (!node?.audio)
             return;
         node.audio.volume = AudioLogic.stepPercent(node.audio.volume * 100, direction, Globals.volumeStep) / 100;
     }
 
     function toggleMute(node): void {
-        if (node && node.audio)
+        if (node?.audio)
             node.audio.muted = !node.audio.muted;
     }
 
     function volumeStatus(): string {
-        if (!root.defaultSink || !root.defaultSink.audio)
+        if (!root.defaultSink?.audio)
             return "error: no sink";
         return AudioLogic.statusText(root.defaultSink.audio.volume, root.defaultSink.audio.muted);
     }
@@ -388,16 +256,10 @@ Singleton {
     }
 
     function persist(): void {
-        const payload = {};
-        payload["hidden"] = root.hiddenKeys;
-        payload["order"] = root.orderKeys;
-        payload["osdEnabled"] = root.osdEnabled;
-        idAudioState.saveJson(payload);
+        idAudioState.saveJson({ hidden: root.hiddenKeys, order: root.orderKeys, osdEnabled: root.osdEnabled });
     }
 
     function setOsdEnabled(enabled: bool): void {
-        if (root.osdEnabled === enabled)
-            return;
         root.osdEnabled = enabled;
     }
 }

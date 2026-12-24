@@ -7,13 +7,6 @@
 // file under node. The bug history is docs/dev/CODING_STANDARDS.md ("Hand the
 // keyboard back once, with no key held, after the surface unmaps").
 
-function copyState(state) {
-    return {
-        keyboardTaken: state.keyboardTaken === true,
-        escapeArmed: state.escapeArmed === true
-    };
-}
-
 // Hyprland won't hand an on-demand layer the keyboard on map while a pointer
 // constraint is active (a fullscreen game locking the cursor), so the panel
 // opens Exclusive to take it, then drops to on-demand: an exclusive layer gets
@@ -37,11 +30,11 @@ function focusMode(visible, panelVisible, keyboardTaken) {
 // keyboardTaken latches once the panel first holds the keyboard after opening,
 // so a later focus loss (a modal dialog) can't make it grab Exclusive again.
 function windowActiveChanged(state, active, panelVisible) {
-    const next = copyState(state);
-    if (active && panelVisible)
-        next.keyboardTaken = true;
     // The release went elsewhere; close rather than strand an armed panel.
-    return { state: next, close: !active && next.escapeArmed };
+    return {
+        state: { keyboardTaken: state.keyboardTaken || (active && panelVisible), escapeArmed: state.escapeArmed },
+        close: !active && state.escapeArmed
+    };
 }
 
 // A reopen mid-slide may still hold the keyboard, and no active change would
@@ -59,9 +52,7 @@ function panelVisibleChanged(panelVisible, windowActive) {
 
 // An Escape press the panel itself takes only arms the close.
 function escapePressed(state) {
-    const next = copyState(state);
-    next.escapeArmed = true;
-    return { state: next, close: false };
+    return { state: { keyboardTaken: state.keyboardTaken, escapeArmed: true }, close: false };
 }
 
 // Closing on the press hands the keyboard back with Escape still held, and the
@@ -70,8 +61,6 @@ function escapePressed(state) {
 // autorepeat release is not the release, and a release with nothing armed is
 // somebody else's key: neither is accepted.
 function keyReleased(state, isEscape, isAutoRepeat) {
-    const next = copyState(state);
-    if (!isEscape || isAutoRepeat || !next.escapeArmed)
-        return { state: next, close: false };
-    return { state: next, close: true, accepted: true };
+    const fires = isEscape && !isAutoRepeat && state.escapeArmed;
+    return fires ? { state: state, close: true, accepted: true } : { state: state, close: false };
 }

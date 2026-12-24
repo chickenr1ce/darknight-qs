@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.components
 import qs.config
 
 // Center-expanding hover underline.
@@ -45,10 +46,7 @@ Item {
         }
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Globals.hoverMs
-                easing.type: Easing.OutQuad
-            }
+            HoverFade {}
         }
     }
 }

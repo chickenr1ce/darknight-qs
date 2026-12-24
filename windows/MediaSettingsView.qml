@@ -46,36 +46,19 @@ SettingsSection {
     }
 
     RowLayout {
-        id: idPreferredRow
-
         Layout.fillWidth: true
 
         visible: root.preferredRelevant
         spacing: Globals.rowSpacing
 
-        Text {
-            id: idPreferredLabel
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: idPreferredSearch.text
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
         Dropdown {
-            id: idPreferredDropdown
-
-            Layout.alignment: Qt.AlignVCenter
-
             options: root.preferredOptions
             currentIndex: root.preferredIndex
             accessibleName: idPreferredSearch.text
@@ -83,43 +66,22 @@ SettingsSection {
         }
     }
 
-    Text {
-        id: idPreferredHint
-
+    HintText {
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
 
         visible: root.preferredRelevant
-        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         text: qsTr("While the preferred app is open it owns the player, so other apps cannot take it over. Scrolling to another player holds until that player closes. Auto keeps whichever player you last picked.")
-        color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 
-    Text {
-        id: idMediaHint
-
+    HintText {
         Layout.fillWidth: true
 
         visible: root.appsRelevant
-        textFormat: Text.PlainText
         text: qsTr("Untick an app to keep it out of the dashboard player and the bar.")
-        color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 
     Repeater {
-        id: idMediaApps
-
         model: MprisPlayers.seenPlayers
 
         delegate: SettingsToggleRow {
@@ -143,20 +105,11 @@ SettingsSection {
         }
     }
 
-    Text {
-        id: idMediaEmpty
-
+    HintText {
         Layout.fillWidth: true
 
         visible: root.appsRelevant && MprisPlayers.seenPlayers.length === 0
-        textFormat: Text.PlainText
         text: qsTr("No players seen yet. Start a media app and it shows up here.")
-        color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 
     function selectPreferred(index: int): void {

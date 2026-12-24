@@ -8,13 +8,13 @@ import qs.services
 
 // Each monitor owns a contiguous block of MonitorService.workspacesPerMonitor
 // workspaces; the block starts at MonitorService.firstWorkspaceFor(monitorName).
-ModuleBox {
+PanelModule {
     id: root
 
-    property string monitorName: ""
     readonly property int firstWorkspaceId: MonitorService.firstWorkspaceFor(root.monitorName)
 
-    visible: BarVisibilityService.isVisible("workspaces")
+    moduleKey: "workspaces"
+    primaryOnly: false
 
     // Own buttons handle clicks, so disable the parent glass pane.
     enableMouseArea: false
@@ -25,42 +25,20 @@ ModuleBox {
         spacing: 0
 
         Repeater {
-            id: idWorkspaceRepeater
             model: MonitorService.workspacesPerMonitor
 
             delegate: Rectangle {
                 id: idWorkspaceButton
 
-                Layout.alignment: Qt.AlignVCenter
-
                 required property int index
 
                 readonly property int workspaceId: root.firstWorkspaceId + index
 
-                readonly property var workspace: {
-                    const allWorkspaces = Hyprland.workspaces?.values ?? [];
-                    for (let i = 0; i < allWorkspaces.length; i++) {
-                        if (allWorkspaces[i].id === idWorkspaceButton.workspaceId)
-                            return allWorkspaces[i];
-                    }
-                    return null;
-                }
+                readonly property var workspace: Hyprland.workspaces.values.find(entry => entry.id === idWorkspaceButton.workspaceId) ?? null
 
-                readonly property bool isActiveWorkspace: {
-                    if (Hyprland.focusedWorkspace?.id === idWorkspaceButton.workspaceId)
-                        return true;
-                    if (idWorkspaceButton.workspace?.active)
-                        return true;
-                    if (idWorkspaceButton.workspace?.focused)
-                        return true;
-                    const allMonitors = Hyprland.monitors?.values ?? [];
-                    for (let i = 0; i < allMonitors.length; i++) {
-                        const monitor = allMonitors[i];
-                        if (monitor.name === root.monitorName && monitor.activeWorkspace?.id === idWorkspaceButton.workspaceId)
-                            return true;
-                    }
-                    return false;
-                }
+                readonly property bool isActiveWorkspace: Hyprland.focusedWorkspace?.id === idWorkspaceButton.workspaceId
+                    || Boolean(idWorkspaceButton.workspace?.active || idWorkspaceButton.workspace?.focused)
+                    || Hyprland.monitors.values.some(monitor => monitor.name === root.monitorName && monitor.activeWorkspace?.id === idWorkspaceButton.workspaceId)
 
                 readonly property bool isUrgentWorkspace: idWorkspaceButton.workspace?.urgent ?? false
                 readonly property bool isHovered: idWorkspaceMouseArea.containsMouse
@@ -85,18 +63,13 @@ ModuleBox {
                     pressedScale: Globals.pressScalePill
                 }
 
-                Text {
+                BarText {
                     id: idWorkspaceLabel
 
                     anchors.centerIn: parent
 
                     text: idWorkspaceButton.workspace?.name ?? String(idWorkspaceButton.workspaceId)
                     color: idWorkspaceButton.isUrgentWorkspace ? Colors.red : idWorkspaceButton.isHovered ? Colors.text : idWorkspaceButton.isActiveWorkspace ? Colors.accent : Colors.textFaint
-                    font {
-                        family: Globals.fontFamily
-                        pixelSize: Globals.fontPixelSize
-                        weight: Font.DemiBold
-                    }
                 }
 
                 MouseArea {
@@ -107,11 +80,7 @@ ModuleBox {
                     acceptedButtons: Qt.LeftButton
 
                     // Hyprland ≥0.56 evaluates IPC as Lua; services/HyprlandDispatch.qml builds the payload.
-                    onClicked: mouse => {
-                        if (mouse.button === Qt.LeftButton) {
-                            HyprlandDispatch.focusWorkspace(idWorkspaceButton.workspaceId);
-                        }
-                    }
+                    onClicked: HyprlandDispatch.focusWorkspace(idWorkspaceButton.workspaceId)
                 }
             }
         }

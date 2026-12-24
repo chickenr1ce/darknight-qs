@@ -2,12 +2,23 @@ pragma Singleton
 
 import QtQuick
 
-// The tokens components/SearchPickerRow.qml and its children read.
+// The tokens SearchPickerRow, ContextMenu and their children read.
 
 QtObject {
     id: root
 
     readonly property int spacing: 10
+    readonly property int menuWidth: 236
+    readonly property int menuMaxWidth: 340
+    readonly property int menuItemHeight: 30
+    readonly property int menuHeaderHeight: 40
+    readonly property int menuGlyphWidth: 16
+    readonly property int menuMargin: 4
+    readonly property int menuSeparatorHeight: 5
+    readonly property int menuLabelHeight: 20
+    readonly property int menuSubmenuGap: 2
+    readonly property int scrollbarWidth: 6
+    readonly property int appIconSize: 28
     readonly property int hoverMs: 0
     readonly property int armedEdgeWidth: 2
     readonly property real pressScaleRow: 0.985
@@ -35,4 +46,11 @@ QtObject {
     readonly property string iconFontFamily: "sans"
     readonly property bool reducedMotion: true
     readonly property var easeOutCurve: [0.2, 0, 0, 1, 1, 1]
+    readonly property int appDotSize: 9
+    readonly property int workspaceWindowIconSize: 18
+    readonly property int workspaceWindowIconMargin: 2
+    readonly property real workspaceWindowFillMix: 0.22
+    readonly property real workspaceWindowBorderMix: 0.55
+    readonly property int workspaceDragThreshold: 4
+    readonly property int radius: 5
 }

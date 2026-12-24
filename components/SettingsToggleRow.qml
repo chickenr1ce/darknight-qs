@@ -18,34 +18,18 @@ ColumnLayout {
     spacing: Globals.spacing
 
     RowLayout {
-        id: idToggleRow
-
         Layout.fillWidth: true
 
         spacing: Globals.rowSpacing
 
-        Text {
-            id: idToggleLabel
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.label
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
         ToggleSwitch {
-            id: idToggleSwitch
-
-            Layout.alignment: Qt.AlignVCenter
-
             checked: root.value
             locked: root.locked
             accessibleName: root.label
@@ -53,23 +37,15 @@ ColumnLayout {
         }
     }
 
-    Text {
+    HintText {
         id: idToggleHint
 
         Layout.fillWidth: true
 
-        visible: root.hint !== ""
-        textFormat: Text.PlainText
         text: root.hint
-        color: Colors.textSubtle
         wrapMode: Text.WordWrap
 
         onTextChanged: idHintSwapAnimation.restart()
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 
     ParallelAnimation {

@@ -26,8 +26,8 @@ fail() { echo "panels FAIL: $*" >&2; exit 1; }
 # writing a panel's visibility, means the mesh is growing back.
 PANELS="$ROOT/services/Panels.qml"
 for entry in CalendarService NotificationServer CavaService PowerService TrayMenuService; do
-    grep -q "$entry.panelState" "$PANELS" \
-        || fail "Panels does not hold $entry.panelState in its list"
+    grep -qw "$entry" "$PANELS" \
+        || fail "Panels does not list $entry"
 done
 # The per-service panel API is gone: the four visibility aliases, the eight
 # toggle/open entry points, and the four outside-close wrappers no longer
@@ -39,7 +39,7 @@ if grep -q 'PowerService\.cancel' "$PANELS"; then
     fail "Panels still cancels PowerService; power resets from its own panel visibility"
 fi
 # The registry is the only writer of a panel's PanelState visibility.
-if grep -rn --include='*.qml' -E 'panelState\.visible[[:space:]]*=' "$ROOT/modules" "$ROOT/windows" "$ROOT/services" | grep -v 'services/Panels.qml' | grep -q .; then
+if grep -rn --include='*.qml' -E 'panelState\.visible[[:space:]]*=' "$ROOT/modules" "$ROOT/windows" "$ROOT/services" | grep -vE 'services/(Panels|PanelService).qml' | grep -q .; then
     fail "a module, window, or sibling service writes a panel's PanelState visibility directly"
 fi
 # The per-service debounce alias and the uncalled plain toggles stay dead.
@@ -71,7 +71,7 @@ fi
 # --- 3. one focus module, thin call sites ---
 # Hyprland's Lua IPC leaves lastIpcObject empty, so class matching must also
 # read the Wayland appId or nothing ever matches.
-grep -q 'toplevel.wayland.appId' "$ROOT/services/HyprlandFocus.qml" \
+grep -qE 'wayland\??\.appId' "$ROOT/services/HyprlandFocus.qml" \
     || fail "HyprlandFocus class matching does not read the Wayland appId"
 # A panel closing restores the previously focused window, so a focus request
 # must wait for the close to finish or the restore overrides it.
@@ -597,7 +597,7 @@ NODEEOF
 
 # --- 22. bar anchor + the PanelTrigger seam ---
 # BarAnchor owns the registered trigger once per panel service; each bar module
-# composes one PanelTrigger, a non-visual QtObject that registers its trigger
+# gets one PanelTrigger from PanelModule, a non-visual QtObject that registers its trigger
 # while active, answers the anchor's toggleRequested only then, and dispatches
 # through Panels.toggleAt. The IPC toggles report a miss when the trigger module
 # is hidden.
@@ -625,17 +625,16 @@ test -z "$(grep -rn 'Panels.toggleAt' "$ROOT/modules" || true)" \
 for mod in Clock Notifications PowerMenu Cava; do
     grep -qE 'toggleAtBar|syncAnchor|onToggleRequested|target: .*barAnchor' "$ROOT/modules/$mod.qml" \
         && fail "$mod still carries its own bar-anchor adapter"
-    grep -q 'PanelTrigger {' "$ROOT/modules/$mod.qml" \
-        || fail "$mod does not compose a PanelTrigger"
+    grep -q '^PanelModule {' "$ROOT/modules/$mod.qml" \
+        || fail "$mod is not a PanelModule"
 done
+grep -q 'PanelTrigger {' "$ROOT/components/PanelModule.qml" \
+    || fail "PanelModule does not compose a PanelTrigger"
 
-# Every bar panel service composes one anchor and exposes it as barAnchor (cava
-# gains one so its IPC target can land the panel under the module).
-for svc in PowerService CalendarService NotificationServer CavaService; do
-    grep -q 'BarAnchor {' "$ROOT/services/$svc.qml" \
-        || fail "$svc does not compose a BarAnchor"
-    grep -q 'readonly property BarAnchor barAnchor: idBarAnchor' "$ROOT/services/$svc.qml" \
-        || fail "$svc does not expose barAnchor"
+# PanelService gives every bar panel service its one PanelState and BarAnchor.
+for svc in AudioService BatteryService BluetoothService BrightnessService CalendarService CavaService NotificationServer PowerService WifiService; do
+    grep -q '^PanelService {' "$ROOT/services/$svc.qml" \
+        || fail "$svc is not a PanelService"
 done
 
 # --- 25. every user-scrollable view composes the shared scroll chrome ---

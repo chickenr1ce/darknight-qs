@@ -27,15 +27,11 @@ Card {
     }
 
     RowLayout {
-        id: idPerformanceHeader
-
         Layout.fillWidth: true
 
         spacing: Globals.fieldPadding
 
         SectionLabel {
-            id: idPerformanceTitle
-
             Layout.fillWidth: true
 
             text: root.scrubbing
@@ -45,8 +41,6 @@ Card {
         }
 
         PillButton {
-            id: idPerformanceRangeMinute
-
             text: qsTr("1m")
             accessibleName: qsTr("Show the last minute")
             quiet: true
@@ -55,8 +49,6 @@ Card {
         }
 
         PillButton {
-            id: idPerformanceRangeFive
-
             text: qsTr("5m")
             accessibleName: qsTr("Show the last 5 minutes")
             quiet: true
@@ -66,8 +58,6 @@ Card {
     }
 
     Item {
-        id: idPerformanceLanesHost
-
         Layout.fillWidth: true
 
         implicitHeight: idPerformanceLanes.implicitHeight
@@ -83,8 +73,6 @@ Card {
             spacing: Globals.fieldPadding
 
             PerformanceLane {
-                id: idPerformanceLaneCpu
-
                 Layout.fillWidth: true
 
                 label: qsTr("CPU")
@@ -100,8 +88,6 @@ Card {
             }
 
             PerformanceLane {
-                id: idPerformanceLaneGpu
-
                 Layout.fillWidth: true
 
                 label: qsTr("GPU")
@@ -114,8 +100,6 @@ Card {
             }
 
             PerformanceLane {
-                id: idPerformanceLaneRam
-
                 Layout.fillWidth: true
 
                 label: qsTr("RAM")
@@ -127,8 +111,6 @@ Card {
             }
 
             PerformanceLane {
-                id: idPerformanceLaneDisk
-
                 Layout.fillWidth: true
 
                 label: qsTr("DISK")
@@ -143,8 +125,6 @@ Card {
             }
 
             PerformanceLane {
-                id: idPerformanceLaneNet
-
                 Layout.fillWidth: true
 
                 label: qsTr("NET")
@@ -172,8 +152,6 @@ Card {
         }
 
         Rectangle {
-            id: idScrubLine
-
             x: idScrub.x + idScrub.width * (1 - root.scrubAge / (root.windowSamples - 1))
             width: Globals.hairlineHeight
             height: idPerformanceLanes.height
@@ -192,41 +170,29 @@ Card {
         implicitHeight: idPerformanceAxisNow.implicitHeight
 
         Repeater {
-            id: idPerformanceAxisTicks
-
             model: Globals.performanceGridDivisions
 
-            delegate: Text {
+            delegate: UiText {
                 id: idPerformanceAxisTick
 
                 required property int index
 
                 x: idPerformanceAxis.width * idPerformanceAxisTick.index / Globals.performanceGridDivisions
 
-                textFormat: Text.PlainText
                 text: PerformanceHistory.agoText(root.windowSeconds * (Globals.performanceGridDivisions - idPerformanceAxisTick.index) / Globals.performanceGridDivisions)
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiCaptionSize
-                }
+                font.pixelSize: Globals.uiCaptionSize
             }
         }
 
-        Text {
+        UiText {
             id: idPerformanceAxisNow
 
             anchors.right: parent.right
 
-            textFormat: Text.PlainText
             text: PerformanceHistory.agoText(0)
             color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiCaptionSize
-            }
+            font.pixelSize: Globals.uiCaptionSize
         }
     }
 }

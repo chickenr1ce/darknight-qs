@@ -7,7 +7,7 @@ import Quickshell.Services.Notifications
 import qs.services
 import "StateParsers.js" as StateParsers
 
-Singleton {
+PanelService {
     id: root
 
     property bool dndEnabled: false
@@ -21,48 +21,32 @@ Singleton {
     readonly property int unreadCount: root.notifications.count
 
     readonly property var groups: {
-        const order = [];
-        const byName = {};
+        const byApp = new Map();
         for (let i = 0; i < root.notifications.count; i++) {
             const entry = root.notifications.get(i);
-            const notification = entry.notification;
-            if (!notification)
+            if (!entry.notification)
                 continue;
-            if (!(notification.appName in byName)) {
-                byName[notification.appName] = [];
-                order.push(notification.appName);
-            }
-            byName[notification.appName].push({ notification: notification, arrivedAt: entry.arrivedAt });
+            const appName = entry.notification.appName;
+            if (!byApp.has(appName))
+                byApp.set(appName, []);
+            byApp.get(appName).push({ notification: entry.notification, arrivedAt: entry.arrivedAt });
         }
-        return order.map(appName => ({ appName: appName, notifications: byName[appName] }));
+        return Array.from(byApp, ([appName, notifications]) => ({ appName: appName, notifications: notifications }));
     }
-
-    readonly property PanelState panelState: idPanelState
-
-    readonly property BarAnchor barAnchor: idBarAnchor
 
     signal toastReceived(Notification notification)
 
     onDndEnabledChanged: root.saveNotificationSettings()
 
-    PanelState {
-        id: idPanelState
-
-        onVisibleChanged: {
-            if (idPanelState.visible)
-                root.toasts.clear();
-        }
-    }
-
-    BarAnchor {
-        id: idBarAnchor
+    onPanelVisibleChanged: {
+        if (root.panelVisible)
+            root.toasts.clear();
     }
 
     StateFile {
         id: idNotificationState
 
         name: "notifications"
-        createDir: true
         onParsed: text => root.applyNotificationSettings(text)
     }
 
@@ -70,12 +54,11 @@ Singleton {
         target: "notifications"
 
         function toggle(): string {
-            return idBarAnchor.requestToggle() ? "ok" : "error: notifications module is hidden";
+            return root.togglePanel("notifications");
         }
 
         function close(): string {
-            idPanelState.closeFromOutside();
-            return "ok";
+            return root.closePanel();
         }
     }
 
@@ -107,37 +90,25 @@ Singleton {
     }
 
     function applyNotificationSettings(jsonText: string): void {
-        const parsed = StateParsers.parseNotificationSettings(jsonText);
-        if (parsed === null)
-            return;
-        root.dndEnabled = parsed.dnd;
+        root.dndEnabled = StateParsers.parseNotificationSettings(jsonText)?.dnd ?? root.dndEnabled;
     }
 
     function saveNotificationSettings(): void {
-        const payload = {};
-        payload["dnd"] = root.dndEnabled;
-        idNotificationState.saveJson(payload);
+        idNotificationState.saveJson({ dnd: root.dndEnabled });
     }
 
-    function dismissAll() {
-        const list = [];
-        for (let i = 0; i < root.notifications.count; i++)
-            list.push(root.notifications.get(i).notification);
-        for (let i = list.length - 1; i >= 0; i--) {
-            if (list[i])
-                list[i].dismiss();
-        }
+    // Newest first, over a snapshot: each dismissal removes its own row.
+    function dismissWhere(isWanted): void {
+        const all = Array.from({ length: root.notifications.count }, (_, i) => root.notifications.get(i).notification);
+        all.filter(notification => notification && isWanted(notification)).reverse().forEach(notification => notification.dismiss());
     }
 
-    function dismissGroup(appName: string) {
-        const list = [];
-        for (let i = 0; i < root.notifications.count; i++) {
-            const notification = root.notifications.get(i).notification;
-            if (notification && notification.appName === appName)
-                list.push(notification);
-        }
-        for (let i = list.length - 1; i >= 0; i--)
-            list[i].dismiss();
+    function dismissAll(): void {
+        root.dismissWhere(() => true);
+    }
+
+    function dismissGroup(appName: string): void {
+        root.dismissWhere(notification => notification.appName === appName);
     }
 
     function focusApp(notification: Notification) {
@@ -147,9 +118,7 @@ Singleton {
     }
 
     function isCritical(notification) {
-        if (!notification)
-            return false;
-        return notification.urgency === NotificationUrgency.Critical;
+        return notification?.urgency === NotificationUrgency.Critical;
     }
 
     function invokeAction(notification, action) {
@@ -177,6 +146,10 @@ Singleton {
         root.toastReceived(notification);
     }
 
+    function retireToast(notification: Notification): void {
+        root.retireFrom(root.toasts, "toast", notification);
+    }
+
     function retireFrom(model: ListModel, role: string, notification: Notification) {
         for (let i = model.count - 1; i >= 0; i--) {
             if (model.get(i)[role] === notification) {
@@ -186,17 +159,7 @@ Singleton {
         }
     }
 
-    function retireToast(notification: Notification) {
-        root.retireFrom(root.toasts, "toast", notification);
-    }
-
-    function retireHistory(notification: Notification) {
-        root.retireFrom(root.notifications, "notification", notification);
-    }
-
     NotificationServer {
-        id: idDBusServer
-
         actionsSupported: true
         bodySupported: true
         bodyMarkupSupported: true
@@ -208,12 +171,12 @@ Singleton {
             notification.tracked = true;
             root.notifications.append({ notification: notification, arrivedAt: Date.now() });
 
-            if (!notification.lastGeneration && !root.dndEnabled && !idPanelState.visible)
+            if (!notification.lastGeneration && !root.dndEnabled && !root.panelVisible)
                 root.announceToast(notification);
 
             notification.closed.connect(() => {
                 root.retireToast(notification);
-                root.retireHistory(notification);
+                root.retireFrom(root.notifications, "notification", notification);
             });
         }
     }

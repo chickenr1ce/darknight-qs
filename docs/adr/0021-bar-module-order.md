@@ -99,7 +99,7 @@ module.
   malformed JSON or a non-object returns the defaults. A module added in a
   later release therefore appears in its default place.
 - **A `bar-layout` state file.** `services/BarLayoutService.qml` composes
-  `StateFile { name: "bar-layout"; createDir: true }` and writes the payload
+  `StateFile { name: "bar-layout" }` and writes the payload
   only on a drop that changed the order or on reset. `bar-visibility` is
   unchanged and stays the visibility owner.
 - **A `bar` IPC target.** `IpcHandler { target: "bar" }` on the service:

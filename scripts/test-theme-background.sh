@@ -15,7 +15,7 @@ const check = qmljs.checker('theme-background');
 const tp = qmljs.load(process.argv[3]);
 
 for (const fn of ['backgroundEntry', 'currentBackgroundName', 'rememberedBackground',
-                  'selectBackground', 'backgroundApplyNeeded', 'backgroundApplyRetries',
+                  'selectBackground', 'backgroundApplyNeeded',
                   'backgroundScanCurrent']) {
     if (typeof tp[fn] !== 'function') {
         console.error('theme-background FAIL: ThemeParsers.js does not expose ' + fn);
@@ -84,11 +84,6 @@ check('apply-needed/same', tp.backgroundApplyNeeded('/t/backgrounds/one.png', '/
 check('apply-needed/empty', tp.backgroundApplyNeeded('', ''), false);
 check('apply-needed/empty-applied', tp.backgroundApplyNeeded('', '/x'), false);
 check('apply-needed/nonstring', tp.backgroundApplyNeeded(null, ''), false);
-
-check('retries/ok', tp.backgroundApplyRetries(true, '/t/backgrounds/one.png'), false);
-check('retries/ok-empty-list', tp.backgroundApplyRetries(true, ''), false);
-check('retries/empty-list', tp.backgroundApplyRetries(false, ''), false);
-check('retries/failed-with-path', tp.backgroundApplyRetries(false, '/t/backgrounds/one.png'), true);
 
 check('scan/match', tp.backgroundScanCurrent('/t/backgrounds', '/t/backgrounds'), true);
 check('scan/mismatch', tp.backgroundScanCurrent('/t/backgrounds', '/t/other'), false);

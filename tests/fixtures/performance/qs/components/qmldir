@@ -4,3 +4,7 @@ Icon 1.0 ../../../../../components/Icon.qml
 PillButton 1.0 ../../../../../components/PillButton.qml
 PressScale 1.0 ../../../../../components/PressScale.qml
 SectionLabel 1.0 ../../../../../components/SectionLabel.qml
+EaseOut 1.0 ../../../../../components/EaseOut.qml
+HintText 1.0 ../../../../../components/HintText.qml
+HoverFade 1.0 ../../../../../components/HoverFade.qml
+UiText 1.0 ../../../../../components/UiText.qml

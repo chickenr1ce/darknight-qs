@@ -7,12 +7,8 @@ import qs.services
 import "CalendarLogic.js" as CalendarLogic
 import "StateParsers.js" as StateParsers
 
-Singleton {
+PanelService {
     id: root
-
-    readonly property PanelState panelState: idPanelState
-
-    readonly property BarAnchor barAnchor: idBarAnchor
 
     readonly property int eventsPollMs: 15 * 60 * 1000
     readonly property int eventsStaleAfterMs: 30 * 60 * 1000
@@ -22,26 +18,18 @@ Singleton {
     readonly property var eventDays: root.eventsCache.days
     readonly property string eventsFetchedAt: root.eventsCache.fetchedAt || ""
     readonly property double eventsFetchedAtMs: Date.parse(root.eventsFetchedAt) || 0
-    readonly property bool eventsStale: root.isStale(root.now.getTime(), root.eventsFetchedAtMs, root.eventsLastPollFailed)
+    readonly property bool eventsStale: CalendarLogic.isStale(root.now.getTime(), root.eventsFetchedAtMs, root.eventsLastPollFailed, root.eventsStaleAfterMs)
     readonly property var selectedDayEvents: root.eventDays[root.selectedIso] || []
 
     property bool eventsLastPollFailed: false
 
     property var hiddenCalendars: []
     readonly property var eventCalendars: Array.isArray(root.eventsCache.calendars) ? root.eventsCache.calendars : []
-    readonly property var hiddenCalendarArgs: {
-        const args = [];
-        for (let i = 0; i < root.hiddenCalendars.length; i++)
-            args.push("--gcalcli-ignore-calendar", root.hiddenCalendars[i]);
-        return args;
-    }
 
-    property int viewYear: new Date().getFullYear()
-    property int viewMonth: new Date().getMonth()
-
-    property date now: new Date()
-
-    property string todayIso: root.isoFor(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
+    readonly property date now: idClock.date
+    readonly property string todayIso: Qt.formatDate(root.now, "yyyy-MM-dd")
+    property int viewYear: root.now.getFullYear()
+    property int viewMonth: root.now.getMonth()
 
     property string selectedIso: root.todayIso
 
@@ -55,71 +43,40 @@ Singleton {
 
     property var zoneTimes: ({})
 
-    onWorldZonesChanged: {
-        if (idZonesState.loaded)
-            Qt.callLater(root.repollZoneTimes);
-    }
-
-    PanelState {
-        id: idPanelState
-    }
-
-    BarAnchor {
-        id: idBarAnchor
-    }
+    // Zone offsets only move at a daylight-saving switch, always on the hour or
+    // half hour.
+    readonly property int halfHour: Math.floor(root.now.getTime() / (30 * 60 * 1000))
+    onHalfHourChanged: root.repollZoneTimes()
+    onWorldZonesChanged: Qt.callLater(root.repollZoneTimes)
 
     IpcHandler {
         target: "calendar"
 
         function toggle(): string {
-            return idBarAnchor.requestToggle() ? "ok" : "error: clock module is hidden";
+            return root.togglePanel("clock");
         }
 
         function close(): string {
-            idPanelState.closeFromOutside();
-            return "ok";
+            return root.closePanel();
         }
     }
 
-    Timer {
-        id: idZoneTimer
+    // Seconds, not minutes: the clock's timer stops during suspend, so a minute
+    // tick would leave the bar's time wrong for up to a minute after resume.
+    SystemClock {
+        id: idClock
 
-        interval: 60000
-        running: true
-        repeat: true
-        onTriggered: {
-            if (idZonesState.loaded && !idZoneRun.running)
-                idZoneRun.request();
-        }
+        precision: SystemClock.Seconds
     }
 
-    Process {
-        id: idZoneProcess
-
-        command: ["python3", Quickshell.shellDir + "/scripts/calendar-clock.py"].concat(root.worldZones)
-        stdout: idZoneCollector
-        onExited: code => idZoneRun.finished(code === 0)
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idZoneRun
 
-        process: idZoneProcess
-
-        starter: () => {
-            idZoneProcess.running = true;
-        }
-    }
-
-    StdioCollector {
-        id: idZoneCollector
-
-        onStreamFinished: root.zoneTimes = StateParsers.parseZoneTimes(idZoneCollector.text)
+        command: ["python3", Quickshell.shellDir + "/scripts/calendar-clock.py"].concat(root.worldZones)
+        onDone: root.zoneTimes = StateParsers.parseZoneTimes(idZoneRun.text)
     }
 
     Timer {
-        id: idEventsTimer
-
         interval: root.eventsPollMs
         running: true
         repeat: true
@@ -127,50 +84,18 @@ Singleton {
         onTriggered: root.repollEvents()
     }
 
-    Timer {
-        id: idRolloverTimer
-
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: {
-            const now = new Date();
-            root.now = now;
-            const iso = root.isoFor(now.getFullYear(), now.getMonth(), now.getDate());
-            if (!(iso === root.todayIso))
-                root.todayIso = iso;
-        }
-    }
-
-    Process {
-        id: idEventsProcess
-
-        command: ["python3", Quickshell.shellDir + "/scripts/calendar-fetch.py", "--url-file", root.eventsUrlFile, "--cache-file", root.eventsCachePath].concat(root.hiddenCalendarArgs)
-        stderr: idEventsErrorCollector
-        onExited: code => {
-            if (code === 0) {
-                root.eventsLastPollFailed = false;
-                idEventsState.reload();
-            } else {
-                root.eventsLastPollFailed = true;
-                console.warn("calendar-fetch failed with exit " + code + ": " + idEventsErrorCollector.text.trim());
-            }
-            idEventsRun.finished(code === 0);
-        }
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idEventsRun
 
-        process: idEventsProcess
-
-        starter: () => {
-            idEventsProcess.running = true;
+        command: ["python3", Quickshell.shellDir + "/scripts/calendar-fetch.py", "--url-file", root.eventsUrlFile, "--cache-file", root.eventsCachePath]
+            .concat(...root.hiddenCalendars.map(name => ["--gcalcli-ignore-calendar", name]))
+        onDone: ok => {
+            root.eventsLastPollFailed = !ok;
+            if (ok)
+                idEventsState.reload();
+            else
+                console.warn("calendar-fetch failed: " + idEventsRun.errorText);
         }
-    }
-
-    StdioCollector {
-        id: idEventsErrorCollector
     }
 
     StateFile {
@@ -185,7 +110,6 @@ Singleton {
         id: idHiddenState
 
         name: "calendar-hidden"
-        createDir: true
         onParsed: text => {
             const next = StateParsers.parseHiddenCalendars(text);
             if (!StateParsers.sameStringList(root.hiddenCalendars, next))
@@ -197,7 +121,7 @@ Singleton {
         id: idZonesState
 
         name: "calendar-zones"
-        createDir: true
+        onLoadedChanged: Qt.callLater(root.repollZoneTimes)
         onParsed: text => {
             const next = StateParsers.parseZones(text, root.maxZones);
             if (!StateParsers.sameStringList(root.worldZones, next))
@@ -205,30 +129,10 @@ Singleton {
         }
     }
 
-    Connections {
-        id: idZonesLoadConnection
-
-        target: idZonesState
-
-        Component.onCompleted: {
-            if (idZonesState.loaded)
-                Qt.callLater(root.repollZoneTimes);
-        }
-
-        function onLoadedChanged() {
-            if (idZonesState.loaded)
-                Qt.callLater(root.repollZoneTimes);
-        }
-    }
-
     StateFile {
         id: idZoneListState
 
         path: root.zonesListPath
-    }
-
-    function isStale(nowMs: double, fetchedAtMs: double, failed: bool): bool {
-        return CalendarLogic.isStale(nowMs, fetchedAtMs, failed, root.eventsStaleAfterMs);
     }
 
     function staleLabel(): string {
@@ -248,10 +152,9 @@ Singleton {
     }
 
     function showToday() {
-        const now = new Date();
-        root.viewYear = now.getFullYear();
-        root.viewMonth = now.getMonth();
-        root.selectedIso = root.isoFor(now.getFullYear(), now.getMonth(), now.getDate());
+        root.viewYear = root.now.getFullYear();
+        root.viewMonth = root.now.getMonth();
+        root.selectedIso = root.todayIso;
     }
 
     function shiftMonth(delta: int) {
@@ -260,22 +163,17 @@ Singleton {
         root.viewYear = next.year;
     }
 
-    function isoFor(year: int, month: int, day: int): string {
-        return CalendarLogic.isoFor(year, month, day);
-    }
-
     function zoneLabel(iana: string): string {
         return CalendarLogic.zoneLabel(iana);
     }
 
     function zoneTime(iana: string): string {
-        const e = root.zoneTimes[iana];
-        return e && e.t ? e.t : "";
+        const zone = root.zoneTimes[iana];
+        return zone?.t ? CalendarLogic.clockAt(root.now, Number(zone.d)) : "";
     }
 
     function zoneDiff(iana: string): string {
-        const e = root.zoneTimes[iana];
-        return CalendarLogic.zoneDiff(e ? e.d : null);
+        return CalendarLogic.zoneDiff(root.zoneTimes[iana]?.d ?? null);
     }
 
     function zoneTitle(iana: string): string {
@@ -283,20 +181,16 @@ Singleton {
     }
 
     function saveZones() {
-        idZonesState.save(root.worldZones.length > 0 ? root.worldZones.join("\n") + "\n" : "");
+        idZonesState.save(root.worldZones.map(zone => zone + "\n").join(""));
     }
 
     function saveHiddenCalendars() {
-        idHiddenState.save(root.hiddenCalendars.length > 0 ? root.hiddenCalendars.join("\n") + "\n" : "");
+        idHiddenState.save(root.hiddenCalendars.map(name => name + "\n").join(""));
     }
 
     function setCalendarHidden(name: string, hide: bool) {
-        if (hide && !root.hiddenCalendars.includes(name))
-            root.hiddenCalendars = root.hiddenCalendars.concat([name]);
-        else if (!hide)
-            root.hiddenCalendars = root.hiddenCalendars.filter(n => n !== name);
-        else
-            return;
+        const others = root.hiddenCalendars.filter(other => other !== name);
+        root.hiddenCalendars = hide ? others.concat([name]) : others;
         root.saveHiddenCalendars();
         Qt.callLater(root.repollEvents);
     }
@@ -306,7 +200,8 @@ Singleton {
     }
 
     function repollZoneTimes() {
-        idZoneRun.request();
+        if (idZonesState.loaded)
+            idZoneRun.request();
     }
 
     function isValidZoneName(name: string): bool {

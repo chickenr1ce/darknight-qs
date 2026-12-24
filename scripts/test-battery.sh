@@ -16,8 +16,8 @@ LOGIC="$ROOT/services/BatteryLogic.js"
 # --- 1. structure ---
 grep -q '^singleton BatteryService 1.0 BatteryService.qml' "$ROOT/services/qmldir" \
     || fail "BatteryService is not registered in services/qmldir"
-grep -q 'BatteryService.panelState' "$ROOT/services/Panels.qml" \
-    || fail "Panels does not hold BatteryService.panelState"
+grep -qw 'BatteryService' "$ROOT/services/Panels.qml" \
+    || fail "Panels does not list BatteryService"
 grep -q 'available: BatteryService.available' "$ROOT/services/BarVisibilityService.qml" \
     || fail "the battery entry is not gated on BatteryService.available"
 grep -q 'key: "battery"' "$ROOT/shell.qml" \
@@ -34,8 +34,8 @@ grep -q 'PowerProfiles.profile' "$SERVICE" \
     || fail "BatteryService does not bind PowerProfiles.profile"
 grep -q 'target: "battery"' "$SERVICE" \
     || fail "BatteryService has no battery IpcHandler"
-grep -q 'CoalescedRun' "$SERVICE" \
-    || fail "charge_types writes are not serialized through CoalescedRun"
+grep -q 'QueuedProcess {' "$SERVICE" \
+    || fail "charge_types writes are not serialized through QueuedProcess"
 grep -q 'printf %s' "$SERVICE" \
     || fail "charge_types is not written through a shell redirect"
 grep -q 'brightnessPollMs' "$SERVICE" \
@@ -117,7 +117,6 @@ check('tooltip/full', b.tooltipText(100, 'full', 0, 0), '100% fully charged');
 // Profiles.
 check('profile/name', [0, 1, 2, 7].map(b.profileName), ['power-saver', 'balanced', 'performance', '']);
 check('profile/value', ['power-saver', 'balanced', 'performance', 'x'].map(b.profileValue), [0, 1, 2, -1]);
-check('profile/label', b.profileLabel(1), 'Balanced');
 check('profile/options-no-perf', b.profileOptions(false), [0, 1]);
 check('profile/options-perf', b.profileOptions(true), [0, 1, 2]);
 

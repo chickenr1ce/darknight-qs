@@ -60,36 +60,19 @@ SettingsSection {
     }
 
     RowLayout {
-        id: idPrimaryRow
-
         Layout.fillWidth: true
 
         visible: root.primaryVisible
         spacing: Globals.rowSpacing
 
-        Text {
-            id: idPrimaryLabel
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: idPrimarySearch.text
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
         Dropdown {
-            id: idPrimaryDropdown
-
-            Layout.alignment: Qt.AlignVCenter
-
             options: root.primaryOptions
             currentIndex: root.primaryIndex
             accessibleName: idPrimarySearch.text
@@ -97,27 +80,15 @@ SettingsSection {
         }
     }
 
-    Text {
-        id: idDisplaysHint
-
+    HintText {
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
 
         visible: root.mirrorRelevant
-        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         text: qsTr("Turn a display off to remove it from the layout, or back on to restore its mode and position. The last display stays on. Mirror shows one display on another; like on and off, it lasts until a reboot or config reload restores the configured layout.")
-        color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 
     Repeater {
-        id: idMonitorToggles
-
         model: MonitorService.monitorNames
 
         delegate: SettingsToggleRow {
@@ -166,8 +137,6 @@ SettingsSection {
     }
 
     Repeater {
-        id: idMirrorRows
-
         model: MonitorService.monitorNames
 
         delegate: ColumnLayout {
@@ -195,34 +164,21 @@ SettingsSection {
             }
 
             RowLayout {
-                id: idMirrorControls
-
                 Layout.fillWidth: true
 
                 spacing: Globals.rowSpacing
 
-                Text {
+                UiText {
                     id: idMirrorLabel
 
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignVCenter
 
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: qsTr("%1 shows").arg(idMirrorRow.modelData)
-                    color: Colors.text
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                    }
                 }
 
                 Dropdown {
                     id: idMirrorDropdown
-
-                    Layout.alignment: Qt.AlignVCenter
 
                     enabled: !MonitorService.toggleBusy && idMirrorRow.mirroredBy === ""
                     options: idMirrorRow.choices
@@ -232,47 +188,26 @@ SettingsSection {
                 }
             }
 
-            Text {
-                id: idMirrorHint
-
+            HintText {
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
 
                 visible: idMirrorRow.mirroredBy !== ""
-                textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 text: qsTr("Mirrored by %1").arg(idMirrorRow.mirroredBy)
-                color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiCaptionSize
-                }
             }
         }
     }
 
-    Text {
-        id: idDisplaysEmpty
-
+    UiText {
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
 
         visible: root.displaysRelevant && MonitorService.monitorsLoaded && MonitorService.monitors.length === 0
-        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         text: qsTr("No displays detected")
         color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiBodySize
-        }
     }
 
     SettingsSliderRow {
-        id: idWorkspacesRow
-
         Layout.fillWidth: true
 
         visible: idWorkspacesSearch.shown

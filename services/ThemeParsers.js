@@ -1,4 +1,5 @@
 .pragma library
+.import "Json.js" as Json
 
 // Portions ported from Omarchy's bin/omarchy-theme-color (MIT); see NOTICE.
 
@@ -29,9 +30,11 @@ function hasControlChars(text) {
 }
 
 function displaySafe(text) {
-    if (typeof text !== "string")
-        return "";
-    return text.replace(CONTROL_CHARS_GLOBAL, "");
+    return typeof text === "string" ? text.replace(CONTROL_CHARS_GLOBAL, "") : "";
+}
+
+function compareText(a, b) {
+    return a < b ? -1 : (a > b ? 1 : 0);
 }
 
 // A theme name is concatenated into a filesystem path and used as a state key,
@@ -39,15 +42,8 @@ function displaySafe(text) {
 // and free of path separators, the catalog field delimiter, the characters a
 // URL reads as fragment or query, and control characters.
 function isValidThemeName(name) {
-    if (typeof name !== "string")
-        return false;
-    if (name === "" || name === "." || name === "..")
-        return false;
-    if (name.includes("/") || name.includes("\\") || name.includes("|"))
-        return false;
-    if (name.includes("#") || name.includes("?"))
-        return false;
-    return !hasControlChars(name);
+    return typeof name === "string" && name !== "" && name !== "." && name !== ".."
+        && !/[/\\|#?]/.test(name) && !hasControlChars(name);
 }
 
 // Palette values reach QML as colors, where an eight-digit value is #aarrggbb.
@@ -85,10 +81,7 @@ function parseTomlString(raw) {
     return space < 0 ? text : text.slice(0, space);
 }
 
-const ANSI_KEYS = [
-    "color0", "color1", "color2", "color3", "color4", "color5", "color6", "color7",
-    "color8", "color9", "color10", "color11", "color12", "color13", "color14", "color15"
-];
+const ANSI_KEYS = Array.from({ length: 16 }, (_, i) => "color" + i);
 
 // Legacy short names mapped onto their canonical v4 role.
 const LEGACY_SHORT_NAMES = {
@@ -101,11 +94,6 @@ const LEGACY_SHORT_NAMES = {
     "light_foreground": "light_fg",
     "bright_foreground": "bright_fg"
 };
-
-const LEGACY_COLOR_KEYS = [
-    "bg", "dark_bg", "darker_bg", "lighter_bg",
-    "fg", "dark_fg", "light_fg", "bright_fg"
-];
 
 // ANSI slots mapped onto the semantic roles, mirroring omarchy-theme-color.
 const ANSI_ROLES = {
@@ -127,42 +115,21 @@ const COLOR_KEYS = PALETTE_REQUIRED_KEYS.concat(
     PALETTE_OPTIONAL_KEYS,
     ["selection_background", "selection_foreground", "cursor", "purple", "bright_purple"],
     ANSI_KEYS,
-    LEGACY_COLOR_KEYS
+    Object.values(LEGACY_SHORT_NAMES)
 );
-
-function hexPair(value, index) {
-    return parseInt(value.slice(index, index + 2), 16);
-}
-
-function toHex(r, g, b) {
-    const clamp = c => Math.max(0, Math.min(255, c));
-    const pair = c => clamp(c).toString(16).padStart(2, "0");
-    return "#" + pair(r) + pair(g) + pair(b);
-}
 
 // Normalize a palette value to lowercase `#rrggbb` or `#rrggbbaa`; an empty
 // string means the value is not a hex color. Short forms expand so an ANSI
 // source is comparable to a canonical key.
 function normalizeColor(value) {
     const text = typeof value === "string" ? value.trim() : "";
-    let match = /^#([0-9a-fA-F]{3})$/.exec(text);
-    if (match) {
-        const h = match[1];
-        return ("#" + h[0] + h[0] + h[1] + h[1] + h[2] + h[2]).toLowerCase();
-    }
-    match = /^#([0-9a-fA-F]{4})$/.exec(text);
-    if (match) {
-        const h = match[1];
-        return ("#" + h[0] + h[0] + h[1] + h[1] + h[2] + h[2] + h[3] + h[3]).toLowerCase();
-    }
-    if (/^#[0-9a-fA-F]{6}$/.test(text) || /^#[0-9a-fA-F]{8}$/.test(text))
-        return text.toLowerCase();
-    return "";
+    if (!isColorValue(text))
+        return "";
+    return (text.length > 5 ? text : text.replace(/[0-9a-f]/gi, "$&$&")).toLowerCase();
 }
 
 function rgbOf(hex) {
-    const h = hex.replace("#", "");
-    return [hexPair(h, 0), hexPair(h, 2), hexPair(h, 4)];
+    return [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
 }
 
 // omarchy's mix: int(a*(1-t) + b*t + 0.5) per channel.
@@ -171,11 +138,9 @@ function mixColor(start, end, amount) {
     const b = normalizeColor(end);
     if (a === "" || b === "")
         return "";
-    const from = rgbOf(a);
+    const channel = (from, to) => Math.floor(from * (1 - amount) + to * amount + 0.5).toString(16).padStart(2, "0");
     const to = rgbOf(b);
-    const t = Math.max(0, Math.min(1, amount));
-    const channel = (x, y) => Math.floor(x * (1 - t) + y * t + 0.5);
-    return toHex(channel(from[0], to[0]), channel(from[1], to[1]), channel(from[2], to[2]));
+    return "#" + rgbOf(a).map((from, i) => channel(from, to[i])).join("");
 }
 
 // omarchy resolves light/dark from a six-digit #rrggbb background (382 is the
@@ -188,16 +153,6 @@ function luminanceMode(background) {
     return rgb[0] + rgb[1] + rgb[2] > 382 ? "light" : "dark";
 }
 
-function resolveMode(declared, modeHint, backgroundRaw) {
-    if (isValidMode(declared["mode"]))
-        return declared["mode"];
-    if (isValidMode(declared["theme_type"]))
-        return declared["theme_type"];
-    if (isValidMode(modeHint))
-        return modeHint;
-    return luminanceMode(backgroundRaw);
-}
-
 // Resolve a colors.toml into the guaranteed v4 palette. A canonical file
 // resolves to itself; a pre-semantic file (ANSI color0-color15 plus a few named
 // roles) is filled in through omarchy-theme-color's cascade, so a theme omarchy
@@ -208,162 +163,85 @@ function parseColors(tomlText, modeHint) {
     if (typeof tomlText !== "string")
         return null;
     const colors = {};
-    const rawColors = {};
-    const declared = {};
-    const lines = tomlText.split("\n");
-    for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (line === "" || line.charAt(0) === "#" || line.charAt(0) === "[")
-            continue;
+    const raw = {};
+    for (const text of tomlText.split("\n")) {
+        const line = text.trim();
         const eq = line.indexOf("=");
-        if (eq <= 0)
+        if (eq <= 0 || line.charAt(0) === "#" || line.charAt(0) === "[")
             continue;
         const key = line.slice(0, eq).trim();
-        const decoded = parseTomlString(line.slice(eq + 1));
-        if (key === "mode" || key === "theme_type") {
-            declared[key] = decoded;
-            continue;
-        }
-        if (!COLOR_KEYS.includes(key))
-            continue;
-        rawColors[key] = decoded;
-        const value = normalizeColor(decoded);
+        raw[key] = parseTomlString(line.slice(eq + 1));
+        const value = COLOR_KEYS.includes(key) ? normalizeColor(raw[key]) : "";
         if (value !== "")
             colors[key] = value;
     }
+    const fill = (key, ...values) => {
+        if (colors[key] === undefined)
+            colors[key] = values.find(value => value !== undefined);
+    };
 
-    for (const canonical in LEGACY_SHORT_NAMES) {
-        const legacy = LEGACY_SHORT_NAMES[canonical];
-        if (colors[canonical] === undefined && colors[legacy] !== undefined)
-            colors[canonical] = colors[legacy];
-    }
-    if (colors["background"] === undefined && colors["color0"] !== undefined)
-        colors["background"] = colors["color0"];
-    if (colors["foreground"] === undefined && colors["color7"] !== undefined)
-        colors["foreground"] = colors["color7"];
+    for (const canonical in LEGACY_SHORT_NAMES)
+        fill(canonical, colors[LEGACY_SHORT_NAMES[canonical]]);
+    fill("background", colors.color0);
+    fill("foreground", colors.color7);
     // omarchy overwrites color0/color7 from the semantic key when it exists, so
     // derived roles read the canonical value rather than a stale ANSI slot.
-    if (colors["background"] !== undefined)
-        colors["color0"] = colors["background"];
-    if (colors["foreground"] !== undefined)
-        colors["color7"] = colors["foreground"];
-    for (const role in ANSI_ROLES) {
-        const ansi = ANSI_ROLES[role];
-        if (colors[role] === undefined && colors[ansi] !== undefined)
-            colors[role] = colors[ansi];
-    }
-    if (colors["magenta"] === undefined && colors["purple"] !== undefined)
-        colors["magenta"] = colors["purple"];
-    if (colors["bright_magenta"] === undefined && colors["bright_purple"] !== undefined)
-        colors["bright_magenta"] = colors["bright_purple"];
-    if (colors["light_foreground"] === undefined)
-        colors["light_foreground"] = colors["color7"] || colors["foreground"];
-    if (colors["bright_foreground"] === undefined)
-        colors["bright_foreground"] = colors["color15"] || colors["foreground"];
-    colors["cursor"] = colors["bright_foreground"];
-    if (colors["lighter_background"] === undefined)
-        colors["lighter_background"] = colors["color0"] || colors["background"];
-    if (colors["dark_foreground"] === undefined)
-        colors["dark_foreground"] = colors["color8"] || colors["foreground"];
-    if (colors["muted"] === undefined)
-        colors["muted"] = colors["color8"] || colors["dark_foreground"];
-    if (colors["selection"] === undefined)
-        colors["selection"] = colors["selection_background"] || colors["color8"]
-            || colors["color0"] || colors["background"];
-    if (colors["selection_background"] === undefined)
-        colors["selection_background"] = colors["selection"];
-    if (colors["selection_foreground"] === undefined)
-        colors["selection_foreground"] = colors["bright_foreground"];
-    if (colors["orange"] === undefined)
-        colors["orange"] = colors["yellow"];
-    if (colors["brown"] === undefined)
-        colors["brown"] = mixColor(colors["orange"], "#000000", 0.5);
-    if (colors["dark_background"] === undefined)
-        colors["dark_background"] = mixColor(colors["background"], "#000000", 0.25);
-    if (colors["darker_background"] === undefined)
-        colors["darker_background"] = mixColor(colors["background"], "#000000", 0.5);
-    if (colors["bright_red"] === undefined)
-        colors["bright_red"] = mixColor(colors["red"], "#ffffff", 0.2);
-    if (colors["bright_yellow"] === undefined)
-        colors["bright_yellow"] = mixColor(colors["yellow"], "#ffffff", 0.2);
-    if (colors["bright_green"] === undefined)
-        colors["bright_green"] = mixColor(colors["green"], "#ffffff", 0.2);
-    if (colors["bright_cyan"] === undefined)
-        colors["bright_cyan"] = mixColor(colors["cyan"], "#ffffff", 0.2);
-    if (colors["bright_blue"] === undefined)
-        colors["bright_blue"] = mixColor(colors["blue"], "#ffffff", 0.2);
-    if (colors["bright_magenta"] === undefined)
-        colors["bright_magenta"] = mixColor(colors["magenta"], "#ffffff", 0.2);
+    colors.color0 = colors.background;
+    colors.color7 = colors.foreground;
+    for (const role in ANSI_ROLES)
+        fill(role, colors[ANSI_ROLES[role]]);
+    fill("magenta", colors.purple);
+    fill("bright_magenta", colors.bright_purple);
+    fill("light_foreground", colors.foreground);
+    fill("bright_foreground", colors.color15, colors.foreground);
+    fill("lighter_background", colors.background);
+    fill("dark_foreground", colors.color8, colors.foreground);
+    fill("muted", colors.color8, colors.dark_foreground);
+    fill("selection", colors.selection_background, colors.color8, colors.background);
+    fill("orange", colors.yellow);
+    fill("brown", mixColor(colors.orange, "#000000", 0.5));
+    fill("dark_background", mixColor(colors.background, "#000000", 0.25));
+    fill("darker_background", mixColor(colors.background, "#000000", 0.5));
+    for (const hue of ["red", "yellow", "green", "cyan", "blue", "magenta"])
+        fill("bright_" + hue, mixColor(colors[hue], "#ffffff", 0.2));
 
     // A theme whose color0 is its background (a light theme with no elevated
     // surface) leaves lighter_background identical to background, so every
     // surface and border token drawn from it vanishes. Step it toward the
     // foreground instead: darker on a light theme, lighter on a dark one.
-    if (colors["lighter_background"] === colors["background"]) {
-        const step = mixColor(colors["background"], colors["foreground"], 0.2);
-        if (step !== "" && step !== colors["background"])
-            colors["lighter_background"] = step;
-        else if (colors["dark_background"] !== undefined)
-            colors["lighter_background"] = colors["dark_background"];
+    if (colors.lighter_background === colors.background) {
+        const step = mixColor(colors.background, colors.foreground, 0.2);
+        colors.lighter_background = step !== "" && step !== colors.background ? step : colors.dark_background;
     }
 
+    if (!PALETTE_REQUIRED_KEYS.every(key => isOpaqueColorValue(colors[key])))
+        return null;
     const palette = {};
-    for (let i = 0; i < PALETTE_REQUIRED_KEYS.length; i++) {
-        const key = PALETTE_REQUIRED_KEYS[i];
-        const value = colors[key];
-        if (!isOpaqueColorValue(value))
-            return null;
-        palette[key] = value.toLowerCase();
+    for (const key of PALETTE_REQUIRED_KEYS.concat(PALETTE_OPTIONAL_KEYS)) {
+        if (isOpaqueColorValue(colors[key]) || (PALETTE_BORDER_KEYS.includes(key) && isColorValue(colors[key])))
+            palette[key] = colors[key];
     }
-    for (let i = 0; i < PALETTE_OPTIONAL_KEYS.length; i++) {
-        const key = PALETTE_OPTIONAL_KEYS[i];
-        const value = colors[key];
-        const valid = PALETTE_BORDER_KEYS.includes(key) ? isColorValue(value) : isOpaqueColorValue(value);
-        if (valid)
-            palette[key] = value.toLowerCase();
-    }
-    let backgroundRaw = rawColors["background"];
-    if (backgroundRaw === undefined)
-        backgroundRaw = rawColors["bg"];
-    if (backgroundRaw === undefined)
-        backgroundRaw = rawColors["color0"];
-    palette["mode"] = resolveMode(declared, modeHint, backgroundRaw);
+    palette.mode = [raw.mode, raw.theme_type, modeHint].find(isValidMode)
+        || luminanceMode(raw.background ?? raw.bg ?? raw.color0);
     return palette;
 }
 
+// No prototype, so a `__proto__` key in a saved map stays data.
 function asPlainObject(value) {
-    if (!value || typeof value !== "object" || Array.isArray(value))
-        return Object.create(null);
-    return Object.assign(Object.create(null), value);
+    const plain = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    return Object.assign(Object.create(null), plain);
 }
 
+// stat's `%f|%s`: hex mode and decimal size. Every digit is required, since an
+// empty field would coerce to 0 and trust a truncated line.
 function isTrustedStat(output) {
-    if (typeof output !== "string")
-        return false;
-    const parts = output.trim().split("|");
-    if (parts.length !== 2)
-        return false;
-    const modeText = parts[0].trim();
-    const sizeText = parts[1].trim();
-    // stat's %f is hex and %s is decimal; an empty field must fail rather than
-    // coerce: Number("") is 0, which would trust a truncated line.
-    if (!/^[0-9a-fA-F]+$/.test(modeText) || !/^[0-9]+$/.test(sizeText))
-        return false;
-    const mode = parseInt(modeText, 16);
-    const size = Number(sizeText);
-    const fileType = mode & 0xF000;
-    return fileType === 0x8000 && size <= THEME_MAX_BYTES;
+    const match = /^\s*([0-9a-fA-F]+)\s*\|\s*([0-9]+)\s*$/.exec(output);
+    return match !== null && (parseInt(match[1], 16) & 0xF000) === 0x8000 && Number(match[2]) <= THEME_MAX_BYTES;
 }
 
 function parseBackgrounds(jsonText) {
-    try {
-        return asPlainObject(JSON.parse(jsonText));
-    } catch (e) {
-        return {};
-    }
+    return asPlainObject(Json.object(jsonText));
 }
-
-const BACKGROUND_SUFFIXES = [".jpg", ".jpeg", ".png", ".webp", ".bmp"]
 
 const BACKGROUND_MAX_BYTES = 33554432
 
@@ -374,59 +252,23 @@ function backgroundMaxBytes() {
 function backgroundName(file) {
     if (typeof file !== "string")
         return "";
-    const text = file.trim();
-    const slash = Math.max(text.lastIndexOf("/"), text.lastIndexOf("\\"));
-    const base = slash >= 0 ? text.slice(slash + 1) : text;
-    if (base === "" || base.charAt(0) === "." || base.includes(".."))
-        return "";
-    if (base.includes("|") || hasControlChars(base))
-        return "";
-    const dot = base.lastIndexOf(".");
-    if (dot <= 0)
-        return "";
-    if (!BACKGROUND_SUFFIXES.includes(base.slice(dot).toLowerCase()))
-        return "";
-    return base;
-}
-
-function compareBackgroundNames(a, b) {
-    if (a.name < b.name)
-        return -1;
-    if (a.name > b.name)
-        return 1;
-    return 0;
+    const base = file.trim().split(/[/\\]/).pop();
+    const valid = /^[^.].*\.(jpe?g|png|webp|bmp)$/i.test(base)
+        && !base.includes("..") && !base.includes("|") && !hasControlChars(base);
+    return valid ? base : "";
 }
 
 function encodePath(path) {
-    if (typeof path !== "string" || path === "")
-        return "";
-    const parts = path.split("/");
-    for (let i = 0; i < parts.length; i++)
-        parts[i] = encodeURIComponent(parts[i]);
-    return parts.join("/");
+    return typeof path === "string" ? path.split("/").map(encodeURIComponent).join("/") : "";
 }
 
 function parseBackgroundList(output, dir) {
     if (typeof output !== "string")
         return [];
-    const base = typeof dir === "string" ? dir : "";
-    const entries = [];
-    const lines = output.split("\n");
-    for (let i = 0; i < lines.length; i++) {
-        const name = lines[i];
-        if (name === "" || name === "." || name === ".." || name.includes("/"))
-            continue;
-        if (hasControlChars(name) || backgroundName(name) !== name)
-            continue;
-        const path = base === "" ? name : base + "/" + name;
-        entries.push({
-            "name": name,
-            "path": path,
-            "url": "file://" + encodePath(path)
-        });
-    }
-    entries.sort(compareBackgroundNames);
-    return entries;
+    return output.split("\n").filter(name => name !== "" && backgroundName(name) === name).map(name => {
+        const path = dir ? dir + "/" + name : name;
+        return { name: name, path: path, url: "file://" + encodePath(path) };
+    }).sort((a, b) => compareText(a.name, b.name));
 }
 
 // The background decisions ThemeService used to hold inline, kept pure: the
@@ -434,23 +276,11 @@ function parseBackgroundList(output, dir) {
 // value the tests can pin without a shell.
 
 function backgroundEntry(entries, name) {
-    if (!Array.isArray(entries))
-        return null;
-    for (let i = 0; i < entries.length; i++) {
-        if (entries[i].name === name)
-            return entries[i];
-    }
-    return null;
+    return Array.isArray(entries) && entries.find(entry => entry.name === name) || null;
 }
 
 function currentBackgroundName(entries, remembered) {
-    if (!Array.isArray(entries))
-        return "";
-    for (let i = 0; i < entries.length; i++) {
-        if (entries[i].name === remembered)
-            return remembered;
-    }
-    return entries.length > 0 ? entries[0].name : "";
+    return (backgroundEntry(entries, remembered) || (entries || [])[0])?.name ?? "";
 }
 
 // A remembered name is trusted only when it is a string; the memory map has no
@@ -464,31 +294,24 @@ function rememberedBackground(memoryJson, theme) {
 // wording is contract; a refusal returns the memory JSON unchanged so the
 // caller never rewrites a state file it did not change.
 function selectBackground(memoryJson, theme, file, entries) {
+    const refuse = reason => ({ message: "error: " + reason, memoryJson: memoryJson, path: "" });
     if (typeof theme !== "string" || theme === "")
-        return { "message": "error: no active theme", "memoryJson": memoryJson, "path": "" };
+        return refuse("no active theme");
     const name = backgroundName(file);
     if (name === "")
-        return { "message": "error: not a background image: " + displaySafe(file), "memoryJson": memoryJson, "path": "" };
+        return refuse("not a background image: " + displaySafe(file));
     const entry = backgroundEntry(entries, name);
     if (entry === null)
-        return { "message": "error: no background named " + displaySafe(name) + " in this theme", "memoryJson": memoryJson, "path": "" };
+        return refuse("no background named " + displaySafe(name) + " in this theme");
     const updated = parseBackgrounds(memoryJson);
     updated[theme] = name;
-    return { "message": "ok: " + name, "memoryJson": JSON.stringify(updated), "path": entry.path };
+    return { message: "ok: " + name, memoryJson: JSON.stringify(updated), path: entry.path };
 }
 
 // false means "no launch": the pick is already applied, so the caller closes
 // the run instead of leaving it phantom-running.
 function backgroundApplyNeeded(path, appliedPath) {
     return typeof path === "string" && path !== "" && path !== appliedPath;
-}
-
-// An empty background list has nothing to retry, so a failed apply finishes
-// the run ok instead of arming futile retries.
-function backgroundApplyRetries(ok, currentPath) {
-    if (ok)
-        return false;
-    return currentPath !== "";
 }
 
 // A scan result is applied only when it belongs to the directory the caller
@@ -500,27 +323,7 @@ function backgroundScanCurrent(scanDir, dir) {
 function displayName(name) {
     if (typeof name !== "string")
         return "";
-    const words = name.split(/[-_]+/);
-    const titled = [];
-    for (let i = 0; i < words.length; i++) {
-        const word = words[i];
-        if (word === "")
-            continue;
-        titled.push(word.charAt(0).toUpperCase() + word.slice(1));
-    }
-    return titled.join(" ");
-}
-
-function compareCatalogNames(a, b) {
-    if (a.displayName < b.displayName)
-        return -1;
-    if (a.displayName > b.displayName)
-        return 1;
-    if (a.name < b.name)
-        return -1;
-    if (a.name > b.name)
-        return 1;
-    return 0;
+    return name.split(/[-_]+/).filter(Boolean).map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
 // One scan record is `name|raw mode|<accent>|<magenta>|<foreground>|<surface>
@@ -533,38 +336,21 @@ function compareCatalogNames(a, b) {
 function parseCatalog(output, themeRoot) {
     if (typeof output !== "string")
         return [];
-    const root = typeof themeRoot === "string" ? themeRoot : "";
     const entries = [];
-    const lines = output.split("\n");
-    for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (line === "")
+    for (const line of output.split("\n")) {
+        const [name, rawMode, ...swatches] = line.split("|");
+        const mode = parseTomlString(rawMode ?? "");
+        if (!isValidMode(mode) || !isValidThemeName(name))
             continue;
-        const parts = line.split("|");
-        if (parts.length < 2)
-            continue;
-        const name = parts[0];
-        const mode = parseTomlString(parts[1]);
-        if (!isValidMode(mode))
-            continue;
-        if (!isValidThemeName(name))
-            continue;
-        const swatches = [];
-        for (let f = 2; f < parts.length; f++) {
-            const value = isOpaqueColorValue(parts[f]) ? normalizeColor(parts[f]) : "";
-            if (value !== "")
-                swatches.push(value);
-        }
         entries.push({
-            "name": name,
-            "displayName": displayName(name),
-            "dir": root + "/" + name,
-            "mode": mode,
-            "swatches": swatches
+            name: name,
+            displayName: displayName(name),
+            dir: (themeRoot || "") + "/" + name,
+            mode: mode,
+            swatches: swatches.filter(isOpaqueColorValue).map(normalizeColor)
         });
     }
-    entries.sort(compareCatalogNames);
-    return entries;
+    return entries.sort((a, b) => compareText(a.displayName, b.displayName) || compareText(a.name, b.name));
 }
 
 // A selection file that parses to a JSON object is a saved selection even when
@@ -572,28 +358,15 @@ function parseCatalog(output, themeRoot) {
 // non-object file is not, so ThemeService may fall back to its default theme
 // rather than treat a corrupt file as a deliberate no-theme choice.
 function isSelectionObject(jsonText) {
-    if (typeof jsonText !== "string")
-        return false;
-    let parsed = null;
-    try {
-        parsed = JSON.parse(jsonText);
-    } catch (e) {
-        return false;
-    }
-    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+    return Json.object(jsonText) !== null;
 }
 
 function parseSelection(jsonText) {
-    let parsed = null;
-    try {
-        parsed = JSON.parse(jsonText);
-    } catch (e) {
-        return { "theme": "", "backgrounds": {} };
-    }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-        return { "theme": "", "backgrounds": {} };
-    const theme = isValidThemeName(parsed.theme) ? parsed.theme : "";
-    return { "theme": theme, "backgrounds": asPlainObject(parsed.backgrounds) };
+    const parsed = Json.object(jsonText);
+    return {
+        theme: isValidThemeName(parsed?.theme) ? parsed.theme : "",
+        backgrounds: asPlainObject(parsed?.backgrounds)
+    };
 }
 
 function serializeSelection(theme, backgroundsJson) {
@@ -604,31 +377,16 @@ function serializeSelection(theme, backgroundsJson) {
 // name reads as enabled, only an explicit false disables, and a key outside the
 // known set is dropped, so a stale or renamed key can never leave a target off.
 function parseTargets(jsonText, keys) {
+    return targetMap(Json.object(jsonText), keys);
+}
+
+function targetMap(map, keys) {
     const out = {};
-    for (let i = 0; i < keys.length; i++)
-        out[keys[i]] = true;
-    let parsed = null;
-    try {
-        parsed = JSON.parse(jsonText);
-    } catch (e) {
-        return out;
-    }
-    if (!parsed || typeof parsed !== "object")
-        return out;
-    for (let i = 0; i < keys.length; i++) {
-        const key = keys[i];
-        if (parsed[key] === false)
-            out[key] = false;
-    }
+    for (const key of keys)
+        out[key] = map?.[key] !== false;
     return out;
 }
 
 function serializeTargets(map, keys) {
-    const src = (map && typeof map === "object") ? map : {};
-    const out = {};
-    for (let i = 0; i < keys.length; i++) {
-        const key = keys[i];
-        out[key] = !(src[key] === false);
-    }
-    return JSON.stringify(out) + "\n";
+    return JSON.stringify(targetMap(map, keys)) + "\n";
 }

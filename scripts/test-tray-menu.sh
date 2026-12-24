@@ -116,11 +116,6 @@ check('indicator/none', cm.hasIndicator([{ kind: 'item', text: 'A', check: '' },
 check('indicator/check', cm.hasIndicator([{ kind: 'item', text: 'A' }, { kind: 'item', text: 'B', check: 'check' }]), true);
 check('indicator/radio', cm.hasIndicator([{ kind: 'item', text: 'A', check: 'radio', checked: false }]), true);
 check('indicator/empty', cm.hasIndicator([]), false);
-check('indicator/undefined', cm.hasIndicator(undefined), false);
-check('indicator/null-entry', cm.hasIndicator([null, { kind: 'item', check: 'check' }]), true);
-check('indicator/width-none', cm.indicatorWidth([{ kind: 'item', text: 'A' }], 16, 8), 0);
-check('indicator/width-some', cm.indicatorWidth([{ kind: 'item', text: 'A', check: 'check' }], 16, 8), 24);
-check('indicator/width-empty', cm.indicatorWidth(undefined, 16, 8), 0);
 console.log('tray-menu: indicator ok');
 NODEEOF
 echo "tray-menu: all ok"

@@ -1,75 +1,28 @@
 #!/usr/bin/env bash
-# Headless gate for services/CoalescedRunLogic.js, the shared "if busy,
-# remember one request; on exit, drain it" Process lifecycle.
-#
-# Node runs the shipped logic file through tests/qmljs.js, so a broken
-# CoalescedRunLogic.js fails here, not in the shell. qmltestrunner then runs
-# the wrapper's event behaviour offscreen with a mock starter and a mock
-# Process-like object (a launch that never runs or never exits must finish,
-# not wedge), and structural greps pin ThemeService, ThemeBackground,
-# WeatherService, CalendarService, SpotifyService, and MonitorService to the
-# module: no hand-rolled queued flags, every decision routes through
-# CoalescedRun, every run watches its Process, and every Process finishes its
-# run from onExited.
+# Headless gate for the shared "if busy, remember one request; on exit, drain
+# it" process lifecycle: CoalescedRunLogic.js under node, the CoalescedRun
+# wrapper under qmltestrunner (a launch that never runs or never exits must
+# finish, not wedge), and QueuedProcess, the Process every service builds on,
+# under a real offscreen quickshell. Structure checks then keep services from
+# hand-rolling the lifecycle again.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 fail() { echo "coalesced-run FAIL: $*" >&2; exit 1; }
 
-SVC="$ROOT/services/ThemeService.qml"
-BG="$ROOT/services/ThemeBackground.qml"
 LOGIC="$ROOT/services/CoalescedRunLogic.js"
 
 # --- 1. structure ---
-test -f "$LOGIC" \
-    || fail "services/CoalescedRunLogic.js is missing"
-test -f "$ROOT/services/CoalescedRun.qml" \
-    || fail "services/CoalescedRun.qml is missing"
-test -f "$BG" \
-    || fail "services/ThemeBackground.qml is missing"
-grep -q '^\.pragma library' "$LOGIC" \
-    || fail "CoalescedRunLogic.js is not a .pragma library"
-grep -q '^CoalescedRun 1.0 CoalescedRun.qml' "$ROOT/services/qmldir" \
-    || fail "CoalescedRun is not registered in services/qmldir"
-grep -q '^ThemeBackground 1.0 ThemeBackground.qml' "$ROOT/services/qmldir" \
-    || fail "ThemeBackground is not registered in services/qmldir"
-grep -q '^import "CoalescedRunLogic.js" as CoalescedRunLogic' "$ROOT/services/CoalescedRun.qml" \
-    || fail "CoalescedRun.qml does not import CoalescedRunLogic.js"
-for svc in "$SVC" "$BG"; do
-    grep -q 'import qs.services' "$svc" \
-        || fail "$(basename "$svc") is missing its qs.services self-import"
+for type in CoalescedRun QueuedProcess; do
+    grep -q "^$type 1.0 $type.qml" "$ROOT/services/qmldir" \
+        || fail "$type is not registered in services/qmldir"
 done
-for run in idCatalogRun idRenderRun idStatRun; do
-    grep -q "$run" "$SVC" \
-        || fail "ThemeService does not coalesce its runs through $run"
-done
-for run in idBackgroundScanRun idBackgroundApplyRun; do
-    grep -q "$run" "$BG" \
-        || fail "ThemeBackground does not coalesce its runs through $run"
-done
-# Every run must watch its Process: a launch that never runs (a missing
-# binary, an exec with an empty command) has no exited to close it, so the
-# wrapper needs the process to notice.
-for pair in "idCatalogProcess idCatalogRun" "idStatProcess idStatRun" \
-            "idRenderProcess idRenderRun"; do
-    set -- $pair
-    grep -qF "process: $1" "$SVC" \
-        || fail "$2 does not bind process: $1, so a failed launch would wedge it"
-done
-for pair in "idBackgroundScanProcess idBackgroundScanRun" \
-            "idBackgroundApplyProcess idBackgroundApplyRun"; do
-    set -- $pair
-    grep -qF "process: $1" "$BG" \
-        || fail "$2 does not bind process: $1, so a failed launch would wedge it"
-done
-if grep -qE 'catalogQueued|renderQueued|backgroundsQueued|statQueued|backgroundQueuedPath|backgroundAttempts' "$SVC" "$BG"; then
-    fail "a theme service hand-rolls a queued flag; CoalescedRun owns the run lifecycle"
+# QueuedProcess owns the lifecycle; a service that wires its own run can forget
+# to bind the process or to finish it, and wedge.
+if grep -lE 'CoalescedRun \{|\.finished\(|[a-z]Queued\b' "$ROOT"/services/*.qml | grep -vE '/(CoalescedRun|QueuedProcess)\.qml$'; then
+    fail "the services above hand-roll a run; use QueuedProcess"
 fi
-grep -qF 'maxRetries: 5' "$BG" \
-    || fail "ThemeBackground lost the background apply retry budget of 5"
-grep -q 'idBackgroundRetryTimer.restart()' "$BG" \
-    || fail "ThemeBackground's retry decision no longer arms the background retry timer"
 
 # --- 2. the lifecycle runs for real under node ---
 node - "$ROOT/tests/qmljs.js" "$LOGIC" <<'NODEEOF'
@@ -158,16 +111,6 @@ r = cr.exited(r.state, true, {});
 check('tick/c-drains-after-b', [r.start, r.arg, r.state.running], [true, 'c', true]);
 check('tick/idle-after-c', cr.exited(r.state, true, {}).state, IDLE);
 
-// gated request is held, then ungate starts it
-r = cr.request(idle, 'g', { gated: true });
-check('gate/held', [r.start, r.state.pending, r.state.pendingArg], [false, true, 'g']);
-r = cr.request(r.state, 'h', { gated: true });
-check('gate/latest-wins', r.state.pendingArg, 'h');
-r = cr.release(r.state);
-check('gate/release-starts', [r.start, r.arg], [true, 'h']);
-check('gate/released-state', r.state,
-      { running: true, pending: false, pendingArg: undefined, arg: 'h', attempts: 0 });
-
 // release with nothing held is inert, and a running run is not double-started
 check('release/nothing', cr.release(idle).start, false);
 check('release/while-busy', cr.release(busy).start, false);
@@ -208,126 +151,36 @@ else
     fi
 fi
 
-# --- 4. the wiring mesh: every run finishes exactly on the Process's exit ---
-for pair in "idCatalogProcess idCatalogRun" "idStatProcess idStatRun" \
-            "idRenderProcess idRenderRun"; do
-    set -- $pair
-    BLOCK="$(awk -v name="$1" '
-        !found && $0 == "        id: " name { found = 1; next }
-        found { if ($0 == "    }") exit; print }
-    ' "$SVC")"
-    test -n "$BLOCK" || fail "could not extract the $1 block"
-    echo "$BLOCK" | grep -q "$2.finished(" \
-        || fail "$1 does not finish its run on exit"
-done
-BLOCK="$(awk -v name="idBackgroundScanProcess" '
-    !found && $0 == "        id: " name { found = 1; next }
-    found { if ($0 == "    }") exit; print }
-' "$BG")"
-test -n "$BLOCK" || fail "could not extract the idBackgroundScanProcess block"
-echo "$BLOCK" | grep -q 'idBackgroundScanRun.finished(' \
-    || fail "idBackgroundScanProcess does not finish its run on exit"
-# The apply Process routes its exit through the module's exit function, which
-# finishes the run (after clearing the applied path on the retry branch).
-BLOCK="$(awk -v name="idBackgroundApplyProcess" '
-    !found && $0 == "        id: " name { found = 1; next }
-    found { if ($0 == "    }") exit; print }
-' "$BG")"
-test -n "$BLOCK" || fail "could not extract the idBackgroundApplyProcess block"
-echo "$BLOCK" | grep -q 'root.backgroundApplyExited(' \
-    || fail "the background apply Process does not route its exit through the exit function"
-grep -q 'function backgroundApplyExited' "$BG" \
-    || fail "ThemeBackground has no backgroundApplyExited to finish the apply run"
-APPLY_BLOCK="$(awk '/function backgroundApplyExited/{flag=1} flag{print} flag && /^    \}$/{exit}' "$BG")"
-test -n "$APPLY_BLOCK" || fail "could not extract backgroundApplyExited"
-echo "$APPLY_BLOCK" | grep -q 'idBackgroundApplyRun.finished(' \
-    || fail "backgroundApplyExited does not finish the apply run"
+# --- 4. QueuedProcess under a real quickshell (skip without qs) ---
+if ! command -v qs >/dev/null 2>&1; then
+    echo "coalesced-run: qs not found, skipping the QueuedProcess test" >&2
+else
+    QP_DIR="$(mktemp -d)"
+    trap 'rm -rf "${QP_DIR:?}"' EXIT
+    mkdir "$QP_DIR/services"
+    cp "$ROOT/tests/fixtures/queued-process/shell.qml" "$QP_DIR/"
+    cp "$ROOT/services/QueuedProcess.qml" "$ROOT/services/CoalescedRun.qml" "$LOGIC" "$QP_DIR/services/"
+    printf 'CoalescedRun 1.0 CoalescedRun.qml\nQueuedProcess 1.0 QueuedProcess.qml\n' > "$QP_DIR/services/qmldir"
+    QP_OUT="$(env -u WAYLAND_DISPLAY -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen timeout --foreground 15 qs -p "$QP_DIR" --no-color 2>&1 || true)"
+    if grep -q 'queued FAIL' <<<"$QP_OUT" || ! grep -q 'queued done' <<<"$QP_OUT"; then
+        echo "$QP_OUT" >&2
+        fail "the QueuedProcess test failed"
+    fi
+fi
 
-# --- 5. Weather and Calendar coalesce the same way ---
-WSVC="$ROOT/services/WeatherService.qml"
+# --- 5. boot runs once ---
+# The zone clock must not run before the zones state loads, or boot issues two
+# runs (defaults, then the loaded zones).
 CSVC="$ROOT/services/CalendarService.qml"
-for svc in "$WSVC" "$CSVC"; do
-    grep -q '^import qs.services' "$svc" \
-        || fail "$(basename "$svc") is missing its qs.services self-import"
-done
-for pair in "$WSVC:idWeatherProcess:idWeatherRun" "$WSVC:idGeocodeProcess:idGeocodeRun" \
-            "$CSVC:idEventsProcess:idEventsRun" "$CSVC:idZoneProcess:idZoneRun"; do
-    IFS=: read -r svc proc run <<<"$pair"
-    grep -q "$run" "$svc" \
-        || fail "$(basename "$svc") does not coalesce through $run"
-    grep -qF "process: $proc" "$svc" \
-        || fail "$run does not bind process: $proc, so a failed launch would wedge it"
-    BLOCK="$(awk -v name="$proc" '
-        !found && $0 == "        id: " name { found = 1; next }
-        found { if ($0 == "    }") exit; print }
-    ' "$svc")"
-    test -n "$BLOCK" || fail "could not extract the $proc block"
-    echo "$BLOCK" | grep -q "$run.finished(" \
-        || fail "$proc does not finish its run on exit"
-done
-if grep -qE 'pollQueued|geocodeQueued|eventsPollQueued|zonePollQueued' "$WSVC" "$CSVC"; then
-    fail "a service hand-rolls a queued flag; CoalescedRun owns the run lifecycle"
-fi
-# The zone clock must not run before the zones state loads, or boot issues
-# two runs (defaults, then the loaded zones). The minute timer skips until
-# the load and the load itself requests the single boot run; a zone change only
-# repolls once loaded. Same-tick requests share one Qt.callLater target.
-ZTIMER="$(awk '$0 == "        id: idZoneTimer" { found = 1; next } found { if ($0 == "    }") exit; print }' "$CSVC")"
-test -n "$ZTIMER" || fail "could not extract the idZoneTimer block"
-echo "$ZTIMER" | grep -qF 'idZonesState.loaded && !idZoneRun.running' \
-    || fail "idZoneTimer requests a zone run before the zones state loads"
-if echo "$ZTIMER" | grep -q 'triggeredOnStart'; then
-    fail "idZoneTimer triggers on start, a second boot zone run"
-fi
-grep -qF 'target: idZonesState' "$CSVC" \
-    || fail "CalendarService does not request the boot zone run from the zones load"
-grep -qF 'if (idZonesState.loaded)' "$CSVC" \
-    || fail "onWorldZonesChanged repolls before the zones state has loaded"
-
-# The weather boot fetch is load-driven: the location file's first load
-# defers bootPoll, which polls only when applyLocation did not already. The
-# node test in test-settings.sh covers the pure decision; this pins the
-# trigger, since the QML ordering itself is only inspectable.
-grep -qF 'Qt.callLater(root.bootPoll)' "$WSVC" \
+grep -A1 'function repollZoneTimes' "$CSVC" | grep -qF 'if (idZonesState.loaded)' \
+    || fail "CalendarService requests a zone run before the zones state loads"
+# The weather boot fetch is load-driven: the location file's first load defers
+# bootPoll, which polls only when applyLocation did not already.
+grep -qF 'Qt.callLater(root.bootPoll)' "$ROOT/services/WeatherService.qml" \
     || fail "WeatherService does not defer the boot poll from the location load"
-grep -qF 'readonly property bool searchBusy: idGeocodeRun.running' "$WSVC" \
-    || fail "the geocode search does not report busy through its run"
 
-# --- 6. Spotify and Monitor coalesce the poll the same way ---
-PSSVC="$ROOT/services/SpotifyService.qml"
-PMSVC="$ROOT/services/MonitorService.qml"
-for svc in "$PSSVC" "$PMSVC"; do
-    grep -q '^import qs.services' "$svc" \
-        || fail "$(basename "$svc") is missing its qs.services self-import"
-done
-for pair in "$PSSVC:idDevicesProcess:idDevicesRun" "$PMSVC:idMonitorsProcess:idMonitorsRun"; do
-    IFS=: read -r svc proc run <<<"$pair"
-    grep -q "$run" "$svc" \
-        || fail "$(basename "$svc") does not coalesce through $run"
-    grep -qF "process: $proc" "$svc" \
-        || fail "$run does not bind process: $proc, so a failed launch would wedge it"
-    BLOCK="$(awk -v name="$proc" '
-        !found && $0 == "        id: " name { found = 1; next }
-        found { if ($0 == "    }") exit; print }
-    ' "$svc")"
-    test -n "$BLOCK" || fail "could not extract the $proc block"
-    echo "$BLOCK" | grep -q "$run.finished(" \
-        || fail "$proc does not finish its run on exit"
-done
-if grep -qE 'pollQueued|pendingRefresh' "$PSSVC" "$PMSVC"; then
-    fail "a service hand-rolls a queued flag; CoalescedRun owns the run lifecycle"
-fi
-# The Spotify transfer keeps its drop-when-busy semantics: it must not join
-# the poll run, where a second pick would become a queued request.
-TRANSFER_BLOCK="$(awk -v name="idTransferProcess" '
-    !found && $0 == "        id: " name { found = 1; next }
-    found { if ($0 == "    }") exit; print }
-' "$PSSVC")"
-test -n "$TRANSFER_BLOCK" || fail "could not extract the Spotify transfer Process block"
-echo "$TRANSFER_BLOCK" | grep -q 'root.applyTransferResult(' \
-    || fail "the Spotify transfer Process no longer applies its own result"
-if grep -qF 'process: idTransferProcess' "$PSSVC"; then
-    fail "the Spotify transfer must drop while busy, not coalesce into a run"
-fi
+# --- 6. the Spotify transfer drops while busy instead of queuing a second pick ---
+grep -B1 'id: idTransferProcess' "$ROOT/services/SpotifyService.qml" | grep -q ' Process {' \
+    || fail "the Spotify transfer must drop while busy, not queue"
 
 echo "coalesced-run: all ok"

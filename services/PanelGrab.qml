@@ -33,8 +33,6 @@ Singleton {
     property int shownCount: 0
 
     HyprlandFocusGrab {
-        id: idFocusGrab
-
         active: root.shownPanels.length > 0
         windows: root.windows
         onCleared: root.dismiss()

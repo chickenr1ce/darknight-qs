@@ -1,14 +1,17 @@
 .pragma library
 
 function hasIndicator(list) {
-    const items = list || [];
-    for (let i = 0; i < items.length; i++) {
-        if (items[i] && items[i].check)
-            return true;
-    }
-    return false;
+    return list.some(item => item.check);
 }
 
-function indicatorWidth(list, glyphWidth, spacing) {
-    return hasIndicator(list) ? glyphWidth + spacing : 0;
+function hasSubmenu(item) {
+    return (item?.submenu?.length ?? 0) > 0;
+}
+
+function isActionable(item) {
+    return item?.kind === "item" && item.enabled !== false;
+}
+
+function actionableIndexes(list) {
+    return Array.from(list.keys()).filter(index => isActionable(list[index]));
 }

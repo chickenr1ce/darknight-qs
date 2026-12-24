@@ -11,10 +11,10 @@ import "WifiLogic.js" as WifiLogic
 // The only file that imports Quickshell.Networking. Everything the rest of the
 // shell sees is plain data or a live WifiNetwork handed to a helper below; the
 // PSK never leaves connect().
-Singleton {
+PanelService {
     id: root
 
-    readonly property var wifiDevice: root.findWifiDevice()
+    readonly property var wifiDevice: Networking.devices.values.find(device => device.type === DeviceType.Wifi) ?? null
     readonly property bool available: root.wifiDevice !== null
     readonly property bool hardwareBlocked: Networking.wifiHardwareEnabled === false
     readonly property bool enabled: root.available && Networking.wifiEnabled && !root.hardwareBlocked
@@ -22,14 +22,13 @@ Singleton {
     // Live WifiNetwork objects in display order. Like Bluetooth, the list is
     // reassigned only when the set or order changes, so a delegate keyed on a
     // network survives signal updates and keeps its focus and typed password.
-    property var networkList: []
-    readonly property var networks: root.networkList
+    property var networks: []
     readonly property var connectedNetwork: root.networks.find(network => network.connected) ?? null
     readonly property string connectingName: root.networks.find(network => root.isConnecting(network))?.name ?? ""
 
-    readonly property bool connected: connectedNetwork !== null
-    readonly property string ssid: connectedNetwork ? connectedNetwork.name : ""
-    readonly property real signalStrength: connectedNetwork ? connectedNetwork.signalStrength : 0
+    readonly property bool connected: root.connectedNetwork !== null
+    readonly property string ssid: root.connectedNetwork ? root.connectedNetwork.name : ""
+    readonly property real signalStrength: root.connectedNetwork ? root.connectedNetwork.signalStrength : 0
 
     readonly property string barGlyph: Icons[WifiLogic.glyphKey({
         available: root.available,
@@ -40,9 +39,9 @@ Singleton {
     // Per machine (state file): a narrow laptop bar can drop the network name
     // and keep only the glyph; the name stays in the tooltip and the panel.
     property bool showNameInBar: true
-    readonly property string barLabel: root.enabled && root.showNameInBar ? WifiLogic.barLabel(root.ssid) : ""
+    readonly property string barLabel: root.enabled && root.showNameInBar ? root.ssid : ""
     readonly property string statusText: WifiLogic.statusText(root.statusView())
-    readonly property string tooltipText: WifiLogic.tooltipText(root.statusView())
+    readonly property string tooltipText: WifiLogic.statusText(root.statusView())
 
     // Last failed connect, cleared when the next connect starts. failureCount
     // ticks on every failure so the centre can react to a repeat of the same one.
@@ -52,19 +51,6 @@ Singleton {
     property int failureCount: 0
 
     property bool scanRequested: false
-
-    readonly property PanelState panelState: idPanelState
-
-    readonly property BarAnchor barAnchor: idBarAnchor
-
-    function findWifiDevice(): var {
-        const devices = Networking.devices.values;
-        for (let i = 0; i < devices.length; i++) {
-            if (devices[i].type === DeviceType.Wifi)
-                return devices[i];
-        }
-        return null;
-    }
 
     function statusView(): var {
         return {
@@ -155,8 +141,8 @@ Singleton {
     // Rebuild the sorted list only when its order actually changed.
     function refreshNetworks(): void {
         const live = root.wifiDevice ? WifiLogic.sorted(root.wifiDevice.networks.values) : [];
-        if (!WifiLogic.sameOrder(root.networkList, live))
-            root.networkList = live;
+        if (!WifiLogic.sameOrder(root.networks, live))
+            root.networks = live;
     }
 
     function setEnabled(on: bool): void {
@@ -195,7 +181,7 @@ Singleton {
 
     // Scan only while the radio is on and the panel is open.
     function syncScan(): void {
-        root.setScanning(idPanelState.visible && root.enabled);
+        root.setScanning(root.panelVisible && root.enabled);
     }
 
     // Only the PSK argument carries a secret. It goes straight into
@@ -223,6 +209,7 @@ Singleton {
     }
 
     onEnabledChanged: root.syncScan()
+    onPanelVisibleChanged: root.syncScan()
 
     onWifiDeviceChanged: {
         root.refreshNetworks();
@@ -235,18 +222,7 @@ Singleton {
         id: idWifiSettings
 
         name: "wifi-settings"
-        createDir: true
         onParsed: text => root.applySettings(text)
-    }
-
-    PanelState {
-        id: idPanelState
-
-        onVisibleChanged: root.syncScan()
-    }
-
-    BarAnchor {
-        id: idBarAnchor
     }
 
     // connectionFailed and the per-network properties live on each Network, not
@@ -288,11 +264,11 @@ Singleton {
         target: "wifi"
 
         function toggle(): string {
-            return idBarAnchor.requestToggle() ? "ok" : "error: wifi module is hidden";
+            return root.togglePanel("wifi");
         }
 
-        function close(): void {
-            idPanelState.closeFromOutside();
+        function close(): string {
+            return root.closePanel();
         }
 
         function status(): string {

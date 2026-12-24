@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import qs.components
 import qs.config
 import qs.services
 
@@ -11,15 +12,12 @@ RowLayout {
     spacing: Globals.rowSpacing
 
     Repeater {
-        id: idTabsRepeater
-
         model: DashboardService.tabs
 
         delegate: Item {
             id: idTab
 
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
             required property var modelData
 
@@ -42,27 +40,17 @@ RowLayout {
 
                 spacing: Globals.dayCellGap
 
-                Text {
-                    id: idTabLabel
-
+                UiText {
                     Layout.fillWidth: true
 
                     horizontalAlignment: Text.AlignHCenter
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: idTab.modelData.title
                     color: idTab.isActive || idTab.hovered ? Colors.text : Colors.textSubtle
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                        weight: idTab.isActive ? Font.DemiBold : Font.Normal
-                    }
+                    font.weight: idTab.isActive ? Font.DemiBold : Font.Normal
                 }
 
                 Rectangle {
-                    id: idTabUnderline
-
                     Layout.fillWidth: true
                     Layout.preferredHeight: Globals.armedEdgeWidth
 

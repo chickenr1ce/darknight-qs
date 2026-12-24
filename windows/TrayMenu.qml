@@ -70,8 +70,6 @@ PanelWindow {
     }
 
     Timer {
-        id: idTrayMenuLoadTimer
-
         interval: Globals.trayMenuLoadTimeoutMs
         running: root.panelVisible && !root.loaded
         onTriggered: root.panel.closeFromOutside()

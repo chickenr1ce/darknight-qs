@@ -11,10 +11,7 @@ Singleton {
     id: root
 
     readonly property string defaultTerminal: "kitty -e"
-    readonly property string terminalCommand: {
-        const text = String(root.state.terminal || "").trim();
-        return text === "" ? root.defaultTerminal : text;
-    }
+    readonly property string terminalCommand: String(root.state.terminal || "").trim() || root.defaultTerminal
     readonly property var terminalPrefix: AppLogic.terminalArgv(root.terminalCommand)
 
     property var state: ({})
@@ -25,13 +22,7 @@ Singleton {
 
     readonly property var toplevels: Hyprland.toplevels?.values ?? []
 
-    readonly property var toplevelClassLists: {
-        const tops = root.toplevels;
-        const lists = [];
-        for (let i = 0; i < tops.length; i++)
-            lists.push(HyprlandFocus.classSources(tops[i]));
-        return lists;
-    }
+    readonly property var toplevelClassLists: root.toplevels.map(HyprlandFocus.classSources)
 
     property int runningMapRevision: 0
 
@@ -43,24 +34,12 @@ Singleton {
     readonly property var hidden: root.state.hidden || []
     readonly property var recent: root.state.recent || []
 
-    readonly property var hiddenEntries: {
-        const records = root.resolveHidden(root.entries, root.hidden);
-        const out = [];
-        for (let i = 0; i < records.length; i++) {
-            const record = records[i].entry;
-            if (record) {
-                out.push({ id: record.id, name: record.name, source: root.iconFor(record) });
-                continue;
-            }
-            const entry = DesktopEntries.byId(records[i].id);
-            out.push({
-                id: records[i].id,
-                name: entry ? entry.name : records[i].id,
-                source: entry ? root.iconForName(entry.icon) : ""
-            });
-        }
-        return out;
-    }
+    readonly property var visibleEntries: AppLogic.visibleEntries(root.entries, root.hidden)
+
+    readonly property var hiddenEntries: AppLogic.resolveHidden(root.entries, root.hidden).map(hidden => {
+        const entry = hidden.entry ?? DesktopEntries.byId(hidden.id);
+        return { id: hidden.id, name: entry?.name ?? hidden.id, source: root.iconForName(entry?.icon) };
+    })
 
     onStateChanged: root.saveState()
     onEntriesChanged: root.iconCache = ({})
@@ -69,38 +48,22 @@ Singleton {
         id: idAppState
 
         name: "app-launcher"
-        createDir: true
         onParsed: text => root.applyState(text)
     }
 
     function buildRecords(): var {
-        const list = DesktopEntries.applications.values;
-        const plain = [];
-        for (let i = 0; i < list.length; i++) {
-            const entry = list[i];
-            if (!entry)
-                continue;
-            const actions = [];
-            const sourceActions = entry.actions || [];
-            for (let j = 0; j < sourceActions.length; j++) {
-                const action = sourceActions[j];
-                if (action)
-                    actions.push({ name: action.name, icon: action.icon, index: j });
-            }
-            plain.push({
-                id: entry.id,
-                name: entry.name,
-                genericName: entry.genericName,
-                keywords: entry.keywords,
-                icon: entry.icon,
-                startupClass: entry.startupClass,
-                runInTerminal: entry.runInTerminal,
-                command: entry.command,
-                actions: actions,
-                entry: entry
-            });
-        }
-        return AppLogic.makeRecords(plain);
+        return AppLogic.makeRecords(DesktopEntries.applications.values.filter(Boolean).map(entry => ({
+            id: entry.id,
+            name: entry.name,
+            genericName: entry.genericName,
+            keywords: entry.keywords,
+            icon: entry.icon,
+            startupClass: entry.startupClass,
+            runInTerminal: entry.runInTerminal,
+            command: entry.command,
+            actions: entry.actions,
+            entry: entry
+        })));
     }
 
     function rebuildRunningMap(): var {
@@ -109,51 +72,47 @@ Singleton {
     }
 
     function iconFor(record): string {
-        if (!record || record.icon === "")
-            return "";
-        return root.iconForName(record.icon);
+        return root.iconForName(record?.icon);
     }
 
     function iconForName(name): string {
         if (!name)
             return "";
-        const cached = root.iconCache[name];
-        if (typeof cached === "string")
-            return cached;
-        const path = Quickshell.iconPath(name, true);
-        root.iconCache[name] = path;
-        return path;
+        return root.iconCache[name] ?? (root.iconCache[name] = Quickshell.iconPath(name, true));
+    }
+
+    function entryForClass(cls): DesktopEntry {
+        const name = String(cls ?? "").trim();
+        return name === "" ? null : DesktopEntries.heuristicLookup(name);
     }
 
     function iconForClass(cls): string {
-        const name = String(cls ?? "").trim();
-        if (name === "")
-            return "";
-        const entry = DesktopEntries.heuristicLookup(name);
-        return entry ? root.iconForName(entry.icon) : "";
+        return root.iconForName(root.entryForClass(cls)?.icon);
     }
 
     function appNameForClass(cls): string {
-        const name = String(cls ?? "").trim();
-        if (name === "")
-            return "";
-        const entry = DesktopEntries.heuristicLookup(name);
-        return entry && entry.name ? String(entry.name) : name;
+        return root.entryForClass(cls)?.name || String(cls ?? "").trim();
     }
 
-    function launch(record, keepOpen): void {
-        if (!record)
-            return;
-        const entry = record.entry;
-        if (!entry)
-            return;
-        if (record.runInTerminal)
-            Quickshell.execDetached(root.terminalPrefix.concat(record.command || []));
-        else
-            entry.execute();
+    // Every launch path ends here: it counts as recent and closes the dashboard.
+    function launched(record, keepOpen): void {
         root.recordLaunch(record.id);
         if (!keepOpen)
             DashboardService.close();
+    }
+
+    function argvFor(record): var {
+        return (record.runInTerminal ? root.terminalPrefix : []).concat(record.command || []);
+    }
+
+    function launch(record, keepOpen): void {
+        if (!record?.entry)
+            return;
+        if (record.runInTerminal)
+            Quickshell.execDetached(root.argvFor(record));
+        else
+            record.entry.execute();
+        root.launched(record, keepOpen);
     }
 
     function launchKeep(record): void {
@@ -161,23 +120,15 @@ Singleton {
     }
 
     function launchAction(record, index): void {
-        const entry = record ? record.entry : null;
-        if (!entry || !entry.actions || index < 0 || index >= entry.actions.length)
+        const action = record?.entry?.actions?.[index];
+        if (!action)
             return;
-        entry.actions[index].execute();
-        root.recordLaunch(record.id);
-        DashboardService.close();
-    }
-
-    function anchorMonitorName(): string {
-        const screen = DashboardService.anchorScreen;
-        return screen ? screen.name : "";
+        action.execute();
+        root.launched(record, false);
     }
 
     function totalWorkspaces(): int {
-        const enabled = MonitorService.enabledMonitors;
-        const monitors = enabled && enabled.length > 0 ? enabled.length : 1;
-        return MonitorService.workspacesPerMonitor * monitors;
+        return MonitorService.workspacesPerMonitor * Math.max(1, MonitorService.enabledMonitors.length);
     }
 
     function workspaceFor(n): int {
@@ -189,77 +140,37 @@ Singleton {
     }
 
     function workspaceSnapshot(): var {
+        const anchorName = DashboardService.anchorScreen?.name ?? "";
         const names = MonitorService.orderedMonitors;
-        const anchorName = root.anchorMonitorName();
-        const firstWorkspaces = [];
-        for (let i = 0; i < names.length; i++)
-            firstWorkspaces.push({ name: names[i], first: MonitorService.firstWorkspaceFor(names[i]) });
-        if (anchorName !== "" && names.indexOf(anchorName) === -1)
-            firstWorkspaces.push({ name: anchorName, first: MonitorService.firstWorkspaceFor(anchorName) });
-        const enabled = MonitorService.enabledMonitors;
-        const enabledNames = [];
-        for (let i = 0; i < enabled.length; i++) {
-            if (enabled[i] && enabled[i].name)
-                enabledNames.push(enabled[i].name);
-        }
-        const hypr = Hyprland.monitors?.values ?? [];
-        const hyprMonitors = [];
-        for (let i = 0; i < hypr.length; i++) {
-            const monitor = hypr[i];
-            if (!monitor || !monitor.name)
-                continue;
-            const workspace = monitor.activeWorkspace;
-            hyprMonitors.push({
-                name: monitor.name,
-                activeWorkspaceId: workspace ? workspace.id : -1
-            });
-        }
-        const tops = root.toplevels;
-        const toplevelWorkspaceIds = [];
-        for (let i = 0; i < tops.length; i++) {
-            const workspace = tops[i].workspace;
-            toplevelWorkspaceIds.push(workspace ? workspace.id : null);
-        }
         return {
             orderedNames: names,
-            enabledNames: enabledNames,
-            firstWorkspaces: firstWorkspaces,
-            hyprMonitors: hyprMonitors,
-            toplevelWorkspaceIds: toplevelWorkspaceIds,
+            enabledNames: MonitorService.enabledMonitors.map(monitor => monitor.name),
+            firstWorkspaces: names.concat([anchorName]).map(name => ({ name: name, first: MonitorService.firstWorkspaceFor(name) })),
+            hyprMonitors: (Hyprland.monitors?.values ?? []).map(monitor => ({
+                name: monitor.name,
+                activeWorkspaceId: monitor.activeWorkspace?.id ?? -1
+            })),
+            toplevelWorkspaceIds: root.toplevels.map(toplevel => toplevel.workspace?.id ?? null),
             perMonitor: MonitorService.workspacesPerMonitor,
             anchorName: anchorName
         };
     }
 
-    function workspaceMenuItems(): var {
-        return AppLogic.workspaceMenu(root.workspaceSnapshot());
-    }
-
     function launchOnWorkspace(record, workspace, keepOpen): void {
         if (!record || workspace < 1)
             return;
-        const parts = record.runInTerminal ? root.terminalPrefix.concat(record.command || []) : (record.command || []);
-        const command = AppLogic.shellCommand(parts);
-        if (command === "")
-            return;
-        if (!HyprlandDispatch.execOnWorkspace(command, workspace))
-            return;
-        root.recordLaunch(record.id);
-        if (!keepOpen)
-            DashboardService.close();
+        const command = AppLogic.shellCommand(root.argvFor(record));
+        if (command !== "" && HyprlandDispatch.execOnWorkspace(command, workspace))
+            root.launched(record, keepOpen);
     }
 
     function copyCommand(record): void {
-        if (!record)
-            return;
-        root.copyText((record.command || []).join(" "));
+        root.copyText((record?.command || []).join(" "));
     }
 
     function copyText(text): void {
-        const payload = text || "";
-        if (payload === "")
-            return;
-        Quickshell.execDetached(["wl-copy", payload]);
+        if (text)
+            Quickshell.execDetached(["wl-copy", text]);
     }
 
     function runQuery(text): void {
@@ -271,115 +182,60 @@ Singleton {
     }
 
     function recordLaunch(id): void {
-        if (!id)
-            return;
-        root.setState(root.pinned, root.hidden, AppLogic.recordLaunch(root.recent, id, 8));
+        if (id)
+            root.setState({ recent: AppLogic.recordLaunch(root.recent, id, 8) });
     }
 
     function isPinned(id): bool {
-        return root.pinned.indexOf(id) !== -1;
+        return root.pinned.includes(id);
     }
 
     function togglePin(id): void {
-        if (!id)
-            return;
-        root.setState(AppLogic.togglePin(root.pinned, id), root.hidden, root.recent);
+        if (id)
+            root.setState({ pinned: AppLogic.togglePin(root.pinned, id) });
     }
 
     function hide(id): void {
-        if (!id)
-            return;
-        root.setState(root.pinned, AppLogic.hide(root.hidden, id), root.recent);
+        if (id)
+            root.setState({ hidden: AppLogic.hide(root.hidden, id) });
     }
 
     function unhide(id): void {
-        if (!id)
-            return;
-        root.setState(root.pinned, AppLogic.unhide(root.hidden, id), root.recent);
+        if (id)
+            root.setState({ hidden: AppLogic.unhide(root.hidden, id) });
     }
 
     function windowsFor(record): var {
-        if (!record)
-            return [];
-        const keys = record.keys || [];
-        if (keys.length === 0)
-            return [];
-        const tops = root.toplevels;
-        const lists = [];
-        for (let i = 0; i < tops.length; i++)
-            lists.push(HyprlandFocus.classSources(tops[i]));
-        const indexes = AppLogic.windowIndexesFor(keys, lists);
-        const out = [];
-        for (let i = 0; i < indexes.length; i++)
-            out.push(tops[indexes[i]]);
-        return out;
+        return AppLogic.windowIndexesFor(record?.keys, root.toplevelClassLists).map(index => root.toplevels[index]);
     }
 
     function runningCount(record): int {
-        if (!record)
-            return 0;
-        const count = root.runningMap[record.id];
-        return typeof count === "number" ? count : 0;
+        return root.runningMap[record?.id] ?? 0;
     }
 
     function focusWindows(record): void {
-        if (!record)
-            return;
         const windows = root.windowsFor(record);
-        if (windows.length === 0)
+        const target = windows.find(window => window.activated) ?? windows[0];
+        if (!target)
             return;
-        let target = windows[0];
-        for (let i = 0; i < windows.length; i++) {
-            if (windows[i].activated === true) {
-                target = windows[i];
-                break;
-            }
-        }
         DashboardService.close();
         HyprlandFocus.focusAddress(target.address);
     }
 
     function killWindows(record): void {
-        const windows = root.windowsFor(record);
-        for (let i = 0; i < windows.length; i++) {
-            const handle = windows[i].wayland;
-            if (handle)
-                handle.close();
-        }
+        root.windowsFor(record).forEach(window => window.wayland?.close());
     }
 
-    function visibleEntries(entries, hiddenIds): var {
-        return AppLogic.visibleEntries(entries, hiddenIds);
-    }
-
-    function resolveHidden(entries, hiddenIds): var {
-        return AppLogic.resolveHidden(entries, hiddenIds);
-    }
-
-    function setState(pinned, hidden, recent): void {
-        const next = {};
-        next["pinned"] = pinned || [];
-        next["hidden"] = hidden || [];
-        next["recent"] = recent || [];
-        next["terminal"] = root.state.terminal || "";
-        root.state = next;
+    function setState(changes): void {
+        root.state = Object.assign({}, root.state, changes);
     }
 
     function setTerminal(value): void {
-        const next = {};
-        next["pinned"] = root.pinned;
-        next["hidden"] = root.hidden;
-        next["recent"] = root.recent;
-        next["terminal"] = String(value ?? "").trim();
-        root.state = next;
+        root.setState({ terminal: String(value ?? "").trim() });
     }
 
     function rank(query): var {
-        return AppLogic.rank(root.visibleEntries(root.entries, root.hidden), query);
-    }
-
-    function matchRanges(name, query): var {
-        return AppLogic.matchRanges(name, query);
+        return AppLogic.rank(root.visibleEntries, query);
     }
 
     function markup(name, query, color): string {
@@ -390,57 +246,31 @@ Singleton {
         return AppLogic.escapeHtml(text);
     }
 
-    function shellQuote(arg): string {
-        return AppLogic.shellQuote(arg);
-    }
-
-    function shellCommand(argv): string {
-        return AppLogic.shellCommand(argv);
-    }
-
-    function makeRecords(list): var {
-        return AppLogic.makeRecords(list);
-    }
-
-    function runningCounts(records, toplevelClassLists): var {
-        return AppLogic.runningCounts(records, toplevelClassLists);
-    }
-
     function sections(query): var {
-        return AppLogic.sections(root.visibleEntries(root.entries, root.hidden), root.pinned, root.recent, query);
+        return AppLogic.sections(root.visibleEntries, root.pinned, root.recent, query);
     }
 
     function browseRows(): var {
-        return AppLogic.browseRows(root.visibleEntries(root.entries, root.hidden), root.pinned, root.recent);
+        return AppLogic.browseRows(root.visibleEntries, root.pinned, root.recent);
     }
 
     function resultRows(query): var {
-        return AppLogic.resultRows(root.visibleEntries(root.entries, root.hidden), root.pinned, root.recent, query);
+        return AppLogic.resultRows(root.visibleEntries, root.pinned, root.recent, query);
     }
 
-    function parseState(jsonText): var {
-        return AppLogic.parseState(jsonText);
-    }
-
-    function menuItems(record, pinned, isRun, runningCount): var {
-        return AppLogic.menuItems(record, pinned, isRun, runningCount, root.workspaceMenuItems());
+    function withGlyph(item): var {
+        item.glyph = Icons[AppLogic.menuGlyphKey(item)] || "";
+        return item;
     }
 
     function menuDescriptors(row, pinned): var {
         if (!row)
             return [];
-        const record = row.record || null;
-        const items = root.menuItems(record, pinned, row.kind === "run",
-            record ? root.runningCount(record) : 0);
-        for (let i = 0; i < items.length; i++) {
-            const item = items[i];
-            if (item.kind !== "item")
-                continue;
-            item.glyph = Icons[AppLogic.menuGlyphKey(item)] || "";
-            if (item.image !== "")
-                item.image = root.iconForName(item.image);
-            for (let j = 0; j < item.submenu.length; j++)
-                item.submenu[j].glyph = Icons[AppLogic.menuGlyphKey(item.submenu[j])] || "";
+        const items = AppLogic.menuItems(row.record, pinned, row.kind === "run",
+            root.runningCount(row.record), AppLogic.workspaceMenu(root.workspaceSnapshot()));
+        for (const item of items.filter(item => item.kind === "item")) {
+            root.withGlyph(item).submenu.forEach(root.withGlyph);
+            item.image = root.iconForName(item.image);
         }
         return items;
     }
@@ -452,15 +282,17 @@ Singleton {
     }
 
     function applyState(jsonText): void {
-        root.state = root.parseState(jsonText);
+        root.state = AppLogic.parseState(jsonText);
     }
 
+    // Reads `state` itself: the lists bound to it still hold the old value when
+    // onStateChanged runs.
     function saveState(): void {
-        const payload = {};
-        payload["pinned"] = root.pinned;
-        payload["hidden"] = root.hidden;
-        payload["recent"] = root.recent;
-        payload["terminal"] = root.state.terminal || "";
-        idAppState.saveJson(payload);
+        idAppState.saveJson({
+            pinned: root.state.pinned || [],
+            hidden: root.state.hidden || [],
+            recent: root.state.recent || [],
+            terminal: root.state.terminal || ""
+        });
     }
 }

@@ -38,3 +38,5 @@ PanelTrigger 1.0 PanelTrigger.qml
 StateFile 1.0 StateFile.qml
 CoalescedRun 1.0 CoalescedRun.qml
 ThemeBackground 1.0 ThemeBackground.qml
+QueuedProcess 1.0 QueuedProcess.qml
+PanelService 1.0 PanelService.qml

@@ -9,62 +9,16 @@ import qs.services
 Card {
     id: root
 
-    readonly property real heroIconSlot: Math.max(idWeatherPinMetrics.advanceWidth, idWeatherGlyphMetrics.advanceWidth, idWeatherCloudyMetrics.advanceWidth, idWeatherFogMetrics.advanceWidth, idWeatherRainyMetrics.advanceWidth, idWeatherSnowyMetrics.advanceWidth, idWeatherStormMetrics.advanceWidth)
+    // Keeps the city and temperature in place as the forecast changes.
+    WidestText {
+        id: idHeroIcon
 
-    TextMetrics {
-        id: idWeatherPinMetrics
+        texts: [Icons.weatherSunny, Icons.weatherCloudy, Icons.weatherFog, Icons.weatherRainy, Icons.weatherSnowy, Icons.weatherStorm]
 
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiCaptionSize
-        text: Icons.location
-    }
-
-    TextMetrics {
-        id: idWeatherGlyphMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiDisplaySize
-        text: Icons.weatherSunny
-    }
-
-    TextMetrics {
-        id: idWeatherCloudyMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiDisplaySize
-        text: Icons.weatherCloudy
-    }
-
-    TextMetrics {
-        id: idWeatherFogMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiDisplaySize
-        text: Icons.weatherFog
-    }
-
-    TextMetrics {
-        id: idWeatherRainyMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiDisplaySize
-        text: Icons.weatherRainy
-    }
-
-    TextMetrics {
-        id: idWeatherSnowyMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiDisplaySize
-        text: Icons.weatherSnowy
-    }
-
-    TextMetrics {
-        id: idWeatherStormMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiDisplaySize
-        text: Icons.weatherStorm
+        font {
+            family: Globals.iconFontFamily
+            pixelSize: Globals.uiDisplaySize
+        }
     }
 
     component WeatherMetric: RowLayout {
@@ -76,86 +30,39 @@ Card {
 
         spacing: Globals.fieldPadding
 
-        Text {
-            id: idWeatherMetricLabel
-
-            Layout.alignment: Qt.AlignVCenter
-
-            textFormat: Text.PlainText
+        Caption {
             text: idWeatherMetric.label
-            color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiCaptionSize
-                weight: Font.Medium
-                letterSpacing: Globals.uiLetterSpacing
-            }
         }
 
         Item {
-            id: idWeatherMetricGap
-
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
         }
 
         RowLayout {
-            id: idWeatherMetricGroup
-
-            Layout.alignment: Qt.AlignVCenter
-
             spacing: Globals.fieldPadding
 
-            Text {
-                id: idWeatherMetricValue
-
-                Layout.alignment: Qt.AlignVCenter
-
-                textFormat: Text.PlainText
+            UiText {
                 text: idWeatherMetric.value
-                color: Colors.text
 
                 font {
-                    family: Globals.uiFontFamily
                     pixelSize: Globals.uiCaptionSize
                     weight: Font.Medium
                     features: ({ "tnum": 1 })
                 }
             }
 
-            Text {
-                id: idWeatherMetricSlash
-
-                Layout.alignment: Qt.AlignVCenter
-
-                visible: !(idWeatherMetric.rangeLo === "")
-                textFormat: Text.PlainText
+            UiText {
+                visible: idWeatherMetric.rangeLo !== ""
                 text: qsTr("/")
                 color: Colors.textSecondary
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiCaptionSize
-                }
+                font.pixelSize: Globals.uiCaptionSize
             }
 
-            Text {
-                id: idWeatherMetricLo
-
-                Layout.alignment: Qt.AlignVCenter
-
-                visible: !(idWeatherMetric.rangeLo === "")
-                textFormat: Text.PlainText
+            HintText {
+                visible: idWeatherMetric.rangeLo !== ""
                 elide: Text.ElideRight
                 text: idWeatherMetric.rangeLo
-                color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiCaptionSize
-                    features: ({ "tnum": 1 })
-                }
+                font.features: ({ "tnum": 1 })
             }
         }
     }
@@ -169,89 +76,64 @@ Card {
         spacing: Globals.rowSpacing
 
         ColumnLayout {
-            id: idWeatherHero
-
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.maximumWidth: Math.max(0, idWeatherRow.width - idWeatherMetrics.implicitWidth - Globals.hairlineHeight - 2 * Globals.rowSpacing)
-            Layout.alignment: Qt.AlignVCenter
 
             spacing: Globals.fieldPadding
 
             RowLayout {
-                id: idWeatherCityRow
-
                 Layout.fillWidth: true
 
                 spacing: Globals.fieldPadding
 
                 Icon {
-                    id: idWeatherPin
-
-                    Layout.preferredWidth: root.heroIconSlot
-                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: idHeroIcon.widest
 
                     text: Icons.location
                     size: Globals.uiCaptionSize
                     color: Colors.textSubtle
                 }
 
-                Text {
+                UiText {
                     id: idWeatherCity
 
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignVCenter
 
                     leftPadding: Globals.spacing
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     maximumLineCount: 1
                     text: WeatherService.stale ? qsTr("%1 · Stale").arg(WeatherService.city) : WeatherService.city
                     color: Colors.textSubtle
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiCaptionSize
-                        weight: Font.Medium
-                    }
+                    font.pixelSize: Globals.uiCaptionSize
+                    font.weight: Font.Medium
                 }
             }
 
             RowLayout {
-                id: idWeatherTempRow
-
                 Layout.fillWidth: true
 
                 spacing: Globals.spacing
 
                 Icon {
-                    id: idWeatherGlyph
-
-                    Layout.preferredWidth: root.heroIconSlot
-                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: idHeroIcon.widest
 
                     text: WeatherService.glyph
                     size: Globals.uiDisplaySize
                     color: Colors.accent
                 }
 
-                Text {
+                UiText {
                     id: idWeatherTemp
 
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignVCenter
 
                     leftPadding: Globals.fieldPadding
-                    textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
-                    text: !(WeatherService.tempText === "") ? WeatherService.tempText : qsTr("—")
-                    color: Colors.text
+                    text: WeatherService.tempText || qsTr("—")
 
                     font {
-                        family: Globals.uiFontFamily
                         pixelSize: Globals.uiDisplaySize
                         weight: Font.DemiBold
                         features: ({ "tnum": 1 })
@@ -261,8 +143,6 @@ Card {
         }
 
         Rectangle {
-            id: idWeatherDivider
-
             Layout.preferredWidth: Globals.hairlineHeight
             Layout.fillHeight: true
 
@@ -274,22 +154,17 @@ Card {
 
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
 
             spacing: Globals.listSpacing
 
             WeatherMetric {
-                id: idWeatherRain
-
                 Layout.fillWidth: true
 
                 label: qsTr("RAIN")
-                value: !(WeatherService.precipText === "") ? WeatherService.precipText : qsTr("—")
+                value: WeatherService.precipText || qsTr("—")
             }
 
             Rectangle {
-                id: idWeatherMetricsDivider
-
                 Layout.fillWidth: true
                 Layout.preferredHeight: Globals.hairlineHeight
 
@@ -297,13 +172,11 @@ Card {
             }
 
             WeatherMetric {
-                id: idWeatherRange
-
                 Layout.fillWidth: true
 
                 label: qsTr("RANGE")
-                value: !(WeatherService.highText === "") ? WeatherService.highText : qsTr("—")
-                rangeLo: !(WeatherService.lowText === "") ? WeatherService.lowText : qsTr("—")
+                value: WeatherService.highText || qsTr("—")
+                rangeLo: WeatherService.lowText || qsTr("—")
             }
         }
     }

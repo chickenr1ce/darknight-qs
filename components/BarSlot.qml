@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import qs.components
 import qs.config
 import qs.services
 import "../services/BarLayoutLogic.js" as BarLayoutLogic
@@ -23,14 +24,7 @@ Item {
 
     default property alias content: root.data
 
-    readonly property Item module: {
-        for (let i = 0; i < root.children.length; i++) {
-            const child = root.children[i];
-            if (!(child === idModuleLiftOutline))
-                return child;
-        }
-        return null;
-    }
+    readonly property Item module: Array.from(root.children).find(child => child !== idModuleLiftOutline) ?? null
     readonly property bool shown: root.module !== null && root.module.visible
     // The module that owns the tray menu declares this, so no one else has to
     // spell its key: a press on it must not dismiss its own menu.
@@ -93,17 +87,12 @@ Item {
             }
 
             Behavior on opacity {
-                NumberAnimation {
-                    duration: Globals.hoverMs
-                    easing.type: Easing.OutQuad
-                }
+                HoverFade {}
             }
         }
     }
 
     HoverHandler {
-        id: idDragCursorHandler
-
         enabled: root.armed
         cursorShape: Qt.ClosedHandCursor
     }
@@ -163,11 +152,7 @@ Item {
     }
 
     Behavior on scale {
-        NumberAnimation {
-            duration: Globals.reducedMotion ? 0 : Globals.hoverMs
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Globals.easeOutCurve
-        }
+        EaseOut {}
     }
 
     Behavior on x {
@@ -204,8 +189,7 @@ Item {
         root.pressHeld = result.state.pressed;
         root.armed = result.state.armed;
         root.trayMenuOpenAtPress = result.state.trayMenuOpenAtPress;
-        for (let i = 0; i < result.effects.length; i++)
-            root.applyEffect(result.effects[i]);
+        result.effects.forEach(root.applyEffect);
     }
 
     function applyEffect(effect): void {

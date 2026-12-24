@@ -8,7 +8,7 @@ import qs.config
 import qs.services
 import "BluetoothLogic.js" as BluetoothLogic
 
-Singleton {
+PanelService {
     id: root
 
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
@@ -35,9 +35,6 @@ Singleton {
         return "";
     }
 
-    readonly property PanelState panelState: idPanelState
-    readonly property BarAnchor barAnchor: idBarAnchor
-
     property bool showDeviceName: true
     property bool scanRequested: false
     property string pendingPair: ""
@@ -63,17 +60,9 @@ Singleton {
             root.scanRequested = false;
     }
 
-    PanelState {
-        id: idPanelState
-
-        onVisibleChanged: {
-            if (!idPanelState.visible)
-                root.stopOwnedScan();
-        }
-    }
-
-    BarAnchor {
-        id: idBarAnchor
+    onPanelVisibleChanged: {
+        if (!root.panelVisible)
+            root.stopOwnedScan();
     }
 
     Timer {
@@ -90,7 +79,6 @@ Singleton {
         id: idBluetoothState
 
         name: "bluetooth"
-        createDir: true
         onParsed: text => root.applySettings(text)
     }
 
@@ -98,11 +86,11 @@ Singleton {
         target: "bluetooth"
 
         function toggle(): string {
-            return idBarAnchor.requestToggle() ? "ok" : "error: bluetooth module is hidden";
+            return root.togglePanel("bluetooth");
         }
 
-        function close(): void {
-            idPanelState.closeFromOutside();
+        function close(): string {
+            return root.closePanel();
         }
 
         function power(): string {
@@ -114,25 +102,22 @@ Singleton {
         }
 
         function status(): string {
-            const payload = {};
-            payload["available"] = root.available;
-            payload["enabled"] = root.enabled;
-            payload["discovering"] = root.discovering;
-            payload["connected"] = root.connectedDevices.map(device => root.label(device));
-            payload["paired"] = root.pairedDevices.map(device => root.label(device));
-            return JSON.stringify(payload);
+            return JSON.stringify({
+                available: root.available,
+                enabled: root.enabled,
+                discovering: root.discovering,
+                connected: root.connectedDevices.map(device => root.label(device)),
+                paired: root.pairedDevices.map(device => root.label(device))
+            });
         }
     }
 
     function applySettings(jsonText: string): void {
-        const parsed = BluetoothLogic.parseSettings(jsonText);
-        root.showDeviceName = parsed.showDeviceName;
+        root.showDeviceName = BluetoothLogic.parseSettings(jsonText).showDeviceName;
     }
 
     function persist(): void {
-        const payload = {};
-        payload["showDeviceName"] = root.showDeviceName;
-        idBluetoothState.saveJson(payload);
+        idBluetoothState.saveJson({ showDeviceName: root.showDeviceName });
     }
 
     function setShowDeviceName(show: bool): void {

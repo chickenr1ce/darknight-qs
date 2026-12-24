@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import qs.components
 import qs.config
 
 RowLayout {
@@ -21,48 +22,29 @@ RowLayout {
     spacing: Globals.rowSpacing
 
     ColumnLayout {
-        id: idLaneReadout
-
         Layout.preferredWidth: Globals.performanceGutterWidth
         Layout.fillWidth: false
-        Layout.alignment: Qt.AlignVCenter
 
         spacing: 0
 
         RowLayout {
-            id: idLanePrimaryRow
-
             Layout.fillWidth: true
 
             spacing: Globals.rowSpacing
 
-            Text {
-                id: idLaneLabel
-
-                textFormat: Text.PlainText
+            UiText {
                 text: root.label
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                }
             }
 
-            Text {
-                id: idLanePrimary
-
+            UiText {
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
 
                 horizontalAlignment: Text.AlignRight
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: root.primaryText
-                color: Colors.text
 
                 font {
-                    family: Globals.uiFontFamily
                     pixelSize: Globals.uiCaptionSize
                     weight: Font.Medium
                     features: ({ "tnum": 1 })
@@ -70,68 +52,45 @@ RowLayout {
             }
         }
 
-        Text {
-            id: idLaneSecondary
-
+        UiText {
             Layout.fillWidth: true
 
             horizontalAlignment: Text.AlignRight
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.secondaryText
             color: root.secondaryColor
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiCaptionSize
-                features: ({ "tnum": 1 })
-            }
+            font.pixelSize: Globals.uiCaptionSize
+            font.features: ({ "tnum": 1 })
         }
 
         RowLayout {
-            id: idLaneExtraRow
-
             Layout.fillWidth: true
 
             visible: root.extraText !== ""
             spacing: Globals.fieldPadding
 
             Item {
-                id: idLaneExtraGap
-
                 Layout.fillWidth: true
             }
 
             Rectangle {
-                id: idLaneExtraMark
-
                 Layout.preferredWidth: Globals.panelPadding
                 Layout.preferredHeight: Globals.hairlineHeight
-                Layout.alignment: Qt.AlignVCenter
 
                 visible: root.extraMarked
                 color: Colors.text
             }
 
-            Text {
-                id: idLaneExtra
-
-                textFormat: Text.PlainText
+            UiText {
                 text: root.extraText
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiCaptionSize
-                    features: ({ "tnum": 1 })
-                }
+                font.pixelSize: Globals.uiCaptionSize
+                font.features: ({ "tnum": 1 })
             }
         }
     }
 
     PerformanceGraph {
-        id: idLaneGraph
-
         Layout.fillWidth: true
         Layout.preferredHeight: Globals.performanceLaneHeight
 

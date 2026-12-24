@@ -29,8 +29,6 @@ Rectangle {
     border.color: root.critical ? Colors.criticalCardBorder : Colors.border
 
     MouseArea {
-        id: idCardClick
-
         anchors.fill: parent
         enabled: root.clickable
         hoverEnabled: root.clickable

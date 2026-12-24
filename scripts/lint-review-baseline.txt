@@ -4,29 +4,28 @@
 # Regenerate with: scripts/lint-review.sh --update-baseline
 components/ContextMenu.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 components/ContextMenu.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
-components/ContextMenu.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-components/ContextMenu.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
+components/ContextMenu.qml BND-2 Imperative '=' on 'root.activeIndex' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 components/Dropdown.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+components/ErrorShake.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+components/InputField.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
+components/MenuColumn.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+components/MenuColumn.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 components/ModuleBox.qml PRF-1 Rectangle with 'transparent' color -- use Item instead, or toggle visible on the Rectangle (creates geometry node even when transparent)
 components/NotificationGroup.qml BND-2 Imperative '=' on 'root.relativeTimeNow' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 components/NotificationGroup.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 components/NotificationGroup.qml STY-3 4 anchors.* properties using dot notation -- use group notation: anchors { ... }
 components/NotificationGroup.qml STY-3 4 anchors.* properties using dot notation -- use group notation: anchors { ... }
-components/NotificationRow.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
+components/PanelModule.qml BND-5 list<> property has no granular change signals -- add/move/remove won't notify; consider a ListModel or notify manually
 components/PowerActionRow.qml PRF-1 Rectangle with 'transparent' color -- use Item instead, or toggle visible on the Rectangle (creates geometry node even when transparent)
+components/ScrollArea.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 components/SearchPickerRow.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
-components/SearchPickerRow.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 components/SettingsLabel.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 components/SettingsLabel.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 components/SettingsSection.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
-components/SettingsTextRow.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 components/SmoothWheel.qml BND-2 Imperative '=' on 'root.target' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+components/WidestText.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 components/WifiNetworkRow.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 dev/DevGeometry.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
-modules/Cava.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
-modules/Notifications.qml STY-3 3 font.* properties using dot notation -- use group notation: font { ... }
-modules/Notifications.qml STY-3 3 font.* properties using dot notation -- use group notation: font { ... }
-modules/Notifications.qml STY-3 3 font.* properties using dot notation -- use group notation: font { ... }
 modules/Tray.qml PRF-1 Rectangle with 'transparent' color -- use Item instead, or toggle visible on the Rectangle (creates geometry node even when transparent)
 modules/Workspaces.qml PRF-1 Rectangle with 'transparent' color -- use Item instead, or toggle visible on the Rectangle (creates geometry node even when transparent)
 services/AppService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
@@ -43,6 +42,16 @@ services/CalendarService.qml BND-1 property var -- use a typed property (int, st
 services/CalendarService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/CalendarService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/CavaService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+services/CavaService.qml BND-2 Imperative '=' on 'idCavaProcess.running' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/CavaService.qml BND-2 Imperative '=' on 'idCavaProcess.running' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/CavaService.qml BND-2 Imperative '=' on 'idCavaProcess.running' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/CavaService.qml BND-2 Imperative '=' on 'root.autoSensitivity' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/CavaService.qml BND-2 Imperative '=' on 'root.barCount' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/CavaService.qml BND-2 Imperative '=' on 'root.maxHeight' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/CavaService.qml BND-2 Imperative '=' on 'root.sensitivity' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/CavaService.qml BND-2 Imperative '=' on 'root.styleMode' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/CavaService.qml BND-2 Imperative '=' on 'root.styleMode' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/CavaService.qml BND-2 Imperative '=' on 'root.styleMode' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 services/CoalescedRun.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/CoalescedRun.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/CoalescedRun.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
@@ -55,6 +64,7 @@ services/LockService.qml BND-1 property var -- use a typed property (int, string
 services/LockService.qml BND-2 Imperative '=' on 'root.locked' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 services/MonitorService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/MonitorService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+services/MonitorService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/MprisPlayers.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/MprisPlayers.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/NotificationServer.qml DEL-1 model.roleName without required property -- declare required properties for type safety and qmlsc compilation
@@ -63,41 +73,51 @@ services/NotificationServer.qml DEL-1 model.roleName without required property -
 services/PanelGrab.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/PanelGrab.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/PerformanceHistory.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+services/QueuedProcess.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/SettingsService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/SpotifyService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
-services/SpotifyService.qml BND-2 Imperative '=' on 'idDevicesProcess.running' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 services/SpotifyService.qml BND-2 Imperative '=' on 'idTransferProcess.running' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 services/SystemMonitor.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+services/SystemMonitor.qml BND-5 list<> property has no granular change signals -- add/move/remove won't notify; consider a ListModel or notify manually
+services/ThemeService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+services/ThemeService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/ThemeService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/WeatherService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+services/WeatherService.qml BND-2 Imperative '=' on 'root.fetchedAtMs' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/WeatherService.qml BND-2 Imperative '=' on 'root.fetchedAtMs' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/WeatherService.qml BND-2 Imperative '=' on 'root.highC' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/WeatherService.qml BND-2 Imperative '=' on 'root.latitude' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/WeatherService.qml BND-2 Imperative '=' on 'root.longitude' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/WeatherService.qml BND-2 Imperative '=' on 'root.lowC' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/WeatherService.qml BND-2 Imperative '=' on 'root.precipProb' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/WeatherService.qml BND-2 Imperative '=' on 'root.temperatureC' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+services/WeatherService.qml BND-2 Imperative '=' on 'root.weatherCode' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 services/WifiService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/WifiService.qml BND-2 Imperative '=' on 'root.failedKey' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 services/WifiService.qml BND-2 Imperative '=' on 'root.failedKey' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 services/WorkspaceService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/WorkspaceService.qml BND-2 Imperative '=' on 'root.model' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+tests/context-menu.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 tests/fixtures/performance/qs/services/PerformanceHistory.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 tests/fixtures/performance/Quickshell/Singleton.qml BND-5 list<> property has no granular change signals -- add/move/remove won't notify; consider a ListModel or notify manually
+tests/fixtures/queued-process/shell.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 tests/settings-sections.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
-windows/AudioCenter.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-windows/BluetoothCenter.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 windows/CalendarCenter.qml PRF-1 Rectangle with 'transparent' color -- use Item instead, or toggle visible on the Rectangle (creates geometry node even when transparent)
-windows/CalendarCenter.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 windows/DashboardAppsView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+windows/DashboardAppsView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+windows/DashboardAppsView.qml BND-2 Imperative '=' on 'root.query' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+windows/DashboardAppsView.qml BND-2 Imperative '=' on 'root.query' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 windows/DashboardAppsView.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-windows/DashboardAppsView.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-windows/DashboardAppsView.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 windows/DashboardWorkspacesView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 windows/DashboardWorkspacesView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 windows/DashboardWorkspacesView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 windows/DashboardWorkspacesView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
-windows/DashboardWorkspacesView.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-windows/LockSurface.qml BND-2 Imperative '=' on 'idLockField.text' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
+windows/DashboardWorkspacesView.qml PRF-1 Rectangle with 'transparent' in color expression -- use Item instead, or toggle visible (creates geometry node even when transparent)
 windows/LockSurface.qml BND-2 Imperative '=' on 'idLockField.text' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 windows/LockSurface.qml BND-2 Imperative '=' on 'idLockField.text' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 windows/LockSurface.qml BND-2 Imperative '=' on 'idLockField.text' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 windows/LockSurface.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 windows/NotificationCenter.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
-windows/NotificationCenter.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 windows/NotificationPopups.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 windows/NotificationPopups.qml STA-2 Transition without from/to -- catch-all fires on every state change; specify explicit from/to pairs
 windows/PerformanceGraph.qml BND-5 list<> property has no granular change signals -- add/move/remove won't notify; consider a ListModel or notify manually
@@ -110,9 +130,3 @@ windows/PolkitDialog.qml PRF-3 clip: true disables scene graph batching -- verif
 windows/PolkitDialog.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
 windows/SettingsView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 windows/SettingsView.qml BND-5 list<> property has no granular change signals -- add/move/remove won't notify; consider a ListModel or notify manually
-windows/SettingsView.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-windows/SettingsView.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-windows/SettingsView.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-windows/WeatherSettingsView.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-windows/WifiCenter.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
-windows/WorldClockEditor.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)

@@ -7,13 +7,13 @@ import qs.config
 import qs.components
 import qs.services
 
-ModuleBox {
+PanelModule {
     id: root
 
-    property string monitorName: ""
-    property ShellScreen triggerScreen: null
     property bool tooltipArmed: false
-    visible: BarVisibilityService.isVisible("audio") && Globals.onPrimaryMonitor(root.monitorName)
+
+    moduleKey: "audio"
+    service: AudioService
 
     readonly property PwNode defaultSink: Pipewire.defaultAudioSink
     readonly property bool tooltipShown: root.isHovered && root.tooltipArmed && !AudioService.panelState.visible && !BarLayoutService.dragging
@@ -26,7 +26,7 @@ ModuleBox {
 
     onClicked: mouse => {
         if (mouse.button === Qt.RightButton)
-            idAudioTrigger.toggle();
+            root.togglePanel();
         else
             cycleAudioSink();
     }
@@ -60,49 +60,14 @@ ModuleBox {
         }
     }
 
-    Row {
+    BarReadout {
         id: idAudioLabel
 
-        Layout.alignment: Qt.AlignCenter
-        spacing: 4
-
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.volumeGlyph
-            size: Globals.fontPixelSize
-            color: Colors.accent
-        }
-
-        Text {
-            id: idAudioLabelText
-
-            anchors.verticalCenter: parent.verticalCenter
-
-            textFormat: Text.PlainText
-            text: root.volumeText
-            color: Colors.accent
-
-            font {
-                family: Globals.fontFamily
-                pixelSize: Globals.fontPixelSize
-                weight: Font.DemiBold
-            }
-        }
-    }
-
-    PanelTrigger {
-        id: idAudioTrigger
-
-        anchor: AudioService.barAnchor
-        panelState: AudioService.panelState
-        trigger: root
-        triggerScreen: root.triggerScreen
-        active: root.visible
+        glyph: root.volumeGlyph
+        text: root.volumeText
     }
 
     PwObjectTracker {
-        id: idAudioSinkTracker
-
         objects: [root.defaultSink]
     }
 
@@ -182,8 +147,6 @@ ModuleBox {
         }
 
         Item {
-            id: idAudioTooltipContent
-
             anchors.fill: parent
             opacity: root.tooltipShown ? 1 : 0
 
@@ -206,8 +169,6 @@ ModuleBox {
             }
 
             Rectangle {
-                id: idAudioTooltipCard
-
                 anchors.fill: parent
                 radius: Globals.radius
                 color: Colors.panel
@@ -221,18 +182,12 @@ ModuleBox {
                 width: parent.width
                 height: parent.height
 
-                Text {
+                UiText {
                     id: idAudioTooltipText
 
                     anchors.centerIn: parent
                     text: root.currentOutputName
-                    color: Colors.text
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                        weight: Font.DemiBold
-                    }
+                    font.weight: Font.DemiBold
                 }
             }
         }

@@ -16,8 +16,10 @@ Rectangle {
 
     readonly property bool isCritical: NotificationServer.isCritical(toast)
     // expireTimeout arrives in milliseconds despite the docs claiming seconds; 0 clamps instead of sticking, -1 falls back to 5s.
-    readonly property int timeoutMs: toast !== null && toast.expireTimeout === 0 ? Globals.toastStickyClampMs : (toast !== null && toast.expireTimeout > 0 ? Math.round(toast.expireTimeout) : 5000)
-    readonly property bool sticky: root.isCritical
+    readonly property int timeoutMs: {
+        const requested = root.toast?.expireTimeout ?? -1;
+        return requested === 0 ? Globals.toastStickyClampMs : requested > 0 ? Math.round(requested) : 5000;
+    }
     readonly property bool hovered: idToastHoverArea.containsMouse
 
     property real decayProgress: 1.0
@@ -57,8 +59,6 @@ Rectangle {
 
     // Pause (not restart) on hover, so hovering can't extend dismissal past the timeout.
     NumberAnimation {
-        id: idDecayAnimator
-
         target: root
         property: "decayProgress"
         duration: Math.max(root.timeoutMs, 1)
@@ -66,7 +66,7 @@ Rectangle {
         to: 0.0
         easing.type: Easing.Linear
         // Requesting paused on a stopped animator warns, so gate on running (critical toasts never run).
-        running: !root.sticky
+        running: !root.isCritical
         paused: running && root.hovered
         // Timeout hides the popup only; history persists until dismissed, so retire instead of expiring.
         // The row can be retired while decay still runs; the retire scan no-ops then.
@@ -82,8 +82,6 @@ Rectangle {
 
     // Under the pills and close button so their handlers win; a bare click dismisses (this clears sticky criticals).
     MouseArea {
-        id: idCardClickArea
-
         anchors.fill: parent
         onClicked: root.toast.dismiss()
     }
@@ -107,20 +105,15 @@ Rectangle {
 
             spacing: 8
 
-            Text {
-                id: idAppLabel
-
+            UiText {
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
 
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
 
-                text: root.toast !== null ? root.toast.appName.toUpperCase() : ""
+                text: root.toast?.appName.toUpperCase() ?? ""
                 color: root.isCritical ? Colors.danger : Colors.accent
 
                 font {
-                    family: Globals.uiFontFamily
                     pixelSize: Globals.uiCaptionSize
                     weight: Font.Medium
                     letterSpacing: 0.6
@@ -139,58 +132,45 @@ Rectangle {
             }
         }
 
-        Text {
+        UiText {
             id: idSummaryLabel
 
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
-            visible: root.toast !== null && root.toast.summary !== ""
-            textFormat: Text.PlainText
+            visible: idSummaryLabel.text !== ""
             elide: Text.ElideRight
 
-            text: root.toast !== null ? root.toast.summary : ""
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiTitleSize
-                weight: Font.DemiBold
-            }
+            text: root.toast?.summary ?? ""
+            font.pixelSize: Globals.uiTitleSize
+            font.weight: Font.DemiBold
         }
 
-        Text {
+        UiText {
             id: idBodyLabel
 
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
-            visible: root.toast !== null && root.toast.body !== ""
+            visible: idBodyLabel.text !== ""
             textFormat: Text.StyledText
             wrapMode: Text.Wrap
             maximumLineCount: 4
             elide: Text.ElideRight
 
-            text: root.toast !== null ? root.toast.body : ""
+            text: root.toast?.body ?? ""
             color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
         Flow {
-            id: idActionsRow
-
             Layout.fillWidth: true
             Layout.topMargin: 2
 
             spacing: 5
-            visible: root.toast !== null && root.toast.actions.length > 0
+            visible: idActions.count > 0
 
             Repeater {
-                model: root.toast !== null ? root.toast.actions : []
+                id: idActions
+
+                model: root.toast?.actions ?? []
 
                 // qmllint disable uncreatable-type
                 PillButton {
@@ -199,7 +179,7 @@ Rectangle {
                     required property Notif.NotificationAction modelData
 
                     // Delegates outlive their action during displaced teardown; null-guard the dead modelData.
-                    text: modelData ? modelData.text : ""
+                    text: modelData?.text ?? ""
                     probeHovered: root.probeOver(idActionPill)
                     onClicked: NotificationServer.invokeAction(root.toast, modelData)
                 }
@@ -208,8 +188,6 @@ Rectangle {
     }
 
     Rectangle {
-        id: idDecayTrack
-
         anchors {
             bottom: parent.bottom
             left: parent.left
@@ -219,11 +197,9 @@ Rectangle {
         height: 2
         radius: 1
         color: Colors.cardSecondary
-        visible: !root.sticky
+        visible: !root.isCritical
 
         Rectangle {
-            id: idDecayFill
-
             anchors {
                 top: parent.top
                 bottom: parent.bottom
@@ -248,9 +224,6 @@ Rectangle {
 
     // Pills/close never receive hover (probe sits above); they bind highlight to probe-relative geometry.
     function probeOver(item) {
-        if (!root.hovered)
-            return false;
-        const p = item.mapFromItem(root, idToastHoverArea.mouseX, idToastHoverArea.mouseY);
-        return p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height;
+        return root.hovered && item.contains(item.mapFromItem(root, idToastHoverArea.mouseX, idToastHoverArea.mouseY));
     }
 }

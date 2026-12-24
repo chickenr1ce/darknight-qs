@@ -12,12 +12,8 @@ import "BatteryLogic.js" as BatteryLogic
 // profile from power-profiles-daemon, and the kernel `charge_types` switch
 // (Fast / Standard / Long_Life) for fast charging. Without a present battery the
 // service is unavailable and every surface built on it stays hidden.
-Singleton {
+PanelService {
     id: root
-
-    readonly property PanelState panelState: idPanelState
-
-    readonly property BarAnchor barAnchor: idBarAnchor
 
     readonly property var device: UPower.displayDevice
 
@@ -61,9 +57,15 @@ Singleton {
     property int probeSeq: 0
 
     Component.onCompleted: root.runProbe()
+    // A udev rule installed while the shell runs makes the file writable;
+    // re-probe whenever the panel opens so the toggle enables without a restart.
+    onPanelVisibleChanged: {
+        if (root.panelVisible && root.available)
+            root.runProbe();
+    }
 
     function setProfile(value: int): bool {
-        if (!root.available || BatteryLogic.profileOptions(PowerProfiles.hasPerformanceProfile).indexOf(value) < 0)
+        if (!root.available || !root.profileOptions.includes(value))
             return false;
         PowerProfiles.profile = value;
         return true;
@@ -75,7 +77,7 @@ Singleton {
         root.chargeWritable = found.writable;
         // Same guard as the FileView read: a probe begun before a toggle must
         // not roll the optimistic state back when its output lands later.
-        if (BatteryLogic.readIsCurrent(root.probeSeq, root.chargeWriteSeq, idChargeRun.running))
+        if (BatteryLogic.readIsCurrent(root.probeSeq, root.chargeWriteSeq, idChargeRun.busy))
             root.chargeActive = found.parsed.active;
     }
 
@@ -89,7 +91,7 @@ Singleton {
     // Skipped while a write is in flight or queued, so a stale read cannot roll
     // back the optimistic state. Each write's exit re-reads.
     function reload(): void {
-        if (!root.fastChargeSupported || idChargeRun.running)
+        if (!root.fastChargeSupported || idChargeRun.busy)
             return;
         root.chargeReadSeq = root.chargeWriteSeq;
         idChargeFile.reload();
@@ -107,22 +109,11 @@ Singleton {
 
     // charge_types is a sysfs attribute: FileView would write by rename, which
     // sysfs rejects, so a shell redirect does the write.
-    CoalescedRun {
+    QueuedProcess {
         id: idChargeRun
 
-        process: idChargeProcess
-        starter: value => {
-            idChargeProcess.exec(["sh", "-c", 'printf %s "$1" > "$2"', "sh", value, root.chargePath]);
-        }
-    }
-
-    Process {
-        id: idChargeProcess
-
-        onExited: code => {
-            idChargeRun.finished(code === 0);
-            root.reload();
-        }
+        prepare: value => ["sh", "-c", 'printf %s "$1" > "$2"', "sh", value, root.chargePath]
+        onDone: root.reload()
     }
 
     // One line per battery with charge_types: "<name> <w|r> <contents>".
@@ -142,7 +133,7 @@ Singleton {
         path: root.fastChargeSupported ? "file://" + root.chargePath : ""
         printErrors: false
         onLoaded: {
-            if (BatteryLogic.readIsCurrent(root.chargeReadSeq, root.chargeWriteSeq, idChargeRun.running))
+            if (BatteryLogic.readIsCurrent(root.chargeReadSeq, root.chargeWriteSeq, idChargeRun.busy))
                 root.chargeActive = BatteryLogic.parseChargeTypes(idChargeFile.text()).active;
         }
     }
@@ -150,28 +141,9 @@ Singleton {
     Timer {
         interval: Globals.brightnessPollMs
         // Only the open panel shows the charge type; opening it re-probes.
-        running: root.available && root.fastChargeSupported && idPanelState.visible
+        running: root.available && root.fastChargeSupported && root.panelVisible
         repeat: true
         onTriggered: root.reload()
-    }
-
-    // A udev rule installed while the shell runs makes the file writable;
-    // re-probe whenever the panel opens so the toggle enables without a restart.
-    Connections {
-        target: idPanelState
-
-        function onVisibleChanged(): void {
-            if (idPanelState.visible && root.available)
-                root.runProbe();
-        }
-    }
-
-    PanelState {
-        id: idPanelState
-    }
-
-    BarAnchor {
-        id: idBarAnchor
     }
 
     IpcHandler {

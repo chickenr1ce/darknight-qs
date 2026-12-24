@@ -4,35 +4,27 @@
 // 2 discharging, 3 empty, 4 fully charged, 5 pending charge, 6 pending discharge.
 // Reduced to a kind the UI reasons about: unknown, charging, discharging, full,
 // empty, idle (plugged in but not charging).
+const KINDS = ["unknown", "charging", "discharging", "empty", "full", "idle", "discharging"];
+
+const STATE_LABELS = {
+    charging: "Charging",
+    discharging: "Discharging",
+    full: "Fully charged",
+    empty: "Empty",
+    idle: "Not charging"
+};
+
 function stateKind(state) {
-    switch (state) {
-    case 1: return "charging";
-    case 2: return "discharging";
-    case 6: return "discharging";
-    case 3: return "empty";
-    case 4: return "full";
-    case 5: return "idle";
-    default: return "unknown";
-    }
+    return KINDS[state] ?? "unknown";
 }
 
 function stateLabel(kind) {
-    switch (kind) {
-    case "charging": return "Charging";
-    case "discharging": return "Discharging";
-    case "full": return "Fully charged";
-    case "empty": return "Empty";
-    case "idle": return "Not charging";
-    default: return "Unknown";
-    }
+    return STATE_LABELS[kind] ?? "Unknown";
 }
 
 // UPower reports the level through Quickshell as a 0-1 fraction.
 function percentOf(fraction) {
-    const value = Number(fraction);
-    if (isNaN(value))
-        return 0;
-    return Math.min(100, Math.max(0, Math.round(value * 100)));
+    return Math.min(100, Math.max(0, Math.round(Number(fraction) * 100))) || 0;
 }
 
 // Name of the Icons property for the level: an alert glyph under 10%, then a
@@ -51,8 +43,8 @@ function glyphKey(percent, charging) {
 // time to full while charging; 0 means unknown (UPower reports 0 until it has
 // an estimate) or not applicable.
 function timeSeconds(kind, toEmpty, toFull) {
-    const value = kind === "discharging" ? Number(toEmpty) : (kind === "charging" ? Number(toFull) : 0);
-    return isNaN(value) || value < 0 ? 0 : Math.round(value);
+    const value = kind === "discharging" ? toEmpty : (kind === "charging" ? toFull : 0);
+    return Math.max(0, Math.round(Number(value))) || 0;
 }
 
 // Compact "2:10" for the bar; "" when unknown.
@@ -60,8 +52,7 @@ function formatCompact(seconds) {
     if (!(seconds > 0))
         return "";
     const minutes = Math.max(1, Math.round(seconds / 60));
-    const mm = minutes % 60;
-    return Math.floor(minutes / 60) + ":" + (mm < 10 ? "0" : "") + mm;
+    return Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
 }
 
 // "2 h 10 min", "45 min" for the panel and tooltip; "" when unknown.
@@ -71,9 +62,7 @@ function formatLong(seconds) {
     const minutes = Math.max(1, Math.round(seconds / 60));
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
-    if (h === 0)
-        return m + " min";
-    return m === 0 ? h + " h" : h + " h " + m + " min";
+    return [h > 0 ? h + " h" : "", m > 0 ? m + " min" : ""].filter(Boolean).join(" ");
 }
 
 // Bar text: "68%", or "68% 2:10" while discharging with a known estimate.
@@ -115,59 +104,29 @@ function tooltipText(percent, kind, seconds, watts) {
 
 // --- power profiles (PowerProfile enum: 0 power-saver, 1 balanced, 2 performance) ---
 
+const PROFILES = ["power-saver", "balanced", "performance"];
+
 function profileName(value) {
-    switch (value) {
-    case 0: return "power-saver";
-    case 1: return "balanced";
-    case 2: return "performance";
-    default: return "";
-    }
+    return PROFILES[value] ?? "";
 }
 
 function profileValue(name) {
-    switch (String(name)) {
-    case "power-saver": return 0;
-    case "balanced": return 1;
-    case "performance": return 2;
-    default: return -1;
-    }
-}
-
-function profileLabel(value) {
-    switch (value) {
-    case 0: return "Power saver";
-    case 1: return "Balanced";
-    case 2: return "Performance";
-    default: return "";
-    }
+    return PROFILES.indexOf(String(name));
 }
 
 // Only profiles the daemon offers; performance is absent without
 // hasPerformanceProfile.
 function profileOptions(hasPerformance) {
-    const out = [0, 1];
-    if (hasPerformance)
-        out.push(2);
-    return out;
+    return hasPerformance ? [0, 1, 2] : [0, 1];
 }
 
 // --- fast charge (sysfs charge_types) ---
 
 // "Fast [Standard] Long_Life": the bracketed word is the active one.
 function parseChargeTypes(text) {
-    const result = { options: [], active: "" };
-    const tokens = String(text).trim().split(/\s+/);
-    for (let i = 0; i < tokens.length; i++) {
-        let token = tokens[i];
-        if (token === "")
-            continue;
-        if (token.charAt(0) === "[" && token.charAt(token.length - 1) === "]") {
-            token = token.slice(1, -1);
-            result.active = token;
-        }
-        result.options.push(token);
-    }
-    return result;
+    const tokens = String(text).trim().split(/\s+/).filter(Boolean);
+    const active = tokens.find(token => /^\[.*\]$/.test(token)) ?? "";
+    return { options: tokens.map(token => token === active ? token.slice(1, -1) : token), active: active.slice(1, -1) };
 }
 
 function fastChargeSupported(parsed) {
@@ -186,16 +145,13 @@ function fastChargeValue(on) {
 // Probe output, one line per battery with charge_types:
 // "<name> <w|r> <charge_types text>". The first battery listing Fast wins.
 function parseProbe(text) {
-    const lines = String(text).split("\n");
-    for (let i = 0; i < lines.length; i++) {
-        const match = /^(\S+)\s+([wr])\s+(.*)$/.exec(lines[i].trim());
-        if (!match)
-            continue;
-        const parsed = parseChargeTypes(match[3]);
+    for (const line of String(text).split("\n")) {
+        const match = /^\s*(\S+)\s+([wr])\s+(.*)$/.exec(line);
+        const parsed = parseChargeTypes(match?.[3] ?? "");
         if (fastChargeSupported(parsed))
             return { name: match[1], writable: match[2] === "w", parsed: parsed };
     }
-    return { name: "", writable: false, parsed: { options: [], active: "" } };
+    return { name: "", writable: false, parsed: parseChargeTypes("") };
 }
 
 // A sysfs read may only replace the shown state when no write is running and

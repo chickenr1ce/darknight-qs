@@ -13,24 +13,16 @@ Column {
 
     readonly property string zoneDraft: idZoneInput.text.trim()
     readonly property var zoneMatches: {
-        const query = root.zoneDraft.toLowerCase().replace(/_/g, " ");
-        const owned = CalendarService.worldZones;
-        const all = CalendarService.ianaZones;
-        const matches = [];
-        for (let i = 0; i < all.length && matches.length < CalendarService.maxZones; i++) {
-            const zone = all[i];
-            if (owned.includes(zone))
-                continue;
-            if (query === "") {
-                if (CalendarService.commonZones.includes(zone))
-                    matches.push(zone);
-            } else if (zone.toLowerCase().replace(/_/g, " ").includes(query)) {
-                matches.push(zone);
-            }
-        }
-        return matches;
+        const words = text => text.toLowerCase().replace(/_/g, " ");
+        const query = words(root.zoneDraft);
+        return CalendarService.ianaZones
+            .filter(zone => !CalendarService.worldZones.includes(zone))
+            .filter(zone => query === "" ? CalendarService.commonZones.includes(zone) : words(zone).includes(query))
+            .slice(0, CalendarService.maxZones);
     }
-    readonly property bool canAddDraft: root.zoneDraft !== "" && root.zoneMatches.length === 0 && !CalendarService.worldZones.includes(root.zoneDraft) && CalendarService.worldZones.length < CalendarService.maxZones && CalendarService.isValidZoneName(root.zoneDraft)
+    readonly property bool listFull: CalendarService.worldZones.length >= CalendarService.maxZones
+    readonly property bool canAddDraft: root.zoneDraft !== "" && root.zoneMatches.length === 0 && !root.listFull
+        && !CalendarService.worldZones.includes(root.zoneDraft) && CalendarService.isValidZoneName(root.zoneDraft)
 
     spacing: Globals.listSpacing
 
@@ -44,40 +36,20 @@ Column {
 
             spacing: Globals.rowSpacing
 
-            Text {
+            UiText {
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
 
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: CalendarService.zoneTitle(modelData)
-                color: Colors.text
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                }
             }
 
-            Text {
-                Layout.alignment: Qt.AlignVCenter
-
-                textFormat: Text.PlainText
+            UiText {
                 text: CalendarService.zoneTime(modelData)
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                    weight: Font.Medium
-                }
+                font.weight: Font.Medium
             }
 
             IconButton {
-                id: idZoneRemoveButton
-
-                Layout.alignment: Qt.AlignVCenter
-
                 visible: root.editing
                 accessibleName: qsTr("Remove zone")
                 onClicked: CalendarService.removeZone(modelData)
@@ -86,124 +58,55 @@ Column {
     }
 
     RowLayout {
-        id: idZoneSearchRow
-
         width: root.width
 
-        visible: root.editing && CalendarService.worldZones.length < CalendarService.maxZones
+        visible: root.editing && !root.listFull
         spacing: Globals.rowSpacing
 
-        Rectangle {
-            id: idZoneField
+        InputField {
+            id: idZoneInput
 
             Layout.fillWidth: true
-            Layout.preferredHeight: idZoneInput.implicitHeight + 2 * Globals.fieldPadding
 
-            radius: Globals.pillRadius
-            color: Colors.cardSecondary
-            border.width: Globals.hairlineHeight
-            border.color: idZoneInput.activeFocus ? Colors.accent : Colors.border
-
-            TextInput {
-                id: idZoneInput
-
-                anchors.fill: parent
-                anchors.margins: Globals.fieldPadding
-
-                clip: true
-                color: Colors.text
-                selectByMouse: true
-
-                Keys.onReturnPressed: root.addFirstZoneMatch()
-                Keys.onEnterPressed: root.addFirstZoneMatch()
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                }
-
-                Text {
-                    anchors.fill: parent
-
-                    verticalAlignment: Text.AlignVCenter
-                    visible: idZoneInput.text === "" && !idZoneInput.activeFocus
-
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    text: qsTr("Search zones…")
-                    color: Colors.textSubtle
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                    }
-                }
-            }
+            placeholder: qsTr("Search zones…")
+            onAccepted: root.addFirstZoneMatch()
         }
 
         PillButton {
-            id: idZoneBestMatch
-
-            Layout.alignment: Qt.AlignVCenter
-
             visible: root.zoneMatches.length > 0
             text: root.zoneMatches.length > 0 ? CalendarService.zoneLabel(root.zoneMatches[0]) : ""
             onClicked: root.addFirstZoneMatch()
         }
 
         PillButton {
-            id: idZoneManualAdd
-
-            Layout.alignment: Qt.AlignVCenter
-
             visible: root.canAddDraft
             text: qsTr("Add %1").arg(CalendarService.zoneLabel(root.zoneDraft))
             onClicked: root.addZoneMatch(root.zoneDraft)
         }
 
-        Text {
-            id: idZoneNoMatch
-
-            Layout.alignment: Qt.AlignVCenter
-
+        HintText {
             visible: root.zoneDraft !== "" && root.zoneMatches.length === 0 && !root.canAddDraft
-            textFormat: Text.PlainText
             text: qsTr("No match")
-            color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiCaptionSize
-            }
         }
     }
 
-    Text {
-        id: idZoneFullNote
-
+    HintText {
         width: root.width
 
-        visible: root.editing && CalendarService.worldZones.length >= CalendarService.maxZones
-        textFormat: Text.PlainText
+        visible: root.editing && root.listFull
         text: qsTr("Zone list full (%1)").arg(CalendarService.maxZones)
-        color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 
     function focusInput(): void {
         Qt.callLater(() => {
             if (idZoneInput.visible)
-                idZoneInput.forceActiveFocus();
+                idZoneInput.focusInput();
         });
     }
 
     function addZoneMatch(iana: string): void {
         CalendarService.addZone(iana);
-        idZoneInput.clear();
+        idZoneInput.input.clear();
     }
 
     function addFirstZoneMatch(): void {

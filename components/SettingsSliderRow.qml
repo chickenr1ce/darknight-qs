@@ -21,45 +21,24 @@ ColumnLayout {
     spacing: Globals.spacing
 
     RowLayout {
-        id: idSliderRow
-
         Layout.fillWidth: true
 
         spacing: Globals.rowSpacing
 
-        Text {
-            id: idSliderLabel
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.label
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
-        Text {
-            id: idSliderValue
-
-            Layout.alignment: Qt.AlignVCenter
+        UiText {
             Layout.preferredWidth: idSliderValueMetrics.width
 
             horizontalAlignment: Text.AlignRight
-            textFormat: Text.PlainText
             text: root.value
             color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-                weight: Font.Medium
-            }
+            font.weight: Font.Medium
         }
 
         TextMetrics {
@@ -76,8 +55,6 @@ ColumnLayout {
     }
 
     Slider {
-        id: idSlider
-
         Layout.fillWidth: true
 
         from: root.from
@@ -89,20 +66,10 @@ ColumnLayout {
         onMoved: newValue => root.moved(newValue)
     }
 
-    Text {
-        id: idSliderHint
-
+    HintText {
         Layout.fillWidth: true
 
-        visible: root.hint !== ""
-        textFormat: Text.PlainText
         text: root.hint
-        color: Colors.textSubtle
         wrapMode: Text.WordWrap
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 }

@@ -310,8 +310,8 @@ if (Object.getPrototypeOf(bg) !== null)
 NODEEOF
 
 # --- 15. colors mapping: every mapped token binds to ThemeService ---
-# config/Colors.qml keeps its token names and gains a binding onto
-# ThemeService per the frozen mapping table. When no
+# config/Colors.qml keeps its token names and binds them onto the active
+# theme's palette per the frozen mapping table. When no
 # theme is active each token falls back to the pre-theme hex, so the no-theme
 # look is unchanged. Aliases (panel, card, danger, ...) resolve to their source
 # token; appColor stays palette-independent.
@@ -362,10 +362,10 @@ for token in MAPPED:
 
 def terminal(name, seen=None):
     # Follow bare aliases (`other`, `root.other`) until an expression naming
-    # ThemeService. A token that never reaches it has no palette binding.
+    # the palette. A token that never reaches it has no palette binding.
     seen = seen or set()
     expr = exprs[name]
-    if "ThemeService" in expr:
+    if "root.palette" in expr:
         return expr
     for ref in re.findall(r"(?:root\.)?(\w+)", expr):
         if ref in exprs and ref != name and ref not in seen:
@@ -393,7 +393,7 @@ check("colors/appColor/defined", appmatch is not None, True)
 body = appmatch.group(1) if appmatch else ""
 check("colors/appColor/hash", "5381" in body, True)
 check("colors/appColor/hsla", "Qt.hsla((((hash % 11) + 1) * 30) / 360, 0.65, 0.72, 1.0)" in body, True)
-check("colors/appColor/palette-free", "ThemeService" in body, False)
+check("colors/appColor/palette-free", "palette" in body, False)
 EOF
 
 # --- 16. theme catalog: discovery and selection ---

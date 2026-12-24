@@ -17,8 +17,6 @@ Item {
     }
 
     Rectangle {
-        id: idDropSlot
-
         anchors {
             fill: parent
             leftMargin: Globals.dropSlotInset

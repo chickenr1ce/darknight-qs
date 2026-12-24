@@ -1,91 +1,30 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import qs.config
 import qs.components
 import qs.services
 
-ModuleBox {
+PanelModule {
     id: root
 
-    property string monitorName: ""
-    property ShellScreen triggerScreen: null
-
-    readonly property string deviceText: BluetoothService.showDeviceName ? BluetoothService.barLabel : ""
-
-    visible: BarVisibilityService.isVisible("bluetooth") && Globals.onPrimaryMonitor(root.monitorName)
-
-    minWidth: 2 * root.horizontalPadding + Math.max(idBluetoothGlyphMetrics.advanceWidth, idBluetoothOffMetrics.advanceWidth, idBluetoothConnectMetrics.advanceWidth)
+    moduleKey: "bluetooth"
+    service: BluetoothService
+    reservedGlyphs: [Icons.bluetooth, Icons.bluetoothOff, Icons.bluetoothConnect]
     maxWidth: Globals.bluetoothLabelMaxWidth
 
-    onClicked: mouse => {
-        if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton)
-            BluetoothService.toggleEnabled();
-        else
-            idBluetoothTrigger.toggle();
-    }
-
-    TextMetrics {
-        id: idBluetoothGlyphMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.fontPixelSize
-        text: Icons.bluetooth
-    }
-
-    TextMetrics {
-        id: idBluetoothOffMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.fontPixelSize
-        text: Icons.bluetoothOff
-    }
-
-    TextMetrics {
-        id: idBluetoothConnectMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.fontPixelSize
-        text: Icons.bluetoothConnect
-    }
+    onClicked: mouse => mouse.button === Qt.LeftButton ? root.togglePanel() : BluetoothService.toggleEnabled()
 
     Icon {
-        id: idBluetoothGlyph
-
-        Layout.alignment: Qt.AlignVCenter
-
         text: BluetoothService.barGlyph
         size: Globals.fontPixelSize
         color: BluetoothService.enabled ? Colors.accent : Colors.textSecondary
     }
 
-    Text {
-        id: idBluetoothLabel
-
+    BarText {
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        Layout.alignment: Qt.AlignVCenter
 
-        visible: root.deviceText !== ""
-        textFormat: Text.PlainText
+        visible: text !== ""
         elide: Text.ElideRight
-        text: root.deviceText
-        color: Colors.accent
-
-        font {
-            family: Globals.fontFamily
-            pixelSize: Globals.fontPixelSize
-            weight: Font.DemiBold
-        }
-    }
-
-    PanelTrigger {
-        id: idBluetoothTrigger
-
-        anchor: BluetoothService.barAnchor
-        panelState: BluetoothService.panelState
-        trigger: root
-        triggerScreen: root.triggerScreen
-        active: root.visible
+        text: BluetoothService.showDeviceName ? BluetoothService.barLabel : ""
     }
 }

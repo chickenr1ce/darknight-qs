@@ -22,23 +22,13 @@ RowLayout {
     property bool dimmed: false
     property string accessibleName: ""
 
-    readonly property var audioNode: root.node ? (root.node.audio ?? null) : null
-    readonly property bool hasAudio: Boolean(root.audioNode)
-    readonly property int percent: AudioService.percentForVolume(root.hasAudio ? root.audioNode.volume : 0)
+    readonly property var audioNode: root.node?.audio ?? null
+    readonly property bool hasAudio: root.audioNode !== null
+    readonly property int percent: AudioService.percentForVolume(root.audioNode?.volume ?? 0)
     readonly property string muteGlyph: AudioService.volumeGlyph(root.audioNode, root.micGlyphs)
-    readonly property string muteAccessibleName: {
-        if (root.accessibleName === "")
-            return qsTr("Toggle mute");
-        return qsTr("Mute") + " " + root.accessibleName;
-    }
-    readonly property real muteSlotWidth: {
-        const glyph = Math.max(
-            idMuteOnMetrics.advanceWidth,
-            idMuteMutedMetrics.advanceWidth,
-            idMuteOffMetrics.advanceWidth
-        );
-        return Math.max(Globals.uiBodySize, glyph) + 2 * Globals.iconButtonPadding;
-    }
+    readonly property string muteAccessibleName: root.accessibleName === "" ? qsTr("Toggle mute")
+        : qsTr("Mute") + " " + root.accessibleName
+    readonly property real muteSlotWidth: Math.max(Globals.uiBodySize, idMuteGlyphs.widest) + 2 * Globals.iconButtonPadding
     // The slider track, inset by the handle radius, so a meter can line up with it.
     readonly property real trackX: idVolumeSlider.x + idVolumeSlider.handleRadius
     readonly property real trackWidth: Math.max(0, idVolumeSlider.width - 2 * idVolumeSlider.handleRadius)
@@ -46,10 +36,7 @@ RowLayout {
     spacing: Globals.rowSpacing
 
     IconButton {
-        id: idVolumeMuteLead
-
         Layout.preferredWidth: root.muteSlotWidth
-        Layout.alignment: Qt.AlignVCenter
 
         visible: root.showMute && !root.trailingMute
         disabled: !root.hasAudio
@@ -62,8 +49,6 @@ RowLayout {
         id: idVolumeSlider
 
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        Layout.alignment: Qt.AlignVCenter
 
         from: 0
         to: 100
@@ -75,19 +60,14 @@ RowLayout {
         onMoved: value => AudioService.setVolume(root.node, value)
     }
 
-    Text {
-        id: idVolumeValue
-
+    UiText {
         Layout.preferredWidth: Globals.volumeValueWidth
-        Layout.alignment: Qt.AlignVCenter
 
         horizontalAlignment: Text.AlignRight
-        textFormat: Text.PlainText
-        text: AudioService.percentText(root.hasAudio ? root.audioNode.volume : 0) + "%"
+        text: AudioService.percentText(root.audioNode?.volume ?? 0) + "%"
         color: Colors.textSubtle
 
         font {
-            family: Globals.uiFontFamily
             pixelSize: Globals.uiCaptionSize
             weight: Font.Medium
             features: ({ "tnum": 1 })
@@ -95,10 +75,7 @@ RowLayout {
     }
 
     IconButton {
-        id: idVolumeMuteTrail
-
         Layout.preferredWidth: root.muteSlotWidth
-        Layout.alignment: Qt.AlignVCenter
 
         visible: root.showMute && root.trailingMute
         disabled: !root.hasAudio
@@ -107,27 +84,14 @@ RowLayout {
         onClicked: AudioService.toggleMute(root.node)
     }
 
-    TextMetrics {
-        id: idMuteOnMetrics
+    WidestText {
+        id: idMuteGlyphs
 
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiBodySize
-        text: root.micGlyphs ? Icons.mic : Icons.volumeHigh
-    }
+        texts: root.micGlyphs ? [Icons.mic, Icons.micOff] : [Icons.volumeHigh, Icons.volumeMute, Icons.volumeOff]
 
-    TextMetrics {
-        id: idMuteMutedMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiBodySize
-        text: root.micGlyphs ? Icons.micOff : Icons.volumeMute
-    }
-
-    TextMetrics {
-        id: idMuteOffMetrics
-
-        font.family: Globals.iconFontFamily
-        font.pixelSize: Globals.uiBodySize
-        text: root.micGlyphs ? Icons.micOff : Icons.volumeOff
+        font {
+            family: Globals.iconFontFamily
+            pixelSize: Globals.uiBodySize
+        }
     }
 }

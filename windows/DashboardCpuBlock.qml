@@ -10,15 +10,11 @@ Card {
     id: root
 
     ColumnLayout {
-        id: idUsageColumn
-
         Layout.fillWidth: true
 
         spacing: Globals.listSpacing
 
         Repeater {
-            id: idUsageRepeater
-
             model: [qsTr("CPU"), qsTr("GPU"), qsTr("RAM")]
 
             delegate: RowLayout {
@@ -35,37 +31,24 @@ Card {
 
                 spacing: Globals.rowSpacing
 
-                Text {
+                UiText {
                     id: idUsageLabel
 
                     Layout.preferredWidth: Globals.agendaTimeWidth
-                    Layout.alignment: Qt.AlignVCenter
 
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: idUsageRow.modelData
                     color: Colors.textSubtle
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                    }
                 }
 
                 Rectangle {
-                    id: idUsageTrack
-
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                     Layout.preferredHeight: Globals.eventDotSize
-                    Layout.alignment: Qt.AlignVCenter
 
                     radius: Globals.eventDotSize / 2
                     color: Colors.cardSecondary
 
                     Rectangle {
-                        id: idUsageFill
-
                         anchors {
                             left: parent.left
                             verticalCenter: parent.verticalCenter
@@ -79,38 +62,26 @@ Card {
                     }
                 }
 
-                Text {
-                    id: idUsageDetail
-
+                UiText {
                     Layout.preferredWidth: Globals.usageDetailWidth
-                    Layout.alignment: Qt.AlignVCenter
 
                     horizontalAlignment: Text.AlignRight
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: idUsageRow.detail
                     color: idUsageRow.tempC >= 85 ? Colors.danger : (idUsageRow.tempC >= 75 ? Colors.warning : Colors.textSubtle)
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiCaptionSize
-                        features: ({ "tnum": 1 })
-                    }
+                    font.pixelSize: Globals.uiCaptionSize
+                    font.features: ({ "tnum": 1 })
                 }
 
-                Text {
+                UiText {
                     id: idUsageValue
 
                     Layout.preferredWidth: Globals.volumeValueWidth
-                    Layout.alignment: Qt.AlignVCenter
 
                     horizontalAlignment: Text.AlignRight
-                    textFormat: Text.PlainText
                     text: Math.round(idUsageRow.percent) + "%"
-                    color: Colors.text
 
                     font {
-                        family: Globals.uiFontFamily
                         pixelSize: Globals.uiCaptionSize
                         weight: Font.Medium
                         features: ({ "tnum": 1 })
@@ -120,8 +91,6 @@ Card {
         }
 
         Rectangle {
-            id: idUsageDivider
-
             Layout.fillWidth: true
             Layout.preferredHeight: Globals.hairlineHeight
 
@@ -129,72 +98,41 @@ Card {
         }
 
         RowLayout {
-            id: idUsageNetRow
-
             Layout.fillWidth: true
 
             spacing: Globals.rowSpacing
 
             Rectangle {
-                id: idUsageNetDot
-
                 Layout.preferredWidth: Globals.eventDotSize
                 Layout.preferredHeight: Globals.eventDotSize
-                Layout.alignment: Qt.AlignVCenter
 
                 radius: Globals.eventDotSize / 2
                 color: Colors.accent
             }
 
-            Text {
-                id: idUsageNetLabel
-
-                Layout.alignment: Qt.AlignVCenter
-
-                textFormat: Text.PlainText
+            UiText {
                 text: qsTr("NET")
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                }
             }
 
             Item {
-                id: idUsageNetSpacer
-
                 Layout.fillWidth: true
             }
 
-            Text {
-                id: idUsageNetRx
-
-                Layout.alignment: Qt.AlignVCenter
-
-                textFormat: Text.PlainText
+            UiText {
                 text: "↓ " + SystemMonitor.netRxText
-                color: Colors.text
 
                 font {
-                    family: Globals.uiFontFamily
                     pixelSize: Globals.uiCaptionSize
                     weight: Font.Medium
                     features: ({ "tnum": 1 })
                 }
             }
 
-            Text {
-                id: idUsageNetTx
-
-                Layout.alignment: Qt.AlignVCenter
-
-                textFormat: Text.PlainText
+            UiText {
                 text: "↑ " + SystemMonitor.netTxText
-                color: Colors.text
 
                 font {
-                    family: Globals.uiFontFamily
                     pixelSize: Globals.uiCaptionSize
                     weight: Font.Medium
                     features: ({ "tnum": 1 })

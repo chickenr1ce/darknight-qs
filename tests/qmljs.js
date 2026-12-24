@@ -1,16 +1,22 @@
 "use strict";
 
 const fs = require("fs");
+const { dirname, join } = require("path");
 const vm = require("vm");
 
 function load(path, globals) {
-    // Drop every `.pragma` line, not just the first.
-    const src = fs.readFileSync(path, "utf8").replace(/^\.pragma .*$/gm, "");
+    // Drop every `.pragma` line, not just the first, and load each `.import`
+    // as a global under its qualifier.
+    const imports = {};
+    const src = fs.readFileSync(path, "utf8").replace(/^\.pragma .*$/gm, "")
+        .replace(/^\.import "(.+)" as (\w+)$/gm, (line, file, name) => {
+            imports[name] = load(join(dirname(path), file), globals);
+            return "";
+        });
     // qsTr is a QML global available to any JS loaded in QML, so a real file
     // may call it. This stub covers the single-argument form only; a file that
-    // chains qsTr("...%1").arg(x), calls qsTrId/qsTranslate, or uses a QML-JS
-    // `.import` directive needs a richer stub.
-    const ctx = Object.assign({ console, qsTr: text => text }, globals || {});
+    // chains qsTr("...%1").arg(x) or calls qsTrId/qsTranslate, needs a richer stub.
+    const ctx = Object.assign({ console, qsTr: text => text }, imports, globals || {});
     vm.createContext(ctx);
     // qsTr("...%1").arg(x) is the repo's label idiom; expose a minimal arg()
     // that follows Qt's rule: each call replaces the lowest-numbered remaining

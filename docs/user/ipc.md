@@ -26,8 +26,8 @@ nothing, and is a no-op when its module is hidden.
 
 | Function | Args | Returns | Notes |
 | --- | --- | --- | --- |
-| `toggle` | — | — | Toggles the power panel under the bar's power glyph. A no-op when the power module is hidden. |
-| `close` | — | — | Closes the panel. |
+| `toggle` | — | `ok` / `error: power module is hidden` | Toggles the power panel under the bar's power glyph. |
+| `close` | — | `ok` | Closes the panel. |
 
 ### `lock`
 
@@ -67,14 +67,14 @@ sets it for its throwaway instance. They never lock. See
 | Function | Args | Returns | Notes |
 | --- | --- | --- | --- |
 | `toggle` | — | `ok` / `error: audio module is hidden` | Opens or closes the audio card under the bar's audio module. |
-| `close` | — | — | Closes the card. Returns nothing. |
+| `close` | — | `ok` | Closes the card. |
 
 ### `bluetooth`
 
 | Function | Args | Returns | Notes |
 | --- | --- | --- | --- |
 | `toggle` | — | `ok` / `error: bluetooth module is hidden` | Opens or closes the Bluetooth panel under the bar's Bluetooth module. |
-| `close` | — | — | Closes the panel. Returns nothing. |
+| `close` | — | `ok` | Closes the panel. |
 | `power` | — | `on` / `off` / `error: no adapter` / `error: blocked by rfkill` | Turns the default adapter on or off and reports the requested state. |
 | `status` | — | JSON | `available`, `enabled`, `discovering`, and the `connected` and `paired` device names. |
 
@@ -83,7 +83,7 @@ sets it for its throwaway instance. They never lock. See
 | Function | Args | Returns | Notes |
 | --- | --- | --- | --- |
 | `toggle` | — | `ok` / `error: wifi module is hidden` | Opens or closes the Wi-Fi panel under the bar's Wi-Fi module. |
-| `close` | — | — | Closes the panel. Returns nothing. |
+| `close` | — | `ok` | Closes the panel. |
 | `status` | — | JSON | `available`, `enabled`, `connected`, `ssid` and `signal` (percent) while connected, and `networks` (visible count). |
 
 ### `dashboard`

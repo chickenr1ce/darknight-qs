@@ -10,47 +10,39 @@
 // Anything that is not a hex address after normalising is rejected, so a stray
 // quote or a bad class name cannot reach the dispatch string.
 function selector(address) {
-    let text = String(address === null || address === undefined ? "" : address).toLowerCase();
-    if (text.indexOf("0x") === 0)
-        text = text.slice(2);
-    if (!/^[0-9a-f]+$/.test(text))
-        return "";
-    return "0x" + text;
+    const text = String(address ?? "").toLowerCase().replace(/^0x/, "");
+    return /^[0-9a-f]+$/.test(text) ? "0x" + text : "";
 }
 
 // A workspace id as the integer a payload may carry; -1 when the value is not
 // one, so a float, a NaN, or a quoted fragment cannot reach the Lua source.
 function workspaceId(value) {
-    if (typeof value === "boolean" || value === null || value === undefined)
-        return -1;
-    const id = Number(value);
-    if (!isFinite(id) || !Number.isInteger(id) || id < 1)
-        return -1;
-    return id;
+    const id = coordinate(value);
+    return id >= 1 ? id : -1;
 }
 
 // A pointer coordinate may be negative on a monitor left of or above the
 // origin, but it is still a whole number.
 function coordinate(value) {
-    if (typeof value === "boolean" || value === null || value === undefined)
-        return NaN;
-    const n = Number(value);
-    if (!isFinite(n) || !Number.isInteger(n))
-        return NaN;
-    return n;
+    const n = typeof value === "boolean" || value === null ? NaN : Number(value);
+    return Number.isInteger(n) ? n : NaN;
+}
+
+// `body` gets the normalised window selector; no selector, no payload.
+function forWindow(address, body) {
+    const target = selector(address);
+    return target === "" ? "" : body(`window = "address:${target}"`);
 }
 
 function escapeLua(value) {
-    return String(value === null || value === undefined ? "" : value)
+    return String(value ?? "")
         .replace(/\\/g, "\\\\").replace(/"/g, "\\\"")
         .replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\0/g, "\\0");
 }
 
 function focusWorkspace(id) {
     const workspace = workspaceId(id);
-    if (workspace < 1)
-        return "";
-    return `hl.dsp.focus({ workspace = ${workspace} })`;
+    return workspace < 1 ? "" : `hl.dsp.focus({ workspace = ${workspace} })`;
 }
 
 // One expression, since the IPC wraps it as `return hl.dispatch(<expr>)`; the
@@ -73,10 +65,7 @@ function focusWorkspaceInPlace(id) {
 }
 
 function focusWindow(address) {
-    const target = selector(address);
-    if (target === "")
-        return "";
-    return `hl.dsp.focus({ window = "address:${target}" })`;
+    return forWindow(address, target => `hl.dsp.focus({ ${target} })`);
 }
 
 // Confirmed on Hyprland 0.56.2 with `hyprctl dispatch` against an unfocused
@@ -84,11 +73,9 @@ function focusWindow(address) {
 // put. The confirmed call is:
 //   hl.dsp.window.move({ workspace = N, follow = false, window = "address:0x<hex>" })
 function moveWindowToWorkspace(address, id, follow) {
-    const target = selector(address);
     const workspace = workspaceId(id);
-    if (target === "" || workspace < 1)
-        return "";
-    return `hl.dsp.window.move({ workspace = ${workspace}, follow = ${follow === true}, window = "address:${target}" })`;
+    return workspace < 1 ? "" : forWindow(address, target =>
+        `hl.dsp.window.move({ workspace = ${workspace}, follow = ${follow === true}, ${target} })`);
 }
 
 // Confirmed on Hyprland 0.56.2 with `hyprctl dispatch` against an unfocused
@@ -96,10 +83,7 @@ function moveWindowToWorkspace(address, id, follow) {
 // focus alone. The confirmed call is:
 //   hl.dsp.window.float({ action = "toggle", window = "address:0x<hex>" })
 function toggleFloating(address) {
-    const target = selector(address);
-    if (target === "")
-        return "";
-    return `hl.dsp.window.float({ action = "toggle", window = "address:${target}" })`;
+    return forWindow(address, target => `hl.dsp.window.float({ action = "toggle", ${target} })`);
 }
 
 // Confirmed on Hyprland 0.56.2 with `hyprctl dispatch` against an unfocused
@@ -108,50 +92,35 @@ function toggleFloating(address) {
 // call is:
 //   hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle", window = "address:0x<hex>" })
 function toggleFullscreen(address, mode) {
-    const target = selector(address);
-    if (target === "")
-        return "";
-    const confirmed = mode === "maximized" ? "maximized" : "fullscreen";
-    return `hl.dsp.window.fullscreen({ mode = "${confirmed}", action = "toggle", window = "address:${target}" })`;
+    return forWindow(address, target =>
+        `hl.dsp.window.fullscreen({ mode = "${mode === "maximized" ? "maximized" : "fullscreen"}", action = "toggle", ${target} })`);
 }
 
 function execOnWorkspace(command, id) {
     const workspace = workspaceId(id);
-    const text = String(command === null || command === undefined ? "" : command);
-    if (workspace < 1 || text === "")
-        return "";
-    return `hl.dsp.exec_cmd("${escapeLua(text)}", { workspace = ${workspace} })`;
+    const text = escapeLua(command);
+    return workspace < 1 || text === "" ? "" : `hl.dsp.exec_cmd("${text}", { workspace = ${workspace} })`;
 }
 
 function moveCursor(x, y) {
     const pointX = coordinate(x);
     const pointY = coordinate(y);
-    if (!isFinite(pointX) || !isFinite(pointY))
-        return "";
-    return `hl.dsp.cursor.move({ x = ${pointX}, y = ${pointY} })`;
+    return isNaN(pointX) || isNaN(pointY) ? "" : `hl.dsp.cursor.move({ x = ${pointX}, y = ${pointY} })`;
 }
 
 // `hyprctl cursorpos` prints "x, y"; anything else is unparseable and the
 // caller leaves the cursor where it is.
 function parseCursorPos(text) {
-    const match = String(text === null || text === undefined ? "" : text).trim()
-        .match(/^(-?\d+)\s*,\s*(-?\d+)$/);
-    if (!match)
-        return null;
-    return { x: Number(match[1]), y: Number(match[2]) };
+    const match = /^\s*(-?\d+)\s*,\s*(-?\d+)\s*$/.exec(text);
+    return match && { x: Number(match[1]), y: Number(match[2]) };
 }
 
 // The seam: a test sets `impl` to record a payload instead of dispatching it.
 // An empty payload never reaches either path.
 function deliver(payload, impl, live) {
-    if (typeof payload !== "string" || payload === "")
+    const send = [impl, live].find(sink => typeof sink === "function");
+    if (typeof payload !== "string" || payload === "" || !send)
         return false;
-    if (typeof impl === "function") {
-        impl(payload);
-        return true;
-    }
-    if (typeof live !== "function")
-        return false;
-    live(payload);
+    send(payload);
     return true;
 }

@@ -36,7 +36,7 @@ reads only the file:
 ## Amendments
 
 - 2026-09-23 (arch review #05, Q3): the last-good events cache stays
-  under `XDG_CACHE_HOME` (`CalendarService.cacheFile`). A cache cleaner
+  under `XDG_CACHE_HOME` (`CalendarService.eventsCachePath`). A cache cleaner
   can wipe it, and the stale marker covers failed polls but not a wiped
   cache. Moving the fallback to the state dir plus a startup seed stays
   out of scope until users ask.

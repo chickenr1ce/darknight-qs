@@ -15,11 +15,12 @@ if grep -q 'styleMode === 0 ?' "$ROOT/modules/Cava.qml"; then
     fail "style ternary is back in Cava.qml"
 fi
 CAVASVC="$ROOT/services/CavaService.qml"
-test "$(grep -c 'if (idSettingsState.loading || !idSettingsState.loaded)' "$CAVASVC")" -eq 5 \
-    || fail "CavaService does not guard all five change handlers on the StateFile loading/loaded flags"
-if grep -qE 'if \(idSettingsState\.loading\)' "$CAVASVC"; then
-    fail "CavaService has a change handler guarded on loading alone"
-fi
+grep -A1 'function settingsEdited(' "$CAVASVC" | grep -q 'if (idSettingsState.loading || !idSettingsState.loaded)' \
+    || fail "CavaService settingsEdited is not guarded on the StateFile loading/loaded flags"
+for key in Sensitivity AutoSensitivity BarCount StyleMode MaxHeight; do
+    grep -A3 "on${key}Changed:" "$CAVASVC" | grep -q 'root.settingsEdited(' \
+        || fail "on${key}Changed does not save through settingsEdited"
+done
 grep -A1 'onBarCountChanged: {' "$CAVASVC" | grep -q 'root.levels = root.flatLevels();' \
     || fail "CavaService onBarCountChanged no longer resets levels before the guard"
 

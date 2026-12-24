@@ -12,26 +12,20 @@ Card {
 
     readonly property MprisPlayer player: MprisPlayers.activePlayer
     readonly property bool hasPlayer: root.player !== null
-    readonly property bool playing: root.hasPlayer && root.player.playbackState === MprisPlaybackState.Playing
-    readonly property int loopState: root.hasPlayer ? root.player.loopState : MprisLoopState.None
-    readonly property bool shuffling: root.hasPlayer ? root.player.shuffle : false
-    readonly property real position: root.hasPlayer ? root.player.position : 0
-    readonly property real length: root.hasPlayer ? root.player.length : 0
+    readonly property bool playing: root.player?.playbackState === MprisPlaybackState.Playing
+    readonly property int loopState: root.player?.loopState ?? MprisLoopState.None
+    readonly property bool shuffling: root.player?.shuffle ?? false
+    readonly property real position: root.player?.position ?? 0
+    readonly property real length: root.player?.length ?? 0
     readonly property real timeLabelWidth: idPlayerTimeMetrics.advanceWidth
-    readonly property string artUrl: root.hasPlayer ? (root.player.trackArtUrl || "") : ""
+    readonly property string artUrl: root.player?.trackArtUrl || ""
 
     RowLayout {
-        id: idPlayerRow
-
         Layout.fillWidth: true
 
         spacing: Globals.rowSpacing
 
         CoverArtButton {
-            id: idPlayerArt
-
-            Layout.alignment: Qt.AlignVCenter
-
             source: root.artUrl
             accessibleName: qsTr("Focus Spotify")
             enabled: root.hasPlayer
@@ -42,79 +36,52 @@ Card {
         }
 
         ColumnLayout {
-            id: idPlayerContent
-
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
 
             spacing: Globals.listSpacing
 
             RowLayout {
-                id: idPlayerTopLine
-
                 Layout.fillWidth: true
 
                 spacing: Globals.rowSpacing
 
                 ColumnLayout {
-                    id: idPlayerMeta
-
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
 
                     spacing: 0
 
-                    Text {
+                    UiText {
                         id: idPlayerTrack
 
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 0
 
-                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                         maximumLineCount: 1
-                        text: root.hasPlayer ? (root.player.trackTitle || qsTr("Nothing playing")) : qsTr("Nothing playing")
-                        color: Colors.text
-
-                        font {
-                            family: Globals.uiFontFamily
-                            pixelSize: Globals.uiBodySize
-                            weight: Font.DemiBold
-                        }
+                        text: root.player?.trackTitle || qsTr("Nothing playing")
+                        font.weight: Font.DemiBold
                     }
 
-                    Text {
+                    UiText {
                         id: idPlayerArtist
 
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 0
 
-                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                         maximumLineCount: 1
-                        text: root.hasPlayer ? root.player.trackArtist : ""
+                        text: root.player?.trackArtist ?? ""
                         color: Colors.textSubtle
-
-                        font {
-                            family: Globals.uiFontFamily
-                            pixelSize: Globals.uiCaptionSize
-                        }
+                        font.pixelSize: Globals.uiCaptionSize
                     }
                 }
 
                 RowLayout {
-                    id: idPlayerDevices
-
-                    Layout.alignment: Qt.AlignVCenter
-
                     visible: SpotifyService.hasDevices
 
                     spacing: Globals.listSpacing
 
                     Repeater {
-                        id: idPlayerDevicesRepeater
-
                         model: SpotifyService.devices
 
                         delegate: PillButton {
@@ -135,43 +102,27 @@ Card {
             }
 
             RowLayout {
-                id: idPlayerScrubber
-
                 Layout.fillWidth: true
 
                 spacing: Globals.rowSpacing
 
-                Text {
-                    id: idPlayerElapsed
-
+                UiText {
                     Layout.preferredWidth: root.timeLabelWidth
-                    Layout.alignment: Qt.AlignVCenter
 
-                    textFormat: Text.PlainText
                     text: MprisPlayers.formatTime(root.position)
                     color: Colors.textSubtle
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiCaptionSize
-                        features: ({ "tnum": 1 })
-                    }
+                    font.pixelSize: Globals.uiCaptionSize
+                    font.features: ({ "tnum": 1 })
                 }
 
                 Rectangle {
-                    id: idPlayerScrubTrack
-
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
                     Layout.preferredHeight: Globals.eventDotSize
-                    Layout.alignment: Qt.AlignVCenter
 
                     radius: Globals.eventDotSize / 2
                     color: Colors.cardSecondary
 
                     Rectangle {
-                        id: idPlayerScrubFill
-
                         anchors {
                             left: parent.left
                             verticalCenter: parent.verticalCenter
@@ -185,8 +136,6 @@ Card {
                     }
 
                     MouseArea {
-                        id: idPlayerScrubMouse
-
                         anchors.fill: parent
                         enabled: root.hasPlayer && root.player.canSeek && MprisPlayers.hasProgress
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -194,38 +143,26 @@ Card {
                     }
                 }
 
-                Text {
-                    id: idPlayerDuration
-
+                UiText {
                     Layout.preferredWidth: root.timeLabelWidth
-                    Layout.alignment: Qt.AlignVCenter
 
                     horizontalAlignment: Text.AlignRight
-                    textFormat: Text.PlainText
                     text: MprisPlayers.formatTime(root.length)
                     color: Colors.textSubtle
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiCaptionSize
-                        features: ({ "tnum": 1 })
-                    }
+                    font.pixelSize: Globals.uiCaptionSize
+                    font.features: ({ "tnum": 1 })
                 }
             }
 
             RowLayout {
-                id: idPlayerTransport
-
                 Layout.fillWidth: true
 
                 spacing: Globals.rowSpacing
 
                 PillButton {
-                    id: idPlayerShuffle
-
                     ghost: true
                     subtle: true
-                    disabled: !(root.hasPlayer && root.player.shuffleSupported)
+                    disabled: !root.player?.shuffleSupported
                     highlighted: root.shuffling
                     icon: Icons.shuffle
                     accessibleName: qsTr("Shuffle")
@@ -233,19 +170,13 @@ Card {
                 }
 
                 Item {
-                    id: idPlayerTransportLeft
-
                     Layout.fillWidth: true
                 }
 
                 RowLayout {
-                    id: idPlayerTransportCluster
-
                     spacing: Globals.rowSpacing
 
                     PillButton {
-                        id: idPlayerPrev
-
                         ghost: true
                         disabled: !MprisPlayers.canPrevious
                         icon: Icons.skipPrevious
@@ -254,8 +185,6 @@ Card {
                     }
 
                     PillButton {
-                        id: idPlayerPlay
-
                         ghost: true
                         disabled: !MprisPlayers.canPlayPause
                         highlighted: true
@@ -265,8 +194,6 @@ Card {
                     }
 
                     PillButton {
-                        id: idPlayerNext
-
                         ghost: true
                         disabled: !MprisPlayers.canNext
                         icon: Icons.skipNext
@@ -276,18 +203,14 @@ Card {
                 }
 
                 Item {
-                    id: idPlayerTransportRight
-
                     Layout.fillWidth: true
                 }
 
                 PillButton {
-                    id: idPlayerRepeat
-
                     ghost: true
                     subtle: true
-                    disabled: !(root.hasPlayer && root.player.loopSupported)
-                    highlighted: !(root.loopState === MprisLoopState.None)
+                    disabled: !root.player?.loopSupported
+                    highlighted: root.loopState !== MprisLoopState.None
                     icon: root.loopState === MprisLoopState.Track ? Icons.repeatOnce : Icons.repeat
                     accessibleName: qsTr("Repeat")
                     onClicked: MprisPlayers.cycleRepeat()

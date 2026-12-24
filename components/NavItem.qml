@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.components
 import qs.config
 
 Item {
@@ -24,8 +25,6 @@ Item {
     Accessible.name: root.text
 
     Rectangle {
-        id: idNavWash
-
         anchors.fill: parent
 
         radius: Globals.cardRadius
@@ -33,16 +32,11 @@ Item {
         opacity: root.active || root.hovered ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Globals.hoverMs
-                easing.type: Easing.OutQuad
-            }
+            HoverFade {}
         }
     }
 
     Rectangle {
-        id: idNavEdge
-
         anchors {
             left: parent.left
             verticalCenter: parent.verticalCenter
@@ -56,7 +50,7 @@ Item {
         visible: root.active
     }
 
-    Text {
+    UiText {
         id: idNavLabel
 
         anchors {
@@ -67,16 +61,10 @@ Item {
             rightMargin: Globals.cardHPadding + (root.trailingWidth > 0 ? root.trailingWidth + Globals.fieldPadding : 0)
         }
 
-        textFormat: Text.PlainText
         elide: Text.ElideRight
         text: root.text
         color: root.disabled ? Colors.textSecondary : (root.active ? Colors.text : Colors.textSubtle)
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiBodySize
-            weight: root.active ? Font.DemiBold : Font.Normal
-        }
+        font.weight: root.active ? Font.DemiBold : Font.Normal
     }
 
     PressScale {

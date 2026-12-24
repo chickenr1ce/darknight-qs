@@ -17,7 +17,6 @@ ShellRoot {
     id: root
 
     Variants {
-        id: idScreenVariants
         model: Quickshell.screens
 
         // qmllint disable uncreatable-type
@@ -66,8 +65,6 @@ ShellRoot {
                 readonly property real rightClusterEdge: idBarModules.layout.rightStart + Globals.slabEdgePadding
 
                 Rectangle {
-                    id: idLeftHairline
-
                     anchors.verticalCenter: parent.verticalCenter
                     x: parent.width / 2 - idActiveWindow.width / 2 - Globals.spacing - width
 
@@ -79,8 +76,6 @@ ShellRoot {
                 }
 
                 Rectangle {
-                    id: idRightHairline
-
                     anchors.verticalCenter: parent.verticalCenter
                     x: parent.width / 2 + idActiveWindow.width / 2 + Globals.spacing
 
@@ -110,20 +105,23 @@ ShellRoot {
                 }
 
                 BarDropPreview {
-                    id: idDropPreview
-
                     x: idBarModules.armedSlot !== null ? idBarModules.layoutX(idBarModules.armedSlot.key) : 0
                     width: idBarModules.armedSlot !== null ? idBarModules.armedSlot.width : 0
                     height: Globals.barHeight
                     active: idBarModules.armedSlot !== null
                 }
 
-                BarSlot {
+                component ModuleSlot: BarSlot {
+                    id: idModuleSlot
+
+                    x: idBarModules.slotX(idModuleSlot)
+                    dragGeometry: idBarModules.dragGeometry
+                }
+
+                ModuleSlot {
                     id: idClockSlot
 
                     key: "clock"
-                    x: idBarModules.slotX(idClockSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Clock {
                         monitorName: idPanelWindow.monitorName
@@ -131,24 +129,21 @@ ShellRoot {
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idWorkspacesSlot
 
                     key: "workspaces"
-                    x: idBarModules.slotX(idWorkspacesSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Workspaces {
                         monitorName: idPanelWindow.monitorName
+                        triggerScreen: idPanelWindow.modelData
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idTraySlot
 
                     key: "tray"
-                    x: idBarModules.slotX(idTraySlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Tray {
                         monitorName: idPanelWindow.monitorName
@@ -156,12 +151,10 @@ ShellRoot {
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idCavaSlot
 
                     key: "cava"
-                    x: idBarModules.slotX(idCavaSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Cava {
                         monitorName: idPanelWindow.monitorName
@@ -169,24 +162,21 @@ ShellRoot {
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idMediaSlot
 
                     key: "media"
-                    x: idBarModules.slotX(idMediaSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Media {
                         monitorName: idPanelWindow.monitorName
+                        triggerScreen: idPanelWindow.modelData
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idAudioSlot
 
                     key: "audio"
-                    x: idBarModules.slotX(idAudioSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Audio {
                         monitorName: idPanelWindow.monitorName
@@ -194,12 +184,10 @@ ShellRoot {
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idBatterySlot
 
                     key: "battery"
-                    x: idBarModules.slotX(idBatterySlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Battery {
                         monitorName: idPanelWindow.monitorName
@@ -207,12 +195,10 @@ ShellRoot {
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idBrightnessSlot
 
                     key: "brightness"
-                    x: idBarModules.slotX(idBrightnessSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Brightness {
                         monitorName: idPanelWindow.monitorName
@@ -220,12 +206,10 @@ ShellRoot {
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idWifiSlot
 
                     key: "wifi"
-                    x: idBarModules.slotX(idWifiSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Wifi {
                         monitorName: idPanelWindow.monitorName
@@ -233,12 +217,10 @@ ShellRoot {
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idBluetoothSlot
 
                     key: "bluetooth"
-                    x: idBarModules.slotX(idBluetoothSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Bluetooth {
                         monitorName: idPanelWindow.monitorName
@@ -246,12 +228,10 @@ ShellRoot {
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idNotificationsSlot
 
                     key: "notifications"
-                    x: idBarModules.slotX(idNotificationsSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     Notifications {
                         monitorName: idPanelWindow.monitorName
@@ -259,12 +239,10 @@ ShellRoot {
                     }
                 }
 
-                BarSlot {
+                ModuleSlot {
                     id: idPowerSlot
 
                     key: "power"
-                    x: idBarModules.slotX(idPowerSlot)
-                    dragGeometry: idBarModules.dragGeometry
 
                     PowerMenu {
                         monitorName: idPanelWindow.monitorName
@@ -361,13 +339,9 @@ ShellRoot {
     PolkitDialog {}
 
     WlSessionLock {
-        id: idSessionLock
-
         locked: LockService.locked
 
         WlSessionLockSurface {
-            id: idSessionLockSurface
-
             color: Colors.background
 
             LockSurface {

@@ -41,8 +41,6 @@ SettingsSection {
     }
 
     SettingsTextRow {
-        id: idTerminalRow
-
         Layout.fillWidth: true
 
         label: idTerminalSearch.text
@@ -52,26 +50,15 @@ SettingsSection {
         onEdited: text => AppService.setTerminal(text)
     }
 
-    Text {
-        id: idAppsHint
-
+    HintText {
         Layout.fillWidth: true
 
         visible: root.appsRelevant && root.hiddenApps.length > 0
-        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         text: qsTr("Hidden apps stay out of the Apps tab. Unhide one to bring it back.")
-        color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 
     Repeater {
-        id: idHiddenApps
-
         model: root.hiddenApps
 
         delegate: RowLayout {
@@ -85,39 +72,21 @@ SettingsSection {
             spacing: Globals.rowSpacing
 
             AppIcon {
-                id: idHiddenAppIcon
-
                 Layout.preferredWidth: Globals.appIconSize
                 Layout.preferredHeight: Globals.appIconSize
-                Layout.alignment: Qt.AlignVCenter
 
                 source: idHiddenAppRow.modelData.source
                 name: idHiddenAppRow.modelData.name
             }
 
-            Text {
-                id: idHiddenAppName
-
+            UiText {
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.alignment: Qt.AlignVCenter
 
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: idHiddenAppRow.modelData.name
-                color: Colors.text
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                }
             }
 
             PillButton {
-                id: idUnhideButton
-
-                Layout.alignment: Qt.AlignVCenter
-
                 text: qsTr("Unhide")
                 accessibleName: qsTr("Unhide %1").arg(idHiddenAppRow.modelData.name)
                 onClicked: AppService.unhide(idHiddenAppRow.modelData.id)
@@ -132,20 +101,13 @@ SettingsSection {
         }
     }
 
-    Text {
+    HintText {
         id: idAppsEmpty
 
         Layout.fillWidth: true
 
         visible: root.appsRelevant && root.hiddenApps.length === 0
-        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         text: qsTr("No hidden apps. Right-click an app in the Apps tab to hide it.")
-        color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 }

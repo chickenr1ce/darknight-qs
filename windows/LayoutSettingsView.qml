@@ -27,8 +27,6 @@ SettingsSection {
     }
 
     Repeater {
-        id: idModuleRows
-
         model: BarVisibilityService.modules
 
         delegate: SettingsToggleRow {
@@ -65,8 +63,6 @@ SettingsSection {
     }
 
     Repeater {
-        id: idMarginRows
-
         model: BarMarginService.rows
 
         delegate: SettingsSliderRow {

@@ -25,8 +25,6 @@ SettingsSection {
     }
 
     SearchPickerRow {
-        id: idLayoutPicker
-
         Layout.fillWidth: true
 
         visible: idLayoutSearch.shown

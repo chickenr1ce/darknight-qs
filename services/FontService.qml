@@ -10,30 +10,20 @@ import "StateParsers.js" as StateParsers
 Singleton {
     id: root
 
-    readonly property var families: {
-        const raw = Qt.fontFamilies();
-        const unique = [];
-        for (let i = 0; i < raw.length; i++) {
-            if (unique.indexOf(raw[i]) === -1)
-                unique.push(raw[i]);
-        }
-        unique.sort((a, b) => a.localeCompare(b));
-        return unique;
-    }
+    readonly property var families: [...new Set(Qt.fontFamilies())].sort((a, b) => a.localeCompare(b))
+    readonly property var iconFamilies: root.families.filter(family => family.includes("Nerd Font"))
 
-    readonly property var iconFamilies: root.families.filter(family => family.indexOf("Nerd Font") !== -1)
-
+    // token is the Globals property a role drives, saved its key in the state file.
     readonly property var roles: [
-        { key: "ui", label: qsTr("Interface"), hint: qsTr("Dashboard, notifications, and settings text.") },
-        { key: "mono", label: qsTr("Bar"), hint: qsTr("Clock, media, and workspace labels in the bar.") },
-        { key: "icon", label: qsTr("Icons"), hint: qsTr("Nerd Font glyphs for every icon in the shell.") }
+        { key: "ui", token: "uiFontFamily", saved: "uiFamily", label: qsTr("Interface"), hint: qsTr("Dashboard, notifications, and settings text.") },
+        { key: "mono", token: "fontFamily", saved: "monoFamily", label: qsTr("Bar"), hint: qsTr("Clock, media, and workspace labels in the bar.") },
+        { key: "icon", token: "iconFontFamily", saved: "iconFamily", label: qsTr("Icons"), hint: qsTr("Nerd Font glyphs for every icon in the shell.") }
     ]
 
     StateFile {
         id: idFontState
 
         name: "font-settings"
-        createDir: true
         onParsed: text => root.applySettings(text)
     }
 
@@ -42,63 +32,22 @@ Singleton {
     }
 
     function familyFor(key: string): string {
-        if (key === "mono")
-            return Globals.fontFamily;
-        if (key === "icon")
-            return Globals.iconFontFamily;
-        return Globals.uiFontFamily;
-    }
-
-    function isAllowed(key: string, family: string): bool {
-        return root.familiesFor(key).indexOf(family) !== -1;
+        return Globals[root.roles.find(role => role.key === key).token];
     }
 
     function setFamily(key: string, family: string): void {
-        if (!root.applyFamily(key, family))
+        const role = root.roles.find(role => role.key === key);
+        if (!role || family === Globals[role.token] || !root.familiesFor(key).includes(family))
             return;
-        root.saveSettings();
-    }
-
-    function applyFamily(key: string, family: string): bool {
-        if (!root.isAllowed(key, family))
-            return false;
-        if (key === "mono") {
-            if (family === Globals.fontFamily)
-                return false;
-            Globals.fontFamily = family;
-            return true;
-        }
-        if (key === "icon") {
-            if (family === Globals.iconFontFamily)
-                return false;
-            Globals.iconFontFamily = family;
-            return true;
-        }
-        if (key !== "ui")
-            return false;
-        if (family === Globals.uiFontFamily)
-            return false;
-        Globals.uiFontFamily = family;
-        return true;
+        Globals[role.token] = family;
+        idFontState.saveJson({ uiFamily: Globals.uiFontFamily, monoFamily: Globals.fontFamily, iconFamily: Globals.iconFontFamily });
     }
 
     function applySettings(jsonText: string): void {
-        const parsed = StateParsers.parseFontSettings(jsonText);
-        if (parsed === null)
-            return;
-        if (parsed.uiFamily !== undefined && root.isAllowed("ui", parsed.uiFamily))
-            Globals.uiFontFamily = parsed.uiFamily;
-        if (parsed.monoFamily !== undefined && root.isAllowed("mono", parsed.monoFamily))
-            Globals.fontFamily = parsed.monoFamily;
-        if (parsed.iconFamily !== undefined && root.isAllowed("icon", parsed.iconFamily))
-            Globals.iconFontFamily = parsed.iconFamily;
-    }
-
-    function saveSettings(): void {
-        const payload = {};
-        payload["uiFamily"] = Globals.uiFontFamily;
-        payload["monoFamily"] = Globals.fontFamily;
-        payload["iconFamily"] = Globals.iconFontFamily;
-        idFontState.saveJson(payload);
+        const saved = StateParsers.parseFontSettings(jsonText) ?? {};
+        for (const role of root.roles) {
+            if (root.familiesFor(role.key).includes(saved[role.saved]))
+                Globals[role.token] = saved[role.saved];
+        }
     }
 }

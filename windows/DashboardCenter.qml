@@ -27,8 +27,8 @@ PanelShell {
     instantReveal: DashboardService.keyboardOpened
     junctionRadius: DashboardService.junctionRadius
     inputOverlay: DashboardService.activeTab === "workspaces"
-        ? idDashboardWorkspacesView.menuInputBox
-        : idDashboardAppsView.menuInputBox
+        ? idDashboardWorkspacesView.menu.inputBox
+        : idDashboardAppsView.menu.inputBox
     // Own namespace so Hyprland can skip its layer fade (no_anim layer rule);
     // the slide in PanelShell is the only motion; keyboard opens skip the opening slide.
     WlrLayershell.namespace: "quickshell-dashboard"
@@ -54,23 +54,15 @@ PanelShell {
     readonly property real halfBlockWidth: (Globals.dashboardWidth - 2 * Globals.panelPadding - Math.round(Globals.dashboardWidth * 0.27) - 2 * Globals.rowSpacing) / 2
 
     RowLayout {
-        id: idDashboardHeader
-
         Layout.fillWidth: true
 
         spacing: Globals.rowSpacing
 
         DashboardTabs {
-            id: idDashboardTabs
-
             Layout.fillWidth: true
         }
 
         IconButton {
-            id: idDashboardSettings
-
-            Layout.alignment: Qt.AlignVCenter
-
             glyph: Icons.cog
             glyphSize: Globals.uiIconSize
             restColor: DashboardService.activeTab === "settings" ? Colors.accent : Colors.textSubtle
@@ -80,16 +72,12 @@ PanelShell {
     }
 
     RowLayout {
-        id: idDashboardBody
-
         Layout.fillWidth: true
 
         visible: DashboardService.activeTab === "dashboard"
         spacing: Globals.rowSpacing
 
         ColumnLayout {
-            id: idDashboardMain
-
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
@@ -97,8 +85,6 @@ PanelShell {
             spacing: Globals.rowSpacing
 
             RowLayout {
-                id: idDashboardTopRow
-
                 Layout.fillWidth: true
 
                 spacing: Globals.rowSpacing
@@ -135,8 +121,6 @@ PanelShell {
     }
 
     RowLayout {
-        id: idDashboardMetersRow
-
         Layout.fillWidth: true
 
         visible: DashboardService.activeTab === "dashboard"
@@ -174,8 +158,8 @@ PanelShell {
 
         visible: DashboardService.activeTab === "apps"
         windowShown: root.visible
-        windowRoom: root.windowHeight
-        slideOffset: root.slideOffset
+        menu.windowRoom: root.windowHeight
+        menu.slideOffset: root.slideOffset
     }
 
     DashboardWorkspacesView {
@@ -185,8 +169,8 @@ PanelShell {
         Layout.fillHeight: true
 
         visible: DashboardService.activeTab === "workspaces"
-        windowRoom: root.windowHeight
-        slideOffset: root.slideOffset
+        menu.windowRoom: root.windowHeight
+        menu.slideOffset: root.slideOffset
     }
 
     SettingsView {

@@ -73,8 +73,6 @@ SettingsSection {
     }
 
     SettingsToggleRow {
-        id: idDiscoverableRow
-
         Layout.fillWidth: true
 
         visible: idDiscoverableSearch.shown
@@ -86,8 +84,6 @@ SettingsSection {
     }
 
     SettingsToggleRow {
-        id: idDeviceNameRow
-
         Layout.fillWidth: true
 
         visible: idDeviceNameSearch.shown
@@ -101,7 +97,6 @@ SettingsSection {
         id: idPairedLabel
 
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
 
         visible: root.anyPairedShown
         text: idPairedSearch.text
@@ -146,7 +141,6 @@ SettingsSection {
         id: idPairedEmpty
 
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
 
         visible: root.pairedRelevant && BluetoothService.pairedDevices.length === 0
         text: qsTr("No paired devices. Pair one from the Bluetooth panel in the bar.")

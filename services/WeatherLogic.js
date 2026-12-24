@@ -1,134 +1,100 @@
 .pragma library
+.import "Json.js" as Json
 
 function parseWeather(text) {
-    let parsed = null;
-    try
-    {
-        parsed = JSON.parse(text);
-    }
-    catch (e)
-    {
-        return null;
-    }
-    if (!parsed || typeof parsed !== "object")
-        return null;
-    const current = parsed.current;
-    if (!current || typeof current !== "object")
-        return null;
-    const temperatureC = Number(current.temperature_2m);
-    const weatherCode = Math.round(Number(current.weather_code));
+    const parsed = Json.object(text);
+    const current = parsed?.current;
+    const temperatureC = Number(current?.temperature_2m);
+    const weatherCode = Math.round(Number(current?.weather_code));
     if (isNaN(temperatureC) || isNaN(weatherCode))
         return null;
-    let highC = temperatureC;
-    let lowC = temperatureC;
-    let precipProb = -1;
-    const daily = parsed.daily;
-    if (daily && typeof daily === "object") {
-        if (Array.isArray(daily.temperature_2m_max) && daily.temperature_2m_max.length > 0) {
-            const high = Number(daily.temperature_2m_max[0]);
-            if (!isNaN(high))
-                highC = high;
-        }
-        if (Array.isArray(daily.temperature_2m_min) && daily.temperature_2m_min.length > 0) {
-            const low = Number(daily.temperature_2m_min[0]);
-            if (!isNaN(low))
-                lowC = low;
-        }
-        if (Array.isArray(daily.precipitation_probability_max) && daily.precipitation_probability_max.length > 0) {
-            const precip = Number(daily.precipitation_probability_max[0]);
-            if (!isNaN(precip))
-                precipProb = precip;
-        }
-    }
-    const out = {};
-    out["temperatureC"] = temperatureC;
-    out["weatherCode"] = weatherCode;
-    out["precipProb"] = precipProb;
-    out["highC"] = highC;
-    out["lowC"] = lowC;
-    return out;
+    const today = (key, fallback) => {
+        const days = parsed.daily?.[key];
+        const value = Array.isArray(days) && days.length > 0 ? Number(days[0]) : NaN;
+        return isNaN(value) ? fallback : value;
+    };
+    return {
+        temperatureC: temperatureC,
+        weatherCode: weatherCode,
+        precipProb: today("precipitation_probability_max", -1),
+        highC: today("temperature_2m_max", temperatureC),
+        lowC: today("temperature_2m_min", temperatureC)
+    };
+}
+
+// The cached reading, or null when it is broken or belongs to another place.
+function parseCache(text, latitude, longitude) {
+    const cached = Json.object(text);
+    if (Number(cached?.latitude) !== latitude || Number(cached.longitude) !== longitude)
+        return null;
+    const number = (value, fallback) => isNaN(Number(value)) ? fallback : Number(value);
+    const temperatureC = Number(cached.temperatureC);
+    const weatherCode = Math.round(Number(cached.weatherCode));
+    if (!(Number(cached.fetchedAtMs) > 0) || isNaN(temperatureC) || isNaN(weatherCode))
+        return null;
+    return {
+        fetchedAtMs: Number(cached.fetchedAtMs),
+        temperatureC: temperatureC,
+        weatherCode: weatherCode,
+        precipProb: number(cached.precipProb, -1),
+        highC: number(cached.highC, temperatureC),
+        lowC: number(cached.lowC, temperatureC)
+    };
 }
 
 function formatTemp(celsius) {
-    const value = Number(celsius);
-    if (isNaN(value))
-        return "";
-    return Math.round(value) + "°";
+    const value = Math.round(Number(celsius));
+    return isNaN(value) ? "" : value + "°";
 }
 
 function formatPrecip(percent) {
-    const value = Number(percent);
-    if (isNaN(value) || value < 0)
-        return "";
-    return Math.round(Math.max(0, Math.min(100, value))) + "%";
+    return Number(percent) >= 0 ? Math.round(Math.min(100, Number(percent))) + "%" : "";
 }
 
+// WMO weather codes.
 function glyphKeyFor(code) {
     const c = Math.round(Number(code));
-    if (c === 0 || c === 1)
+    const within = (low, high) => c >= low && c <= high;
+    if (c <= 1)
         return "weatherSunny";
-    if (c === 2 || c === 3)
-        return "weatherCloudy";
     if (c === 45 || c === 48)
         return "weatherFog";
-    if ((c >= 51 && c <= 57) || (c >= 61 && c <= 67) || (c >= 80 && c <= 82))
+    if (within(51, 57) || within(61, 67) || within(80, 82))
         return "weatherRainy";
-    if ((c >= 71 && c <= 77) || c === 85 || c === 86)
+    if (within(71, 77) || within(85, 86))
         return "weatherSnowy";
-    if (c >= 95 && c <= 99)
-        return "weatherStorm";
-    if (c < 0)
-        return "weatherSunny";
-    return "weatherCloudy";
+    return within(95, 99) ? "weatherStorm" : "weatherCloudy";
 }
 
 function isStale(nowMs, fetchedAtMs, failed, staleAfterMs) {
-    if (failed)
-        return true;
-    if (!(fetchedAtMs > 0))
-        return false;
-    return (nowMs - fetchedAtMs) > staleAfterMs;
+    return failed || (fetchedAtMs > 0 && nowMs - fetchedAtMs > staleAfterMs);
 }
 
 function isValidLocation(entry) {
-    if (!entry || typeof entry !== "object")
-        return false;
-    const name = String(entry.name || "").trim();
-    const latitude = Number(entry.latitude);
-    const longitude = Number(entry.longitude);
-    if (name === "" || isNaN(latitude) || isNaN(longitude))
-        return false;
-    return latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+    return Boolean(entry) && String(entry.name || "").trim() !== ""
+        && Math.abs(Number(entry.latitude)) <= 90 && Math.abs(Number(entry.longitude)) <= 180;
+}
+
+function parseLocation(text) {
+    const saved = Json.object(text);
+    return isValidLocation(saved)
+        ? { name: String(saved.name).trim(), latitude: Number(saved.latitude), longitude: Number(saved.longitude) }
+        : null;
 }
 
 function parseLocations(text) {
-    let parsed = null;
-    try
-    {
-        parsed = JSON.parse(text);
-    }
-    catch (e)
-    {
-        return [];
-    }
-    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.results))
-        return [];
-    const out = [];
-    for (let i = 0; i < parsed.results.length && out.length < 5; i++) {
-        const entry = parsed.results[i];
-        if (!isValidLocation(entry))
-            continue;
-        const name = String(entry.name || "").trim();
+    const results = Json.object(text)?.results;
+    return (Array.isArray(results) ? results : []).filter(isValidLocation).slice(0, 5).map(entry => {
+        const name = String(entry.name).trim();
         const region = String(entry.admin1 || "").trim();
         const country = String(entry.country || "").trim();
-        const item = {};
-        item["name"] = name;
-        item["label"] = name + (region !== "" ? ", " + region : "") + (country !== "" ? " (" + country + ")" : "");
-        item["latitude"] = Number(entry.latitude);
-        item["longitude"] = Number(entry.longitude);
-        out.push(item);
-    }
-    return out;
+        return {
+            name: name,
+            label: name + (region && ", " + region) + (country && ` (${country})`),
+            latitude: Number(entry.latitude),
+            longitude: Number(entry.longitude)
+        };
+    });
 }
 
 // WeatherService fetches once at boot, but two events can request that fetch:

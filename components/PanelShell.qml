@@ -10,7 +10,6 @@ import qs.dev
 import qs.services
 import "PanelKeyboardLogic.js" as PanelKeyboardLogic
 
-
 // qmllint disable uncreatable-type
 PanelWindow {
     id: root
@@ -57,18 +56,8 @@ PanelWindow {
 
     readonly property int windowLeft: Math.round(root.clampLeft(root.anchorLeft - root.effectiveJunctionRadius, root.windowWidth))
 
-    readonly property string junctionPath: {
-        const w = idPanel.width;
-        const h = idPanel.height;
-        const r = root.effectiveJunctionRadius;
-        const b = Globals.panelRadius;
-        return `M0,0 L${w},0`
-            + ` A${r},${r} 0 0 0 ${w - r},${r}`
-            + ` L${w - r},${h - b} A${b},${b} 0 0 1 ${w - r - b},${h}`
-            + ` L${r + b},${h} A${b},${b} 0 0 1 ${r},${h - b}`
-            + ` L${r},${r} A${r},${r} 0 0 0 0,0 Z`;
-    }
-
+    // The card outline when it joins the bar, from the right junction curve down
+    // and around to the left one. The fill also closes it along the top.
     readonly property string junctionBorderPath: {
         const w = idPanel.width;
         const h = idPanel.height;
@@ -120,8 +109,6 @@ PanelWindow {
     }
 
     Shortcut {
-        id: idEscapeShortcut
-
         enabled: root.panelVisible
         sequence: "Escape"
         onActivated: root.applyKeyboardStep(PanelKeyboardLogic.escapePressed(root.keyboardState))
@@ -225,8 +212,6 @@ PanelWindow {
         }
 
         Rectangle {
-            id: idPanelChrome
-
             anchors.fill: parent
 
             visible: root.effectiveJunctionRadius === 0
@@ -237,8 +222,6 @@ PanelWindow {
         }
 
         Shape {
-            id: idJunctionChrome
-
             anchors.fill: parent
 
             visible: root.effectiveJunctionRadius > 0
@@ -248,7 +231,7 @@ PanelWindow {
                 fillColor: Colors.panel
                 strokeWidth: 0
                 PathSvg {
-                    path: root.junctionPath
+                    path: root.junctionBorderPath + " Z"
                 }
             }
 

@@ -43,8 +43,6 @@ ClippingRectangle {
     }
 
     Icon {
-        id: idArtPlaceholder
-
         anchors.centerIn: parent
         visible: idArtImage.status !== Image.Ready
         text: Icons.music

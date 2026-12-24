@@ -139,8 +139,8 @@ window.
   capped menu was a sliver that scrolled after two items. Growing the card
   while the menu was open fixed that, but the jump was jarring. Now the menu
   keeps the card's width but its height bound is
-  `ContextMenu.boundsHeight`. The Apps view sets that to the room down to the
-  dashboard window's bottom edge, because the window is already a fixed
+  `ContextMenu.boundsHeight`: the room down to the dashboard window's bottom
+  edge, from the `windowRoom` that `DashboardCenter` sets, because the window is already a fixed
   canvas of `appsMaxHeight`. `ContextMenu.inputBox`, the box around the open
   menu and submenu, joins the window's input mask through
   `PanelShell.inputOverlay`. The card never changes size, keyboard focus stays

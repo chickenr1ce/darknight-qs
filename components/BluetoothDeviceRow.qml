@@ -24,10 +24,7 @@ RowLayout {
     spacing: Globals.rowSpacing
 
     Icon {
-        id: idDeviceGlyph
-
         Layout.preferredWidth: Globals.uiIconSize
-        Layout.alignment: Qt.AlignVCenter
 
         horizontalAlignment: Text.AlignLeft
         text: root.device ? BluetoothService.glyphFor(root.device) : Icons.bluetooth
@@ -36,57 +33,33 @@ RowLayout {
     }
 
     ColumnLayout {
-        id: idDeviceLabels
-
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        Layout.alignment: Qt.AlignVCenter
         Layout.topMargin: Globals.listRowVPadding
         Layout.bottomMargin: Globals.listRowVPadding
 
         spacing: 0
 
-        Text {
-            id: idDeviceName
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.deviceLabel
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-                weight: Font.Medium
-            }
+            font.weight: Font.Medium
         }
 
-        Text {
-            id: idDeviceStatus
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.device ? BluetoothService.statusText(root.device) : ""
             color: root.deviceConnected ? Colors.accent : Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiCaptionSize
-                features: ({ "tnum": 1 })
-            }
+            font.pixelSize: Globals.uiCaptionSize
+            font.features: ({ "tnum": 1 })
         }
     }
 
     PillButton {
-        id: idDeviceAction
-
-        Layout.alignment: Qt.AlignVCenter
         Layout.preferredWidth: root.actionWidth > 0 ? root.actionWidth : implicitWidth
 
         disabled: !root.actionEnabled

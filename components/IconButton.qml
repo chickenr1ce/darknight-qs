@@ -29,8 +29,6 @@ Item {
     Accessible.name: root.accessibleName
 
     Icon {
-        id: idButtonGlyph
-
         anchors.centerIn: parent
 
         text: root.glyph

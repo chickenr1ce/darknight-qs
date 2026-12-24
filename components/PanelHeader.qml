@@ -22,17 +22,17 @@ RowLayout {
 
     spacing: 8
 
-    Text {
+    UiText {
         id: idHeaderTitle
 
-        textFormat: Text.PlainText
         text: root.title
-        color: Colors.text
         scale: idHeaderTitlePress.scale
         activeFocusOnTab: root.titleClickable
+        font.pixelSize: Globals.uiTitleSize
+        font.weight: Font.DemiBold
 
         Accessible.role: root.titleClickable ? Accessible.Button : Accessible.StaticText
-        Accessible.name: root.titleAccessibleName !== "" ? root.titleAccessibleName : root.title
+        Accessible.name: root.titleAccessibleName || root.title
         Accessible.onPressAction: {
             if (root.titleClickable)
                 root.titleClicked();
@@ -61,10 +61,7 @@ RowLayout {
             opacity: root.titleClickable && (idHeaderTitleMouseArea.containsMouse || idHeaderTitle.activeFocus) ? 1 : 0
 
             Behavior on opacity {
-                NumberAnimation {
-                    duration: Globals.reducedMotion ? 0 : Globals.hoverMs
-                    easing.type: Easing.OutQuad
-                }
+                HoverFade { duration: Globals.reducedMotion ? 0 : Globals.hoverMs }
             }
         }
 
@@ -85,53 +82,34 @@ RowLayout {
             cursorShape: root.titleClickable ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked: root.titleClicked()
         }
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiTitleSize
-            weight: Font.DemiBold
-        }
     }
 
     Rectangle {
-        id: idHeaderBadge
-
         Layout.preferredWidth: Math.max(idHeaderBadgeLabel.implicitWidth + 12, 18)
         Layout.preferredHeight: idHeaderBadgeLabel.implicitHeight + 4
-        Layout.alignment: Qt.AlignVCenter
 
         visible: root.showBadge && root.badgeCount > 0
         radius: height / 2
         color: Colors.accent
 
-        Text {
+        UiText {
             id: idHeaderBadgeLabel
 
             anchors.centerIn: parent
 
-            textFormat: Text.PlainText
             text: root.badgeCount
             color: Colors.onAccent
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiCaptionSize
-                weight: Font.DemiBold
-            }
+            font.pixelSize: Globals.uiCaptionSize
+            font.weight: Font.DemiBold
         }
     }
 
     Item {
-        id: idHeaderSpacer
-
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
     }
 
     RowLayout {
         id: idHeaderActions
-
-        Layout.alignment: Qt.AlignVCenter
 
         spacing: 8
     }

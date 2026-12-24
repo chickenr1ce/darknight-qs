@@ -23,19 +23,19 @@ Singleton {
     }
 
     function record(): void {
-        const sample = {};
-        sample["cpu"] = SystemMonitor.cpuUsagePercent;
-        sample["cpuPeak"] = SystemMonitor.cpuPeakPercent;
-        sample["cpuTemp"] = SystemMonitor.cpuTempC;
-        sample["gpu"] = SystemMonitor.gpuUsagePercent;
-        sample["gpuTemp"] = SystemMonitor.gpuTempC;
-        sample["ram"] = SystemMonitor.ramUsagePercent;
-        sample["ramUsed"] = SystemMonitor.ramUsedBytes;
-        sample["diskRead"] = SystemMonitor.diskReadBytesPerSec;
-        sample["diskWrite"] = SystemMonitor.diskWriteBytesPerSec;
-        sample["netRx"] = SystemMonitor.netRxBytesPerSec;
-        sample["netTx"] = SystemMonitor.netTxBytesPerSec;
-        root.rings = PerformanceLogic.appendSample(root.rings, sample, root.capacity);
+        root.rings = PerformanceLogic.appendSample(root.rings, {
+            cpu: SystemMonitor.cpuUsagePercent,
+            cpuPeak: SystemMonitor.cpuPeakPercent,
+            cpuTemp: SystemMonitor.cpuTempC,
+            gpu: SystemMonitor.gpuUsagePercent,
+            gpuTemp: SystemMonitor.gpuTempC,
+            ram: SystemMonitor.ramUsagePercent,
+            ramUsed: SystemMonitor.ramUsedBytes,
+            diskRead: SystemMonitor.diskReadBytesPerSec,
+            diskWrite: SystemMonitor.diskWriteBytesPerSec,
+            netRx: SystemMonitor.netRxBytesPerSec,
+            netTx: SystemMonitor.netTxBytesPerSec
+        }, root.capacity);
     }
 
     function windowSamples(windowSeconds: int): int {

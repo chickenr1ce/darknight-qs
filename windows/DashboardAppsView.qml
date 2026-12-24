@@ -8,734 +8,226 @@ import qs.config
 import qs.dev
 import qs.services
 
+// Dashboard Apps tab: a search field over the launcher list. An empty query
+// browses the pinned, recent and all-apps sections; a query shows one ranked
+// list. The keyboard stays in the search field throughout.
 Item {
     id: root
 
-    property string query: ""
-    property var menuRow: null
-    property bool menuPinned: false
+    property alias query: idSearch.text
+    property alias menu: idMenu
     // True while the dashboard window is on screen, including its close slide,
     // so the rows (and the panel height) hold until the slide finishes.
     property bool windowShown: DashboardService.dashboardVisible
-    // Height of the dashboard window, set by the host; the context menu may
-    // hang below the card down to the window's bottom edge.
-    property real windowRoom: 0
-    // The host panel's slide offset, so a menu opened mid-slide measures
-    // against the settled card position.
-    property real slideOffset: 0
-    readonly property Item menuInputBox: idAppsContextMenu.inputBox
+    // The row the menu belongs to, kept until the menu has closed.
+    property var menuRow: null
+    property bool menuPinned: false
 
     readonly property bool launcherActive: root.visible && root.windowShown
     readonly property bool querying: root.query.trim() !== ""
+    readonly property AppList activeList: root.querying ? idResults : idBrowse
 
-    readonly property var browseRows: {
-        const rows = [];
-        if (!root.launcherActive)
-            return rows;
-        return AppService.browseRows();
-    }
-
-    readonly property var resultRows: {
-        const rows = [];
-        if (!root.launcherActive || root.query.trim() === "")
-            return rows;
-        return AppService.resultRows(root.query);
-    }
-
-    readonly property var activeRows: root.querying ? root.resultRows : root.browseRows
-    readonly property var activeList: root.querying ? idAppsResultList : idAppsBrowseList
-    readonly property var activeSmoothWheel: root.querying ? idAppsResultSmoothWheel : idAppsBrowseSmoothWheel
-
-    readonly property int appCount: {
-        let count = 0;
-        const rows = root.activeRows;
-        for (let i = 0; i < rows.length; i++) {
-            if (rows[i].kind !== "header")
-                count++;
-        }
-        return count;
-    }
-
-    readonly property real actionsWidth: 4 * (Globals.uiCaptionSize + 2 * Globals.iconButtonPadding)
-        + Globals.hairlineHeight + 4 * Globals.listSpacing
-    readonly property int actionsHeight: Globals.uiCaptionSize + 2 * Globals.iconButtonPadding
-
-    readonly property var menuItems: AppService.menuDescriptors(root.menuRow, root.menuPinned)
-
-    readonly property var menuHeader: {
-        const row = root.menuRow;
-        if (!row || !row.record)
-            return null;
-        const record = row.record;
-        return {
-            image: AppService.iconFor(record),
-            letter: record.name ? record.name.charAt(0).toUpperCase() : "?",
-            color: Colors.appColor(record.name),
-            name: record.name,
-            detail: record.genericName
-        };
-    }
-
-    implicitWidth: idAppsLayout.implicitWidth
-    implicitHeight: idAppsLayout.implicitHeight
+    implicitWidth: idLayout.implicitWidth
+    implicitHeight: idLayout.implicitHeight
 
     onVisibleChanged: {
         if (root.visible)
             root.resetSearch();
         else
-            idAppsContextMenu.closeMenu();
+            idMenu.closeMenu();
     }
-    onQueryChanged: {
-        const querying = root.query.trim() !== "";
-        if (querying) {
-            idAppsResultList.selectedIndex = 0;
-            idAppsResultList.positionViewAtBeginning();
-        } else {
-            idAppsBrowseList.selectedIndex = 0;
-            idAppsBrowseList.positionViewAtBeginning();
-        }
-        Qt.callLater(root.clampSelection);
-    }
+    // Reads the query itself: `querying` may not have caught up yet.
+    onQueryChanged: (root.query.trim() !== "" ? idResults : idBrowse).toTop()
     onQueryingChanged: {
         root.registerLists();
-        idAppsBrowseSmoothWheel.stop();
-        idAppsResultSmoothWheel.stop();
+        idBrowse.wheel.stop();
+        idResults.wheel.stop();
     }
-    onBrowseRowsChanged: root.clampSelection()
-    onResultRowsChanged: root.clampSelection()
 
     Connections {
-        id: idAppsDashboardWatch
-
         target: DashboardService
 
         function onDashboardVisibleChanged(): void {
             if (DashboardService.dashboardVisible)
                 root.resetSearch();
             else
-                idAppsContextMenu.closeMenu();
+                idMenu.closeMenu();
+        }
+    }
+
+    // Two of these exist rather than one with a changing model, so the browse
+    // rows survive a search and the first keystroke stays fast.
+    component AppList: Item {
+        id: idAppList
+
+        property var rows: []
+        property string highlight: ""
+        // Counts launchable rows only, so it matches a row's `appIndex`.
+        property int selectedIndex: 0
+        readonly property int appCount: idAppList.rows.filter(row => row.kind !== "header").length
+        readonly property var selectedRow: idAppList.rows.find(row => row.appIndex === idAppList.selectedIndex) ?? null
+        property alias list: idList
+        property alias wheel: idWheel
+
+        signal activated(row: var, keep: bool)
+        signal menuRequested(row: var, item: Item, x: real, y: real)
+
+        onAppCountChanged: idAppList.move(0)
+
+        ListView {
+            id: idList
+
+            anchors.fill: parent
+
+            model: idAppList.rows
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            reuseItems: true
+            Controls.ScrollBar.vertical: ScrollBar {}
+
+            delegate: Loader {
+                id: idEntry
+
+                required property var modelData
+
+                width: ListView.view.width
+                sourceComponent: idEntry.modelData.kind === "header" ? idHeader : idRow
+
+                Component {
+                    id: idHeader
+
+                    Item {
+                        implicitHeight: idTitle.implicitHeight + Globals.listSpacing
+
+                        SectionLabel {
+                            id: idTitle
+
+                            anchors {
+                                left: parent.left
+                                leftMargin: Globals.cardHPadding
+                                verticalCenter: parent.verticalCenter
+                            }
+
+                            text: root.sectionTitle(idEntry.modelData.key)
+                        }
+
+                        HintText {
+                            anchors {
+                                right: parent.right
+                                rightMargin: Globals.cardHPadding + Globals.scrollbarWidth
+                                verticalCenter: parent.verticalCenter
+                            }
+
+                            text: idEntry.modelData.key === "all" ? idEntry.modelData.count : ""
+                            color: Colors.textFaint
+                            font.weight: Font.Medium
+                        }
+                    }
+                }
+
+                Component {
+                    id: idRow
+
+                    AppRow {
+                        id: idAppRow
+
+                        row: idEntry.modelData
+                        query: idAppList.highlight
+                        selected: idAppRow.row.appIndex === idAppList.selectedIndex
+                        onEntered: idAppList.selectedIndex = idAppRow.row.appIndex
+                        onActivated: keep => idAppList.activated(idAppRow.row, keep)
+                        onMenuRequested: (x, y) => idAppList.menuRequested(idAppRow.row, idAppRow, x, y)
+                    }
+                }
+            }
+        }
+
+        SmoothWheel {
+            id: idWheel
+
+            flickable: idList
+        }
+
+        function toTop(): void {
+            idAppList.selectedIndex = 0;
+            idList.positionViewAtBeginning();
+        }
+
+        function move(delta: int): void {
+            idAppList.selectedIndex = Math.max(0, Math.min(idAppList.selectedIndex + delta, idAppList.appCount - 1));
+            if (delta !== 0)
+                idAppList.revealSelected();
+        }
+
+        function revealSelected(): void {
+            idWheel.stop();
+            if (idAppList.selectedRow)
+                idList.positionViewAtIndex(idAppList.selectedRow.rowIndex, ListView.Contain);
         }
     }
 
     ColumnLayout {
-        id: idAppsLayout
+        id: idLayout
 
         anchors.fill: parent
 
         spacing: Globals.spacing
 
-        Rectangle {
-            id: idAppsSearchField
+        InputField {
+            id: idSearch
 
             Layout.fillWidth: true
-            Layout.preferredHeight: idAppsSearch.implicitHeight + 2 * Globals.fieldPadding
 
-            radius: Globals.pillRadius
-            color: Colors.cardSecondary
-            border.width: Globals.hairlineHeight
-            border.color: idAppsSearch.activeFocus ? Colors.accent : Colors.border
-
-            TextInput {
-                id: idAppsSearch
-
-                anchors.fill: parent
-                anchors.margins: Globals.fieldPadding
-
-                clip: true
-                color: Colors.text
-                selectByMouse: true
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                }
-
-                onTextChanged: root.query = text
-                Keys.onPressed: event => root.handleKey(event)
-
-                Text {
-                    id: idAppsSearchPlaceholder
-
-                    anchors.fill: parent
-
-                    verticalAlignment: Text.AlignVCenter
-                    // The field is focused whenever the tab opens, so the hint stays
-                    // until the user types.
-                    visible: idAppsSearch.text === ""
-
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    text: qsTr("Search apps…")
-                    color: Colors.textSubtle
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                    }
-                }
-            }
+            // The field is focused whenever the tab opens, so the hint stays until
+            // the user types.
+            holdPlaceholder: true
+            placeholder: qsTr("Search apps…")
+            onKeyPressed: event => root.handleKey(event)
         }
 
         Item {
-            id: idAppsListSlot
-
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: root.activeList.contentHeight
+            Layout.preferredHeight: root.activeList.list.contentHeight
 
-            Item {
-                id: idAppsBrowseSlot
+            AppList {
+                id: idBrowse
 
                 anchors.fill: parent
+
                 visible: !root.querying
-
-                ListView {
-                    id: idAppsBrowseList
-
-                    property int selectedIndex: 0
-
-                    anchors.fill: parent
-
-                    model: root.browseRows
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    reuseItems: true
-                    delegate: idAppRowDelegate
-                    Controls.ScrollBar.vertical: ScrollBar { id: idAppsBrowseScrollBar }
-                }
-
-                SmoothWheel {
-                    id: idAppsBrowseSmoothWheel
-
-                    flickable: idAppsBrowseList
-                }
+                rows: root.launcherActive ? AppService.browseRows() : []
+                onActivated: (row, keep) => root.activateRow(row, keep)
+                onMenuRequested: (row, item, x, y) => root.openMenu(row, item, x, y)
             }
 
-            Item {
-                id: idAppsResultSlot
+            AppList {
+                id: idResults
 
                 anchors.fill: parent
+
                 visible: root.querying
-
-                ListView {
-                    id: idAppsResultList
-
-                    property int selectedIndex: 0
-
-                    anchors.fill: parent
-
-                    model: root.resultRows
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    reuseItems: true
-                    delegate: idAppRowDelegate
-                    Controls.ScrollBar.vertical: ScrollBar { id: idAppsResultScrollBar }
-                }
-
-                SmoothWheel {
-                    id: idAppsResultSmoothWheel
-
-                    flickable: idAppsResultList
-                }
-            }
-
-            Component {
-                id: idAppRowDelegate
-
-                Item {
-                    id: idAppRow
-
-                    required property int index
-                    required property var modelData
-
-                    readonly property var listView: ListView.view
-                    readonly property var info: idAppRow.modelData || ({})
-                    readonly property bool isHeader: idAppRow.info.kind === "header"
-                    readonly property bool isRun: idAppRow.info.kind === "run"
-                    readonly property var record: idAppRow.info.record ? idAppRow.info.record : null
-                    readonly property string iconSource: idAppRow.record ? AppService.iconFor(idAppRow.record) : ""
-                    readonly property bool pinned: idAppRow.record ? AppService.isPinned(idAppRow.record.id) : false
-                    readonly property bool selected: !idAppRow.isHeader && idAppRow.info.appIndex
-                        === (idAppRow.listView ? idAppRow.listView.selectedIndex : -1)
-                    readonly property int runningCount: idAppRow.record ? AppService.runningCount(idAppRow.record) : 0
-                    readonly property bool actionsActive: !idAppRow.isHeader && idAppRow.record !== null
-                        && (idAppRow.selected || idAppRow.rowHovered)
-                    readonly property real actionsX: idAppRow.width - Globals.cardHPadding - Globals.scrollbarWidth - root.actionsWidth
-                    readonly property bool useMarkup: idAppRow.isRun || root.querying
-
-                    property bool rowHovered: false
-                    property bool killTipShown: false
-
-                    width: idAppRow.listView ? idAppRow.listView.width : 0
-                    height: idAppRow.isHeader
-                        ? (idAppRowHeaderLoader.item?.implicitHeight ?? 0)
-                        : (idAppRowContentLoader.item?.implicitHeight ?? 0)
-
-                    Accessible.role: idAppRow.isHeader ? Accessible.StaticText : Accessible.ListItem
-                    Accessible.name: idAppRow.isHeader
-                        ? root.sectionTitle(idAppRow.info.key).toUpperCase()
-                        : (idAppRow.record ? idAppRow.record.name : (idAppRow.info.query || ""))
-
-                    onActionsActiveChanged: {
-                        if (!idAppRow.actionsActive)
-                            idAppRow.killTipShown = false;
-                    }
-                    ListView.onReused: {
-                        idAppRow.killTipShown = false;
-                    }
-
-                    Loader {
-                        id: idAppRowHeaderLoader
-
-                        anchors.fill: parent
-
-                        active: idAppRow.isHeader
-                        sourceComponent: idAppRowHeaderComponent
-                    }
-
-                    Loader {
-                        id: idAppRowContentLoader
-
-                        anchors.fill: parent
-
-                        active: !idAppRow.isHeader
-                        sourceComponent: idAppRowContentComponent
-                    }
-
-                    Component {
-                        id: idAppRowHeaderComponent
-
-                        Item {
-                            id: idAppRowHeaderRoot
-
-                            implicitHeight: idAppRowHeader.implicitHeight + Globals.listSpacing
-
-                            RowLayout {
-                                id: idAppRowHeader
-
-                                anchors {
-                                    fill: parent
-                                    leftMargin: Globals.cardHPadding
-                                    rightMargin: Globals.cardHPadding + Globals.scrollbarWidth
-                                }
-
-                                spacing: Globals.listSpacing
-
-                                SectionLabel {
-                                    id: idAppRowHeaderTitle
-
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    Layout.alignment: Qt.AlignVCenter
-
-                                    text: idAppRow.isHeader ? root.sectionTitle(idAppRow.info.key) : ""
-                                }
-
-                                Text {
-                                    id: idAppRowHeaderCount
-
-                                    Layout.alignment: Qt.AlignVCenter
-
-                                    visible: idAppRow.isHeader && idAppRow.info.key === "all"
-                                    textFormat: Text.PlainText
-                                    text: idAppRow.info.count || 0
-                                    color: Colors.textFaint
-
-                                    font {
-                                        family: Globals.uiFontFamily
-                                        pixelSize: Globals.uiCaptionSize
-                                        weight: Font.Medium
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Component {
-                        id: idAppRowContentComponent
-
-                        Item {
-                            id: idAppRowContentRoot
-
-                            implicitHeight: idAppRowContent.implicitHeight + 2 * Globals.cardPadding
-
-                            Rectangle {
-                                id: idAppRowWash
-
-                                anchors.fill: parent
-
-                                radius: Globals.cardRadius
-                                color: Colors.selection
-                                opacity: idAppRow.selected ? 1 : 0
-                            }
-
-                            Rectangle {
-                                id: idAppRowRail
-
-                                anchors {
-                                    left: parent.left
-                                    top: parent.top
-                                    bottom: parent.bottom
-                                    topMargin: Globals.cardPadding
-                                    bottomMargin: Globals.cardPadding
-                                }
-
-                                width: Globals.appRailWidth
-                                visible: idAppRow.selected
-
-                                radius: Globals.appRailWidth / 2
-                                color: Colors.accent
-                            }
-
-                            RowLayout {
-                                id: idAppRowContent
-
-                                anchors {
-                                    fill: parent
-                                    leftMargin: Globals.cardHPadding
-                                    rightMargin: Globals.cardHPadding + Globals.scrollbarWidth
-                                    topMargin: Globals.cardPadding
-                                    bottomMargin: Globals.cardPadding
-                                }
-
-                                spacing: Globals.rowSpacing
-
-                                AppIcon {
-                                    id: idAppRowIcon
-
-                                    Layout.preferredWidth: Globals.appIconSize
-                                    Layout.preferredHeight: Globals.appIconSize
-                                    Layout.alignment: Qt.AlignVCenter
-
-                                    source: idAppRow.iconSource
-                                    name: idAppRow.record ? idAppRow.record.name : (idAppRow.info.query || "")
-                                    glyph: idAppRow.isRun ? Icons.terminal : ""
-                                    tileColor: idAppRow.isRun ? Colors.cardSecondary : Colors.appColor(idAppRow.record ? idAppRow.record.name : "")
-                                }
-
-                                ColumnLayout {
-                                    id: idAppRowText
-
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-
-                                    spacing: 0
-
-                                    Text {
-                                        id: idAppRowName
-
-                                        Layout.fillWidth: true
-                                        Layout.minimumWidth: 0
-
-                                        textFormat: idAppRow.useMarkup ? Text.StyledText : Text.PlainText
-                                        elide: Text.ElideRight
-                                        text: idAppRow.isRun
-                                            ? AppService.escapeHtml(qsTr("Run “%1”").arg(idAppRow.info.query))
-                                            : (idAppRow.record
-                                                ? (idAppRow.useMarkup
-                                                    ? AppService.markup(idAppRow.record.name, root.query, Colors.accent)
-                                                    : idAppRow.record.name)
-                                                : "")
-                                        color: Colors.text
-
-                                        font {
-                                            family: Globals.uiFontFamily
-                                            pixelSize: Globals.uiBodySize
-                                        }
-                                    }
-
-                                    Text {
-                                        id: idAppRowGeneric
-
-                                        Layout.fillWidth: true
-                                        Layout.minimumWidth: 0
-
-                                        visible: idAppRow.isRun || (idAppRow.record !== null && idAppRow.record.genericName !== "")
-                                        textFormat: Text.PlainText
-                                        elide: Text.ElideRight
-                                        text: idAppRow.isRun ? qsTr("Run as a shell command") : (idAppRow.record ? idAppRow.record.genericName : "")
-                                        color: Colors.textSubtle
-
-                                        font {
-                                            family: Globals.uiFontFamily
-                                            pixelSize: Globals.uiCaptionSize
-                                        }
-                                    }
-                                }
-
-                                Item {
-                                    id: idAppRowTrailing
-
-                                    Layout.preferredWidth: root.actionsWidth
-                                    Layout.preferredHeight: root.actionsHeight
-                                    Layout.alignment: Qt.AlignVCenter
-
-                                    visible: idAppRow.record !== null
-
-                                    RowLayout {
-                                        id: idAppRowRest
-
-                                        anchors {
-                                            right: parent.right
-                                            verticalCenter: parent.verticalCenter
-                                        }
-
-                                        spacing: Globals.listSpacing
-                                        opacity: idAppRow.actionsActive ? 0 : 1
-
-                                        Rectangle {
-                                            id: idAppRowDot
-
-                                            Layout.alignment: Qt.AlignVCenter
-                                            Layout.preferredWidth: Globals.appDotSize
-                                            Layout.preferredHeight: Globals.appDotSize
-
-                                            visible: idAppRow.runningCount > 0
-                                            radius: Globals.appDotSize / 2
-                                            color: Colors.accent
-                                        }
-
-                                        Text {
-                                            id: idAppRowCount
-
-                                            Layout.alignment: Qt.AlignVCenter
-
-                                            visible: idAppRow.runningCount > 0
-                                            textFormat: Text.PlainText
-                                            text: idAppRow.runningCount
-                                            color: Colors.textSubtle
-
-                                            font {
-                                                family: Globals.uiFontFamily
-                                                pixelSize: Globals.uiCaptionSize
-                                                weight: Font.Medium
-                                                features: ({ "tnum": 1 })
-                                            }
-                                        }
-
-                                        Icon {
-                                            id: idAppRowPin
-
-                                            Layout.alignment: Qt.AlignVCenter
-
-                                            visible: idAppRow.pinned
-                                            text: Icons.star
-                                            size: Globals.uiCaptionSize
-                                            color: Colors.accent
-                                        }
-                                    }
-                                }
-                            }
-
-                            MouseArea {
-                                id: idAppRowMouse
-
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-                                cursorShape: Qt.PointingHandCursor
-
-                                onEntered: {
-                                    if (!idAppRow.isHeader && idAppRow.listView)
-                                        idAppRow.listView.selectedIndex = idAppRow.info.appIndex;
-                                }
-                                onClicked: mouse => {
-                                    if (idAppRow.isHeader)
-                                        return;
-                                    if (idAppRow.actionsActive && mouse.x >= idAppRow.actionsX) {
-                                        if (mouse.button === Qt.RightButton)
-                                            root.openMenuAt(idAppRow.info, idAppRowMouse.mapToItem(root, mouse.x, mouse.y));
-                                        return;
-                                    }
-                                    if (idAppRow.listView)
-                                        idAppRow.listView.selectedIndex = idAppRow.info.appIndex;
-                                    if (mouse.button === Qt.RightButton)
-                                        root.openMenuAt(idAppRow.info, idAppRowMouse.mapToItem(root, mouse.x, mouse.y));
-                                    else
-                                        root.activateRow(idAppRow.info, mouse.button === Qt.MiddleButton);
-                                }
-
-                                Binding {
-                                    target: idAppRow
-                                    property: "rowHovered"
-                                    value: idAppRowMouse.containsMouse
-                                }
-
-                                Loader {
-                                    id: idAppRowActionsLoader
-
-                                    anchors.fill: parent
-
-                                    active: idAppRow.actionsActive
-                                    sourceComponent: idAppRowActionsComponent
-                                }
-
-                                Component {
-                                    id: idAppRowActionsComponent
-
-                                    Item {
-                                        id: idAppRowActionsRoot
-
-                                        RowLayout {
-                                            id: idAppRowActions
-
-                                            anchors {
-                                                right: parent.right
-                                                rightMargin: Globals.cardHPadding + Globals.scrollbarWidth
-                                                verticalCenter: parent.verticalCenter
-                                            }
-
-                                            spacing: Globals.listSpacing
-
-                                            IconButton {
-                                                id: idFocusButton
-
-                                                Layout.alignment: Qt.AlignVCenter
-
-                                                glyph: Icons.focus
-                                                glyphSize: Globals.uiCaptionSize
-                                                disabled: !idAppRow.actionsActive || idAppRow.runningCount === 0
-                                                accessibleName: idAppRow.record ? qsTr("Focus %1").arg(idAppRow.record.name) : ""
-                                                onClicked: AppService.focusWindows(idAppRow.record)
-                                            }
-
-                                            IconButton {
-                                                id: idKillButton
-
-                                                Layout.alignment: Qt.AlignVCenter
-
-                                                glyph: Icons.close
-                                                glyphSize: Globals.uiCaptionSize
-                                                disabled: !idAppRow.actionsActive || idAppRow.runningCount === 0
-                                                hoverColor: Colors.danger
-                                                accessibleName: idAppRow.record ? qsTr("Kill %1").arg(idAppRow.record.name) : ""
-                                                onClicked: AppService.killWindows(idAppRow.record)
-                                            }
-
-                                            Rectangle {
-                                                id: idAppRowActionSeparator
-
-                                                Layout.alignment: Qt.AlignVCenter
-                                                Layout.preferredWidth: Globals.hairlineHeight
-                                                Layout.preferredHeight: Globals.appInlineSeparatorHeight
-
-                                                color: Colors.border
-                                            }
-
-                                            IconButton {
-                                                id: idPinButton
-
-                                                Layout.alignment: Qt.AlignVCenter
-
-                                                glyph: idAppRow.pinned ? Icons.star : Icons.starOutline
-                                                glyphSize: Globals.uiCaptionSize
-                                                disabled: !idAppRow.actionsActive
-                                                restColor: idAppRow.pinned ? Colors.accent : Colors.textSecondary
-                                                accessibleName: idAppRow.pinned
-                                                    ? qsTr("Unpin %1").arg(idAppRow.record ? idAppRow.record.name : "")
-                                                    : qsTr("Pin %1").arg(idAppRow.record ? idAppRow.record.name : "")
-                                                onClicked: {
-                                                    if (idAppRow.record)
-                                                        AppService.togglePin(idAppRow.record.id);
-                                                }
-                                            }
-
-                                            IconButton {
-                                                id: idMoreButton
-
-                                                Layout.alignment: Qt.AlignVCenter
-
-                                                glyph: Icons.more
-                                                glyphSize: Globals.uiCaptionSize
-                                                disabled: !idAppRow.actionsActive
-                                                accessibleName: idAppRow.record
-                                                    ? qsTr("More actions for %1").arg(idAppRow.record.name) : ""
-                                                onClicked: root.openMenuAt(idAppRow.info,
-                                                    idMoreButton.mapToItem(root, 0, idMoreButton.height))
-                                            }
-                                        }
-
-                                        Timer {
-                                            id: idKillTooltipTimer
-
-                                            running: idKillButton.hovered
-                                            interval: Globals.tooltipDelayMs
-                                            onTriggered: idAppRow.killTipShown = true
-                                            onRunningChanged: {
-                                                if (!idKillTooltipTimer.running)
-                                                    idAppRow.killTipShown = false;
-                                            }
-                                        }
-
-                                        Rectangle {
-                                            id: idKillTooltip
-
-                                            readonly property point anchorPoint: idKillButton.mapToItem(idAppRow, 0, 0)
-
-                                            x: Math.max(0, Math.min(idAppRow.width - width,
-                                                idKillTooltip.anchorPoint.x + idKillButton.width / 2 - width / 2))
-                                            y: Math.max(0, idKillTooltip.anchorPoint.y - height - Globals.listSpacing)
-                                            width: idKillTooltipText.implicitWidth + 2 * Globals.pillHPadding
-                                            height: idKillTooltipText.implicitHeight + 2 * Globals.pillVPadding
-                                            visible: idAppRow.killTipShown && idAppRow.runningCount > 0
-                                            z: 10
-                                            radius: Globals.pillRadius
-                                            color: Colors.panel
-                                            border.width: Globals.hairlineHeight
-                                            border.color: Colors.panelBorder
-
-                                            Text {
-                                                id: idKillTooltipText
-
-                                                anchors.centerIn: parent
-                                                textFormat: Text.PlainText
-                                                text: idAppRow.runningCount === 1
-                                                    ? qsTr("Kill %1 (1 window)").arg(idAppRow.record ? idAppRow.record.name : "")
-                                                    : qsTr("Kill %1 (%2 windows)").arg(idAppRow.record ? idAppRow.record.name : "").arg(idAppRow.runningCount)
-                                                color: Colors.text
-
-                                                font {
-                                                    family: Globals.uiFontFamily
-                                                    pixelSize: Globals.uiCaptionSize
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                rows: root.launcherActive && root.querying ? AppService.resultRows(root.query) : []
+                highlight: root.query
+                onActivated: (row, keep) => root.activateRow(row, keep)
+                onMenuRequested: (row, item, x, y) => root.openMenu(row, item, x, y)
             }
         }
 
-        Text {
-            id: idAppsEmptyNote
-
+        UiText {
             Layout.fillWidth: true
 
-            visible: root.appCount === 0 && root.query.trim() === ""
-
-            textFormat: Text.PlainText
+            visible: idBrowse.appCount === 0 && !root.querying
             text: qsTr("No apps found")
             color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
         ColumnLayout {
-            id: idAppsFooter
-
             Layout.fillWidth: true
 
             spacing: Globals.appsFooterGap
 
             Rectangle {
-                id: idAppsFooterRule
-
                 Layout.fillWidth: true
                 Layout.preferredHeight: Globals.hairlineHeight
 
@@ -743,16 +235,11 @@ Item {
             }
 
             RowLayout {
-                id: idAppsFooterRow
-
                 Layout.fillWidth: true
 
                 spacing: Globals.spacing
 
                 KeyHint {
-                    id: idAppsFooterOpen
-
-                    Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: false
 
                     key: "↵"
@@ -760,9 +247,6 @@ Item {
                 }
 
                 KeyHint {
-                    id: idAppsFooterWorkspace
-
-                    Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: false
 
                     key: AppService.workspaceKeys()
@@ -770,213 +254,156 @@ Item {
                 }
 
                 KeyHint {
-                    id: idAppsFooterMore
-
-                    Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: false
 
                     key: "→"
                     label: qsTr("More")
                 }
 
-                Text {
-                    id: idAppsFooterHint
-
+                HintText {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignVCenter
 
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignRight
                     text: qsTr("hover a row for actions")
                     color: Colors.textFaint
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiCaptionSize
-                    }
                 }
             }
         }
     }
 
     ContextMenu {
-        id: idAppsContextMenu
+        id: idMenu
 
         anchors.fill: parent
-        items: root.menuItems
-        header: root.menuHeader
-        onClosed: root.onMenuClosed()
+
+        items: AppService.menuDescriptors(root.menuRow, root.menuPinned)
+        header: {
+            const record = root.menuRow?.record;
+            return !record ? null : {
+                image: AppService.iconFor(record),
+                color: Colors.appColor(record.name),
+                name: record.name,
+                detail: record.genericName
+            };
+        }
+        onClosed: {
+            root.focusSearch();
+            Qt.callLater(() => {
+                if (!idMenu.opened)
+                    root.menuRow = null;
+            });
+        }
         onTriggered: item => AppService.runMenuItem(item, root.menuRow)
-        onTypedText: text => root.forwardTypedText(text)
+        onTypedText: text => {
+            idSearch.text += text;
+            root.focusSearch();
+        }
     }
 
     function sectionTitle(key: string): string {
-        if (key === "pinned")
+        switch (key) {
+        case "pinned":
             return qsTr("Pinned");
-        if (key === "recent")
+        case "recent":
             return qsTr("Recent");
-        return qsTr("All apps");
-    }
-
-    function clampSelection(): void {
-        const list = root.activeList;
-        if (root.appCount === 0) {
-            list.selectedIndex = 0;
-            return;
-        }
-        list.selectedIndex = Math.max(0, Math.min(list.selectedIndex, root.appCount - 1));
-    }
-
-    function selectedRow(): var {
-        const rows = root.activeRows;
-        const selected = root.activeList.selectedIndex;
-        for (let i = 0; i < rows.length; i++) {
-            if (rows[i].kind !== "header" && rows[i].appIndex === selected)
-                return rows[i];
-        }
-        return null;
-    }
-
-    function moveSelection(delta: int): void {
-        if (root.appCount === 0)
-            return;
-        const list = root.activeList;
-        const next = Math.max(0, Math.min(list.selectedIndex + delta, root.appCount - 1));
-        list.selectedIndex = next;
-        root.ensureVisible(next);
-    }
-
-    function ensureVisible(appIndex: int): void {
-        root.activeSmoothWheel.stop();
-        const rows = root.activeRows;
-        const list = root.activeList;
-        for (let i = 0; i < rows.length; i++) {
-            if (rows[i].kind !== "header" && rows[i].appIndex === appIndex) {
-                list.positionViewAtIndex(rows[i].rowIndex, ListView.Contain);
-                return;
-            }
+        default:
+            return qsTr("All apps");
         }
     }
 
-    function activateRow(row, keep: bool): void {
-        if (!row)
-            return;
-        if (row.kind === "run")
+    function activateRow(row: var, keep: bool): void {
+        if (row?.kind === "run")
             AppService.runQuery(row.query);
-        else if (row.record)
+        else if (row)
             AppService.launch(row.record, keep);
     }
 
-    function openMenuAt(row, point): void {
-        if (!row)
-            return;
-        root.menuRow = row;
+    // Opens at a point inside `item`, the row or a part of it.
+    function openMenu(row: var, item: Item, x: real, y: real): void {
+        const point = item.mapToItem(root, x, y);
         root.menuPinned = row.record ? AppService.isPinned(row.record.id) : false;
-        idAppsContextMenu.boundsHeight = root.menuBoundsHeight();
-        idAppsContextMenu.openAt(point.x, point.y);
-    }
-
-    // The menu may extend past the card toward the window's bottom edge, so a
-    // short list (one search hit) still shows the whole menu.
-    function menuBoundsHeight(): real {
-        if (root.windowRoom <= 0)
-            return root.height;
-        return Math.max(root.height, root.windowRoom - (root.mapToItem(null, 0, 0).y - root.slideOffset));
+        root.menuRow = row;
+        idMenu.openAt(point.x, point.y);
     }
 
     function openMenuForSelection(): void {
-        const row = root.selectedRow();
+        const appList = root.activeList;
+        const row = appList.selectedRow;
         if (!row)
             return;
-        const list = root.activeList;
-        root.activeSmoothWheel.stop();
-        list.positionViewAtIndex(row.rowIndex, ListView.Contain);
+        appList.revealSelected();
         Qt.callLater(() => {
-            const delegate = list.itemAtIndex(row.rowIndex);
-            if (!delegate)
-                return;
-            root.openMenuAt(row, delegate.mapToItem(root, Globals.cardHPadding, delegate.height));
+            const delegate = appList.list.itemAtIndex(row.rowIndex);
+            if (delegate)
+                root.openMenu(row, delegate, Globals.cardHPadding, delegate.height);
         });
     }
 
-    function onMenuClosed(): void {
-        root.focusSearch();
-        Qt.callLater(() => {
-            if (idAppsContextMenu.opened)
-                return;
-            root.menuRow = null;
-            root.menuPinned = false;
-        });
-    }
-
-    function forwardTypedText(text: string): void {
-        idAppsSearch.insert(idAppsSearch.length, text);
-        idAppsSearch.cursorPosition = idAppsSearch.length;
-        root.focusSearch();
-    }
-
-    function handleKey(event): void {
-        if (event.key === Qt.Key_Up) {
-            root.moveSelection(-1);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Down) {
-            root.moveSelection(1);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_PageUp) {
-            root.moveSelection(-5);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_PageDown) {
-            root.moveSelection(5);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
-            const back = event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier);
-            root.moveSelection(back ? -1 : 1);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            root.activateRow(root.selectedRow(), (event.modifiers & Qt.AltModifier) !== 0);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_P && (event.modifiers & Qt.ControlModifier)) {
-            const row = root.selectedRow();
-            if (row && row.record)
-                AppService.togglePin(row.record.id);
-            event.accepted = true;
-        } else if ((event.modifiers & Qt.ControlModifier) !== 0
-            && event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
-            const key = event.key - Qt.Key_0;
-            const row = root.selectedRow();
-            const workspace = AppService.workspaceFor(key);
-            if (row && row.record && workspace >= 1)
-                AppService.launchOnWorkspace(row.record, workspace, false);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Right) {
-            if (idAppsSearch.cursorPosition === idAppsSearch.length) {
-                root.openMenuForSelection();
-                event.accepted = true;
-            }
-        } else if (event.key === Qt.Key_Menu) {
+    function handleKey(event: var): void {
+        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+        const appList = root.activeList;
+        const record = appList.selectedRow?.record;
+        switch (event.key) {
+        case Qt.Key_Up:
+        case Qt.Key_Backtab:
+            appList.move(-1);
+            break;
+        case Qt.Key_Down:
+            appList.move(1);
+            break;
+        case Qt.Key_Tab:
+            appList.move(event.modifiers & Qt.ShiftModifier ? -1 : 1);
+            break;
+        case Qt.Key_PageUp:
+            appList.move(-5);
+            break;
+        case Qt.Key_PageDown:
+            appList.move(5);
+            break;
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            root.activateRow(appList.selectedRow, (event.modifiers & Qt.AltModifier) !== 0);
+            break;
+        case Qt.Key_Menu:
             root.openMenuForSelection();
-            event.accepted = true;
+            break;
+        case Qt.Key_Right:
+            // Mid-text the key still moves the cursor.
+            if (idSearch.input.cursorPosition !== idSearch.input.length)
+                return;
+            root.openMenuForSelection();
+            break;
+        default:
+            if (!ctrl)
+                return;
+            if (event.key === Qt.Key_P) {
+                if (record)
+                    AppService.togglePin(record.id);
+            } else if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
+                const workspace = AppService.workspaceFor(event.key - Qt.Key_0);
+                if (record && workspace >= 1)
+                    AppService.launchOnWorkspace(record, workspace, false);
+            } else {
+                return;
+            }
         }
+        event.accepted = true;
     }
 
     function resetSearch(): void {
-        idAppsContextMenu.closeMenu();
-        if (idAppsSearch.text !== "")
-            idAppsSearch.clear();
-        idAppsBrowseList.selectedIndex = 0;
-        idAppsResultList.selectedIndex = 0;
-        idAppsBrowseList.positionViewAtBeginning();
+        idMenu.closeMenu();
+        root.query = "";
+        idBrowse.toTop();
+        idResults.toTop();
         root.focusSearch();
     }
 
     // Only while Apps is the active tab: the view stays loaded behind the other
     // tabs, and grabbing focus there would steal it from Settings' search.
     function focusSearch(): void {
-        if (DashboardService.activeTab !== "apps")
-            return;
-        Qt.callLater(() => idAppsSearch.forceActiveFocus());
+        if (DashboardService.activeTab === "apps")
+            Qt.callLater(idSearch.focusInput);
     }
 
     function registerProbe(): void {
@@ -985,46 +412,34 @@ Item {
     }
 
     function registerLists(): void {
-        const querying = root.query.trim() !== "";
-        DevGeometry.register("dashboard.apps.list", querying ? idAppsResultList : idAppsBrowseList);
-        DevGeometry.register("dashboard.apps.browseList", idAppsBrowseList);
-        DevGeometry.register("dashboard.apps.resultList", idAppsResultList);
+        DevGeometry.register("dashboard.apps.list", root.activeList.list);
+        DevGeometry.register("dashboard.apps.browseList", idBrowse.list);
+        DevGeometry.register("dashboard.apps.resultList", idResults.list);
     }
 
+    // Timings for the `appsBench` dev IPC.
     function bench(): var {
         if (!root.launcherActive)
             return { found: false, reason: "launcher inactive" };
-        const out = { found: true };
+        const search = text => root.time(() => {
+            root.query = text;
+            root.activeList.list.forceLayout();
+        });
+        const snapshotMs = root.time(AppService.buildRecords);
+        search("__bench__");
+        return {
+            found: true,
+            snapshotMs: snapshotMs,
+            emptyMs: search(""),
+            stepsMs: ["f", "fi", "fir", "fire", "firef"].map(search),
+            clearMs: search(""),
+            runningMapMs: root.time(AppService.rebuildRunningMap)
+        };
+    }
 
-        let started = Date.now();
-        AppService.buildRecords();
-        out.snapshotMs = Date.now() - started;
-
-        root.query = "__bench__";
-        started = Date.now();
-        root.query = "";
-        idAppsBrowseList.forceLayout();
-        out.emptyMs = Date.now() - started;
-
-        const steps = ["f", "fi", "fir", "fire", "firef"];
-        out.stepsMs = [];
-        for (let i = 0; i < steps.length; i++) {
-            started = Date.now();
-            root.query = steps[i];
-            idAppsResultList.forceLayout();
-            out.stepsMs.push(Date.now() - started);
-        }
-
-        started = Date.now();
-        root.query = "";
-        idAppsBrowseList.forceLayout();
-        out.clearMs = Date.now() - started;
-
-        started = Date.now();
-        AppService.rebuildRunningMap();
-        out.runningMapMs = Date.now() - started;
-
-        root.query = "";
-        return out;
+    function time(work: var): int {
+        const started = Date.now();
+        work();
+        return Date.now() - started;
     }
 }

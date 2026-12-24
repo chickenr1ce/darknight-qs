@@ -20,8 +20,6 @@ Item {
     implicitHeight: root.size
 
     Image {
-        id: idAppIconImage
-
         anchors.fill: parent
 
         visible: root.source !== ""
@@ -35,8 +33,6 @@ Item {
     }
 
     Rectangle {
-        id: idAppIconTile
-
         anchors.fill: parent
 
         visible: root.source === ""
@@ -44,8 +40,6 @@ Item {
         color: root.tileColor
 
         Icon {
-            id: idAppIconGlyph
-
             anchors.centerIn: parent
 
             visible: root.glyph !== ""
@@ -54,21 +48,14 @@ Item {
             color: Colors.textSubtle
         }
 
-        Text {
-            id: idAppIconLetter
-
+        UiText {
             anchors.centerIn: parent
 
             visible: root.glyph === ""
-            textFormat: Text.PlainText
             text: root.name ? root.name.charAt(0).toUpperCase() : "?"
             color: Colors.tileInk
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiCaptionSize
-                weight: Font.DemiBold
-            }
+            font.pixelSize: Globals.uiCaptionSize
+            font.weight: Font.DemiBold
         }
     }
 }

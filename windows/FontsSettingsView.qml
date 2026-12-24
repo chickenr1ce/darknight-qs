@@ -13,8 +13,6 @@ SettingsSection {
     title: qsTr("Fonts")
 
     Repeater {
-        id: idFontRoles
-
         model: FontService.roles
 
         delegate: SearchPickerRow {

@@ -7,40 +7,21 @@ import qs.config
 import qs.services
 import "PowerLogic.js" as PowerLogic
 
-Singleton {
+PanelService {
     id: root
-
-    readonly property PanelState panelState: idPanelState
-
-    readonly property BarAnchor barAnchor: idBarAnchor
 
     property string armedAction: ""
     property string hostName: ""
     property string uptime: ""
 
-    readonly property var actions: {
-        const rows = PowerLogic.rows("bar");
-        for (let i = 0; i < rows.length; i++)
-            rows[i].glyph = Icons[rows[i].glyph];
-        return rows;
-    }
+    readonly property var actions: PowerLogic.rows("bar").map(row => Object.assign(row, { glyph: Icons[row.glyph] }))
     readonly property var confirmKeys: PowerLogic.confirmKeys()
     readonly property string headerSub: PowerLogic.header(root.hostName, root.uptime)
     readonly property string question: PowerLogic.question(root.armedAction)
 
-    PanelState {
-        id: idPanelState
-
-        onVisibleChanged: root.armedAction = ""
-    }
-
-    BarAnchor {
-        id: idBarAnchor
-    }
+    onPanelVisibleChanged: root.armedAction = ""
 
     Timer {
-        id: idInfoTimer
-
         interval: 60000
         running: true
         repeat: true
@@ -55,18 +36,14 @@ Singleton {
         id: idInfoProcess
 
         command: ["sh", "-c", "hostname; uptime -p | sed -e 's/^up //g'"]
-        stdout: idInfoCollector
-    }
+        stdout: StdioCollector {
+            id: idInfoCollector
 
-    StdioCollector {
-        id: idInfoCollector
-
-        onStreamFinished: {
-            const lines = idInfoCollector.text.split("\n");
-            if (lines.length > 0 && !(lines[0].trim() === ""))
-                root.hostName = lines[0].trim();
-            if (lines.length > 1 && !(lines[1].trim() === ""))
-                root.uptime = lines[1].trim();
+            onStreamFinished: {
+                const [host, uptime] = idInfoCollector.text.split("\n").map(line => line.trim());
+                root.hostName = host || root.hostName;
+                root.uptime = uptime || root.uptime;
+            }
         }
     }
 
@@ -77,12 +54,12 @@ Singleton {
     IpcHandler {
         target: "power"
 
-        function toggle(): void {
-            idBarAnchor.requestToggle();
+        function toggle(): string {
+            return root.togglePanel("power");
         }
 
-        function close(): void {
-            idPanelState.closeFromOutside();
+        function close(): string {
+            return root.closePanel();
         }
     }
 
@@ -95,7 +72,7 @@ Singleton {
         else if (route.kind === "disarm")
             root.cancel();
         else if (route.kind === "close")
-            idPanelState.visible = false;
+            root.hidePanel();
     }
 
     function arm(actionId: string) {
@@ -117,14 +94,14 @@ Singleton {
     function applyResult(result: var) {
         root.armedAction = result.state.armed;
         if (result.lock === true) {
-            idPanelState.visible = false;
+            root.hidePanel();
             LockService.lock();
             return;
         }
         if (result.run !== null) {
             idRunProcess.command = result.run;
             idRunProcess.running = true;
-            idPanelState.visible = false;
+            root.hidePanel();
         }
     }
 }

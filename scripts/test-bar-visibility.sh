@@ -49,8 +49,6 @@ grep -q 'available: WifiService.available' "$BSVC" \
     || fail "wifi entry is not gated on WifiService.available"
 grep -q 'return root.isAvailable(key) && ' "$BSVC" \
     || fail "isVisible does not return false for an unavailable module"
-grep -q 'root.moduleVisible\[k\] === false' "$BSVC" \
-    || fail "setVisible persists availability instead of the saved preference"
 grep -q 'BarVisibilityService.isAvailable(idModuleRow.modelData.key)' "$BVIEW" \
     || fail "LayoutSettingsView shows a toggle for an unavailable module"
 
@@ -70,6 +68,9 @@ const KEYS = ['clock', 'workspaces', 'tray', 'cava', 'media', 'audio', 'notifica
 const all = () => ({ clock: true, workspaces: true, tray: true, cava: true, media: true, audio: true, notifications: true, power: true });
 const barvis = text => sp.parseVisibility(text, KEYS);
 check('barvis/default', barvis(''), all());
+check('preferences/unset-is-visible', sp.visibilityPreferences(['a', 'b'], {}, {}), { a: true, b: true });
+check('preferences/keeps-untouched', sp.visibilityPreferences(['a', 'b'], { a: false }, { b: false }), { a: false, b: false });
+check('preferences/change-wins', sp.visibilityPreferences(['a'], { a: false }, { a: true }), { a: true });
 check('barvis/malformed', barvis('{nope'), all());
 check('barvis/list', barvis('[1, 2]'), all());
 check('barvis/hide', barvis('{"media": false}').media, false);
@@ -129,8 +130,8 @@ check('barmargins/malformed', margins('{nope'), null);
 NODEEOF
 
 # Module key sets must agree everywhere a key is spelled: the service's
-# modules, the layout default order, shell.qml's BarSlot keys and its slots
-# list, and every isVisible("...") literal in modules/. isVisible warns and
+# modules, the layout default order, shell.qml's ModuleSlot keys and its slots
+# list, and every moduleKey literal in modules/. isVisible warns and
 # returns false for an unknown key, so a typo hides a module instead of
 # failing loudly; this check is where it fails.
 node - "$ROOT" <<'NODEEOF'
@@ -157,26 +158,26 @@ if (!same(layoutKeys, modules))
     fail('BarLayoutService default order [' + sorted(layoutKeys) + '] differs from modules [' + sorted(modules) + ']');
 
 const shell = read('shell.qml');
-const slotKeys = [...shell.matchAll(/BarSlot \{\s*id: (\w+)\s*[\s\S]*?key: "([^"]+)"/g)].map(m => ({ id: m[1], key: m[2] }));
+const slotKeys = [...shell.matchAll(/ModuleSlot \{\s*id: (\w+)\s*[\s\S]*?key: "([^"]+)"/g)].map(m => ({ id: m[1], key: m[2] }));
 if (!same(slotKeys.map(s => s.key), modules))
-    fail('shell.qml BarSlot keys [' + sorted(slotKeys.map(s => s.key)) + '] differ from modules [' + sorted(modules) + ']');
+    fail('shell.qml ModuleSlot keys [' + sorted(slotKeys.map(s => s.key)) + '] differ from modules [' + sorted(modules) + ']');
 const slotsList = shell.match(/readonly property var slots: \[([^\]]*)\]/);
 if (!slotsList) fail('cannot find the slots list in shell.qml');
 const listed = slotsList[1].split(',').map(s => s.trim()).filter(Boolean);
 if (!same(listed, slotKeys.map(s => s.id)))
-    fail('shell.qml slots list [' + listed + '] differs from the BarSlot ids [' + slotKeys.map(s => s.id) + ']');
+    fail('shell.qml slots list [' + listed + '] differs from the ModuleSlot ids [' + slotKeys.map(s => s.id) + ']');
 
 const used = new Set();
 for (const f of fs.readdirSync(path.join(root, 'modules')).filter(n => n.endsWith('.qml'))) {
-    for (const m of read('modules/' + f).matchAll(/BarVisibilityService\.isVisible\("([^"]*)"\)/g)) {
+    for (const m of read('modules/' + f).matchAll(/moduleKey: "([^"]*)"/g)) {
         used.add(m[1]);
         if (!modules.includes(m[1]))
-            fail('modules/' + f + ' asks isVisible("' + m[1] + '"), not a BarVisibilityService module');
+            fail('modules/' + f + ' has moduleKey "' + m[1] + '", not a BarVisibilityService module');
     }
 }
 for (const key of modules)
     if (!used.has(key))
-        fail('module "' + key + '" has no isVisible("' + key + '") in modules/');
+        fail('module "' + key + '" has no moduleKey in modules/');
 NODEEOF
 
 echo "bar-visibility: all ok"

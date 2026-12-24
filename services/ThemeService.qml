@@ -9,10 +9,8 @@ import "ThemeParsers.js" as ThemeParsers
 Singleton {
     id: root
 
-    readonly property color fallbackColor: "transparent"
     readonly property string themeRoot: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/quickshell/themes"
-    readonly property string colorsFileName: "colors.toml"
-    readonly property string colorsPath: root.themePathAllowed(root.activeTheme) ? root.themeRoot + "/" + root.activeTheme + "/" + root.colorsFileName : ""
+    readonly property string colorsPath: root.themePathAllowed(root.activeTheme) ? root.themeRoot + "/" + root.activeTheme + "/colors.toml" : ""
 
     readonly property string defaultThemeName: "darknight"
     property string activeTheme: ""
@@ -31,23 +29,13 @@ Singleton {
         { key: "vencord", title: qsTr("Vencord") },
         { key: "spicetify", title: qsTr("Spicetify") }
     ]
-    readonly property string enabledThemeTargetKeys: {
-        const keys = [];
-        for (let i = 0; i < root.themeTargets.length; i++) {
-            const key = root.themeTargets[i].key;
-            if (root.isThemeTargetEnabled(key))
-                keys.push(key);
-        }
-        return keys.join(",");
-    }
-    readonly property string activeDisplayName: root.catalogDisplayName(root.activeTheme)
+    readonly property var themeTargetKeys: root.themeTargets.map(target => target.key)
+    readonly property string enabledThemeTargetKeys: root.themeTargetKeys.filter(key => root.isThemeTargetEnabled(key)).join(",")
 
-    readonly property string catalogScriptPath: Quickshell.shellDir + "/scripts/theme-catalog-scan.sh"
-    readonly property string renderScriptPath: Quickshell.shellDir + "/scripts/render-theme.sh"
-    property string catalogText: ""
     property bool catalogReady: false
-    property string renderPaletteJson: ""
-    readonly property var catalog: ThemeParsers.parseCatalog(root.catalogText, root.themeRoot)
+    property var catalog: []
+    readonly property string activeDisplayName: root.catalogEntry(root.activeTheme)?.displayName ?? ""
+
     readonly property var backgroundList: idBackground.list
     readonly property string currentBackgroundName: idBackground.currentName
     readonly property string backgroundPath: idBackground.currentPath !== "" ? idBackground.currentPath : idBackground.appliedPath
@@ -55,36 +43,14 @@ Singleton {
     property bool colorsTrusted: false
     property string statPath: ""
 
-    property bool hasPalette: false
-    property string mode: ""
-
-    property color accent: root.fallbackColor
-    property color selection: root.fallbackColor
-    property color muted: root.fallbackColor
-    property color background: root.fallbackColor
-    property color dark_background: root.fallbackColor
-    property color darker_background: root.fallbackColor
-    property color lighter_background: root.fallbackColor
-    property color foreground: root.fallbackColor
-    property color dark_foreground: root.fallbackColor
-    property color light_foreground: root.fallbackColor
-    property color bright_foreground: root.fallbackColor
-    property color red: root.fallbackColor
-    property color yellow: root.fallbackColor
-    property color green: root.fallbackColor
-    property color cyan: root.fallbackColor
-    property color blue: root.fallbackColor
-    property color magenta: root.fallbackColor
-    property color bright_red: root.fallbackColor
-    property color bright_yellow: root.fallbackColor
-    property color bright_green: root.fallbackColor
-    property color bright_cyan: root.fallbackColor
-    property color bright_blue: root.fallbackColor
-    property color bright_magenta: root.fallbackColor
-    property color orange: root.fallbackColor
-    property color brown: root.fallbackColor
-    property color hyprland_active_border: root.fallbackColor
-    property color hyprland_inactive_border: root.fallbackColor
+    // The parsed colors.toml of the active theme, keyed as in the file, or null
+    // while there is none. Colors.qml maps it to the shell's tokens.
+    property var palette: null
+    readonly property bool hasPalette: root.palette !== null
+    // The scan resolves mode through the `light.mode` marker and luminance,
+    // which the parser cannot see. Prefer it once the catalog has an entry.
+    readonly property string mode: root.hasPalette ? root.catalogEntry(root.activeTheme)?.mode || root.palette.mode : ""
+    readonly property string renderPaletteJson: root.hasPalette ? JSON.stringify(Object.assign({}, root.palette, { mode: root.mode })) : ""
 
     onActiveThemeChanged: {
         idBackground.refresh(root.backgroundDirFor(root.activeTheme));
@@ -92,20 +58,16 @@ Singleton {
         root.saveSelection();
     }
     onThemeTargetEnabledChanged: {
-        root.saveTargets();
+        idTargetsState.save(ThemeParsers.serializeTargets(root.themeTargetEnabled, root.themeTargetKeys));
         Qt.callLater(root.renderDesktop);
     }
-    onRenderPaletteJsonChanged: {
-        root.paletteResolved = true;
-        Qt.callLater(root.renderDesktop);
-    }
+    onRenderPaletteJsonChanged: root.markPaletteResolved()
     Component.onCompleted: root.refresh()
 
     StateFile {
         id: idThemeState
 
         name: "theme"
-        createDir: true
         onParsed: text => root.applySelection(text)
         onLoadedChanged: Qt.callLater(root.applyDefaultTheme)
     }
@@ -114,88 +76,51 @@ Singleton {
         id: idTargetsState
 
         name: "theme-targets"
-        createDir: true
         onParsed: text => root.applyTargets(text)
-        onLoadedChanged: root.resolveTargetsLoaded()
-    }
-
-    Process {
-        id: idCatalogProcess
-
-        command: ["sh", root.catalogScriptPath, root.themeRoot, String(ThemeParsers.themeMaxBytes())]
-        stdout: StdioCollector {
-            id: idCatalogCollector
-
-            onStreamFinished: {
-                root.catalogText = idCatalogCollector.text;
-                root.catalogReady = true;
-                root.reconcileActiveTheme();
-                root.applyDefaultTheme();
-                if (root.catalogReady && root.activeTheme === "")
-                    root.markPaletteResolved();
-                if (root.activeTheme !== "" && root.hasPalette && root.effectiveMode("") !== root.mode)
-                    root.applyPalette(ThemeParsers.parseColors(idPaletteFile.text(), root.catalogMode(root.activeTheme)));
-            }
+        onLoadedChanged: {
+            root.targetsLoaded = true;
+            Qt.callLater(root.renderDesktop);
         }
-        onExited: code => idCatalogRun.finished(code === 0)
     }
 
-    CoalescedRun {
+    QueuedProcess {
         id: idCatalogRun
 
-        process: idCatalogProcess
-
-        starter: () => {
-            idCatalogProcess.running = true;
+        command: ["sh", Quickshell.shellDir + "/scripts/theme-catalog-scan.sh", root.themeRoot, String(ThemeParsers.themeMaxBytes())]
+        onDone: {
+            root.catalog = ThemeParsers.parseCatalog(idCatalogRun.text, root.themeRoot);
+            root.catalogReady = true;
+            root.reconcileActiveTheme();
+            root.applyDefaultTheme();
+            if (root.activeTheme === "")
+                root.markPaletteResolved();
         }
     }
 
-    Process {
-        id: idStatProcess
-
-        command: ["stat", "-c", "%f|%s", root.colorsPath]
-        stdout: idStatCollector
-        onExited: code => idStatRun.finished(code === 0)
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idStatRun
 
-        process: idStatProcess
-
-        // A drain bypasses statPalette, so it re-checks the precondition
-        // itself: a theme reset emptied colorsPath since the request queued.
-        starter: path => {
-            if (root.colorsPath === "")
-                return false;
+        command: ["stat", "-c", "%f|%s", root.colorsPath]
+        // A theme reset may have emptied colorsPath since the request queued.
+        prepare: path => {
             root.statPath = path;
-            idStatProcess.running = true;
+            return root.colorsPath !== "";
         }
+        onDone: root.applyStat(idStatRun.text)
     }
 
-    Process {
-        id: idRenderProcess
-
-        command: ["sh", root.renderScriptPath, root.renderPaletteJson, root.enabledThemeTargetKeys]
-        onExited: code => {
-            if (code !== 0)
-                console.warn("ThemeService: render-theme.sh exited non-zero (" + code + ")");
-            idRenderRun.finished(code === 0);
-        }
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idRenderRun
 
-        process: idRenderProcess
-
-        // A drain bypasses renderDesktop, so it re-checks the preconditions
-        // itself, like the old Qt.callLater(renderDesktop) drain did.
-        starter: () => {
+        command: ["sh", Quickshell.shellDir + "/scripts/render-theme.sh", root.renderPaletteJson, root.enabledThemeTargetKeys]
+        prepare: () => {
             if (!root.paletteResolved || !root.targetsLoaded)
                 return false;
-            idRenderProcess.running = true;
             idBackground.applyCurrent();
+        }
+        onDone: ok => {
+            if (!ok)
+                console.warn("ThemeService: render-theme.sh failed: " + idRenderRun.errorText);
         }
     }
 
@@ -207,12 +132,6 @@ Singleton {
         onMemoryJsonChanged: root.saveSelection()
     }
 
-    StdioCollector {
-        id: idStatCollector
-
-        onStreamFinished: root.applyStat(idStatCollector.text)
-    }
-
     FileView {
         id: idPaletteFile
 
@@ -220,10 +139,10 @@ Singleton {
         watchChanges: true
         printErrors: false
         onLoaded: {
-            root.applyPalette(ThemeParsers.parseColors(idPaletteFile.text(), root.catalogMode(root.activeTheme)));
+            root.palette = ThemeParsers.parseColors(idPaletteFile.text());
             root.markPaletteResolved();
         }
-        onLoadFailed: root.paletteLoadFailed()
+        onLoadFailed: root.dropPalette()
         onFileChanged: root.reloadPalette()
     }
 
@@ -237,13 +156,7 @@ Singleton {
         }
 
         function list(): string {
-            const themes = root.catalog;
-            const lines = [];
-            for (let i = 0; i < themes.length; i++) {
-                const theme = themes[i];
-                lines.push((theme.name === root.activeTheme ? "* " : "  ") + theme.name + " (" + theme.mode + ")");
-            }
-            return lines.join("\n");
+            return root.catalog.map(theme => `${theme.name === root.activeTheme ? "*" : " "} ${theme.name} (${theme.mode})`).join("\n");
         }
 
         function current(): string {
@@ -261,6 +174,27 @@ Singleton {
         }
     }
 
+    function refresh(): void {
+        idBackground.refresh(root.backgroundDirFor(root.activeTheme));
+        idCatalogRun.request();
+    }
+
+    function catalogEntry(name: string): var {
+        return root.catalog.find(theme => theme.name === name) ?? null;
+    }
+
+    function hasTheme(name: string): bool {
+        return root.catalogEntry(name) !== null;
+    }
+
+    function themePathAllowed(theme: string): bool {
+        return theme !== "" && (!root.catalogReady || root.hasTheme(theme));
+    }
+
+    function backgroundDirFor(theme: string): string {
+        return root.themePathAllowed(theme) ? root.themeRoot + "/" + theme + "/backgrounds" : "";
+    }
+
     function applySelection(jsonText: string): void {
         const selection = ThemeParsers.parseSelection(jsonText);
         root.selectionKnown = ThemeParsers.isSelectionObject(jsonText);
@@ -272,139 +206,46 @@ Singleton {
             root.reloadPalette();
     }
 
-    function themePathAllowed(theme: string): bool {
-        if (theme === "")
-            return false;
-        return !root.catalogReady || root.hasTheme(theme);
-    }
-
-    function reconcileActiveTheme(): void {
-        if (!root.catalogReady || root.activeTheme === "")
-            return;
-        if (root.hasTheme(root.activeTheme))
-            return;
-        root.activeTheme = "";
-    }
-
-    function applyDefaultTheme(): void {
-        if (!idThemeState.loaded || root.selectionKnown)
-            return;
-        if (root.activeTheme !== "" || !root.hasTheme(root.defaultThemeName))
-            return;
-        root.selectTheme(root.defaultThemeName);
-    }
-
     function saveSelection(): void {
         idThemeState.save(ThemeParsers.serializeSelection(root.activeTheme, idBackground.memoryJson));
     }
 
-    function refresh(): void {
-        idBackground.refresh(root.backgroundDirFor(root.activeTheme));
-        idCatalogRun.request();
+    function reconcileActiveTheme(): void {
+        if (root.catalogReady && !root.hasTheme(root.activeTheme))
+            root.activeTheme = "";
     }
 
-    function catalogDisplayName(name: string): string {
-        const entry = root.catalogEntry(name);
-        return entry ? entry.displayName : "";
-    }
-
-    function catalogMode(name: string): string {
-        const entry = root.catalogEntry(name);
-        return entry && (entry.mode === "light" || entry.mode === "dark") ? entry.mode : "";
-    }
-
-    // The scan resolves mode through the `light.mode` marker and luminance,
-    // which the parser cannot see. Prefer it once the catalog has an entry.
-    function effectiveMode(fallback: string): string {
-        const fromCatalog = root.catalogMode(root.activeTheme);
-        return fromCatalog !== "" ? fromCatalog : fallback;
-    }
-
-    function catalogEntry(name: string): var {
-        const themes = root.catalog;
-        for (let i = 0; i < themes.length; i++) {
-            if (themes[i].name === name)
-                return themes[i];
-        }
-        return null;
-    }
-
-    function hasTheme(name: string): bool {
-        return root.catalogEntry(name) !== null;
+    function applyDefaultTheme(): void {
+        if (!idThemeState.loaded || root.selectionKnown || root.activeTheme !== "")
+            return;
+        if (root.hasTheme(root.defaultThemeName))
+            root.selectTheme(root.defaultThemeName);
     }
 
     function selectTheme(name: string): bool {
-        if (name === root.activeTheme)
-            return false;
-        if (!root.hasTheme(name))
+        if (name === root.activeTheme || !root.hasTheme(name))
             return false;
         root.activeTheme = name;
         return true;
     }
 
-    function hasThemeTarget(key: string): bool {
-        for (let i = 0; i < root.themeTargets.length; i++) {
-            if (root.themeTargets[i].key === key)
-                return true;
-        }
-        return false;
+    function selectBackground(file: string): string {
+        return idBackground.select(file);
     }
 
     function isThemeTargetEnabled(key: string): bool {
-        return !(root.themeTargetEnabled[key] === false);
-    }
-
-    function sameTargets(a, b): bool {
-        for (let i = 0; i < root.themeTargets.length; i++) {
-            const key = root.themeTargets[i].key;
-            if (!(a[key] === b[key]))
-                return false;
-        }
-        return true;
-    }
-
-    function themeTargetKeys(): var {
-        const keys = [];
-        for (let i = 0; i < root.themeTargets.length; i++)
-            keys.push(root.themeTargets[i].key);
-        return keys;
-    }
-
-    function parseTargets(jsonText: string): var {
-        return ThemeParsers.parseTargets(jsonText, root.themeTargetKeys());
-    }
-
-    function serializeTargets(map): string {
-        return ThemeParsers.serializeTargets(map, root.themeTargetKeys());
-    }
-
-    function applyTargets(jsonText: string): void {
-        const next = root.parseTargets(jsonText);
-        if (root.sameTargets(root.themeTargetEnabled, next))
-            return;
-        root.themeTargetEnabled = next;
-    }
-
-    function saveTargets(): void {
-        idTargetsState.save(root.serializeTargets(root.themeTargetEnabled));
+        return root.themeTargetEnabled[key] !== false;
     }
 
     function setThemeTargetEnabled(key: string, enabled: bool): void {
-        if (!root.hasThemeTarget(key) || root.isThemeTargetEnabled(key) === enabled)
-            return;
-        const next = {};
-        for (let i = 0; i < root.themeTargets.length; i++) {
-            const targetKey = root.themeTargets[i].key;
-            next[targetKey] = targetKey === key ? enabled : root.isThemeTargetEnabled(targetKey);
-        }
-        root.themeTargetEnabled = next;
+        if (root.themeTargetKeys.includes(key) && root.isThemeTargetEnabled(key) !== enabled)
+            root.themeTargetEnabled = Object.assign({}, root.themeTargetEnabled, { [key]: enabled });
     }
 
-    function resolveTargetsLoaded(): void {
-        if (root.targetsLoaded)
-            return;
-        root.targetsLoaded = true;
-        Qt.callLater(root.renderDesktop);
+    function applyTargets(jsonText: string): void {
+        const next = ThemeParsers.parseTargets(jsonText, root.themeTargetKeys);
+        if (root.themeTargetKeys.some(key => next[key] !== root.isThemeTargetEnabled(key)))
+            root.themeTargetEnabled = next;
     }
 
     function markPaletteResolved(): void {
@@ -413,88 +254,35 @@ Singleton {
     }
 
     function renderDesktop(): void {
-        if (!root.paletteResolved || !root.targetsLoaded)
-            return;
-        idRenderRun.request();
+        if (root.paletteResolved && root.targetsLoaded)
+            idRenderRun.request();
     }
 
-    function backgroundDirFor(theme: string): string {
-        if (!root.themePathAllowed(theme))
-            return "";
-        return root.themeRoot + "/" + theme + "/backgrounds";
-    }
-
-    function selectBackground(file: string): string {
-        return idBackground.select(file);
-    }
-
-    function reloadPalette(): void {
+    function dropPalette(): void {
         root.colorsTrusted = false;
-        root.applyPalette(null);
-        if (root.activeTheme === "") {
-            root.markPaletteResolved();
-            return;
-        }
-        Qt.callLater(root.statPalette);
-    }
-
-    function paletteLoadFailed(): void {
-        root.colorsTrusted = false;
-        root.applyPalette(null);
+        root.palette = null;
         root.markPaletteResolved();
     }
 
-    function statPalette(): void {
-        if (root.colorsPath === "")
+    function reloadPalette(): void {
+        if (root.activeTheme === "") {
+            root.dropPalette();
             return;
-        idStatRun.request(root.colorsPath);
+        }
+        root.colorsTrusted = false;
+        root.palette = null;
+        Qt.callLater(root.statPalette);
+    }
+
+    function statPalette(): void {
+        if (root.colorsPath !== "")
+            idStatRun.request(root.colorsPath);
     }
 
     function applyStat(output: string): void {
-        if (root.statPath === root.colorsPath && ThemeParsers.isTrustedStat(output)) {
+        if (root.statPath === root.colorsPath && ThemeParsers.isTrustedStat(output))
             root.colorsTrusted = true;
-        } else {
-            root.colorsTrusted = false;
-            root.applyPalette(null);
-            root.markPaletteResolved();
-        }
-    }
-
-    function applyPalette(palette): void {
-        const present = palette !== null && palette !== undefined;
-        const mode = present ? root.effectiveMode(palette.mode) : "";
-        if (present)
-            palette.mode = mode;
-        const pick = key => present && palette[key] !== undefined ? palette[key] : root.fallbackColor;
-        root.mode = mode;
-        root.accent = pick("accent");
-        root.selection = pick("selection");
-        root.muted = pick("muted");
-        root.background = pick("background");
-        root.dark_background = pick("dark_background");
-        root.darker_background = pick("darker_background");
-        root.lighter_background = pick("lighter_background");
-        root.foreground = pick("foreground");
-        root.dark_foreground = pick("dark_foreground");
-        root.light_foreground = pick("light_foreground");
-        root.bright_foreground = pick("bright_foreground");
-        root.red = pick("red");
-        root.yellow = pick("yellow");
-        root.green = pick("green");
-        root.cyan = pick("cyan");
-        root.blue = pick("blue");
-        root.magenta = pick("magenta");
-        root.bright_red = pick("bright_red");
-        root.bright_yellow = pick("bright_yellow");
-        root.bright_green = pick("bright_green");
-        root.bright_cyan = pick("bright_cyan");
-        root.bright_blue = pick("bright_blue");
-        root.bright_magenta = pick("bright_magenta");
-        root.orange = pick("orange");
-        root.brown = pick("brown");
-        root.hyprland_active_border = pick("hyprland_active_border");
-        root.hyprland_inactive_border = pick("hyprland_inactive_border");
-        root.hasPalette = present;
-        root.renderPaletteJson = present ? JSON.stringify(palette) : "";
+        else
+            root.dropPalette();
     }
 }

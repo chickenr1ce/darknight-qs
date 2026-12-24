@@ -27,8 +27,6 @@ SettingsSection {
     }
 
     SettingsToggleRow {
-        id: idDndRow
-
         Layout.fillWidth: true
 
         visible: idDndSearch.shown || idDndAliasSearch.shown

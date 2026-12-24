@@ -25,23 +25,15 @@ PanelShell {
         showBadge: false
     }
 
-    Text {
-        id: idPowerHostLine
-
+    UiText {
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
         Layout.minimumHeight: idPowerHostMetrics.height
 
-        textFormat: Text.PlainText
         elide: Text.ElideRight
         maximumLineCount: 1
         text: PowerService.headerSub
         color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
+        font.pixelSize: Globals.uiCaptionSize
     }
 
     TextMetrics {
@@ -56,8 +48,6 @@ PanelShell {
     }
 
     ColumnLayout {
-        id: idPowerList
-
         Layout.fillWidth: true
 
         spacing: 0
@@ -68,21 +58,19 @@ PanelShell {
             model: PowerService.actions
 
             delegate: PowerActionRow {
-                id: idPowerRowItem
-
                 Layout.fillWidth: true
                 Layout.preferredHeight: implicitHeight
 
                 required property var modelData
                 required property int index
 
-                label: modelData ? modelData.label : ""
-                glyph: modelData ? modelData.glyph : ""
-                hint: modelData ? modelData.hint : ""
-                armed: PowerService.isArmed(modelData ? modelData.id : "")
+                label: modelData.label
+                glyph: modelData.glyph
+                hint: modelData.hint
+                armed: PowerService.isArmed(modelData.id)
                 separator: index < PowerService.actions.length - 1
 
-                onActivated: PowerService.arm(modelData ? modelData.id : "")
+                onActivated: PowerService.arm(modelData.id)
             }
         }
     }
@@ -94,30 +82,20 @@ PanelShell {
 
         spacing: Globals.rowSpacing
 
-        Text {
+        UiText {
             id: idPowerQuestion
 
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: PowerService.question
             color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
 
             onTextChanged: idQuestionSwap.restart()
         }
 
         PillButton {
             id: idPowerCancel
-
-            Layout.alignment: Qt.AlignVCenter
 
             disabled: PowerService.armedAction === ""
             text: qsTr("Cancel")
@@ -127,10 +105,8 @@ PanelShell {
         PillButton {
             id: idPowerConfirm
 
-            Layout.alignment: Qt.AlignVCenter
-
             disabled: PowerService.armedAction === ""
-            highlighted: !(PowerService.armedAction === "")
+            highlighted: PowerService.armedAction !== ""
             text: qsTr("Confirm")
             onClicked: PowerService.confirmArmed()
         }

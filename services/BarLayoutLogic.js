@@ -1,92 +1,58 @@
 .pragma library
 
-function copyOrder(order) {
-    return { left: order.left.slice(), right: order.right.slice() };
-}
+const SECTIONS = ["left", "right"];
 
 function sameList(a, b) {
-    if (!(a.length === b.length))
-        return false;
-    for (let i = 0; i < a.length; i++) {
-        if (!(a[i] === b[i]))
-            return false;
-    }
-    return true;
+    return a.length === b.length && a.every((item, i) => item === b[i]);
 }
 
 function sameOrder(a, b) {
-    return sameList(a.left, b.left) && sameList(a.right, b.right);
+    return SECTIONS.every(section => sameList(a[section], b[section]));
 }
 
 function move(order, key, section, index) {
-    const next = copyOrder(order);
-    if (!(section === "left") && !(section === "right"))
-        return next;
-    if (next.left.indexOf(key) < 0 && next.right.indexOf(key) < 0)
-        return next;
-    const sections = ["left", "right"];
-    for (let i = 0; i < sections.length; i++) {
-        const at = next[sections[i]].indexOf(key);
-        if (at >= 0)
-            next[sections[i]].splice(at, 1);
-    }
-    const target = next[section];
-    let at = Math.round(Number(index));
-    if (isNaN(at))
-        at = 0;
-    at = Math.max(0, Math.min(target.length, at));
-    target.splice(at, 0, key);
+    if (!SECTIONS.includes(section) || !SECTIONS.some(name => order[name].includes(key)))
+        return { left: order.left.slice(), right: order.right.slice() };
+    const next = {};
+    for (const name of SECTIONS)
+        next[name] = order[name].filter(other => other !== key);
+    next[section].splice(Math.max(0, Math.round(Number(index)) || 0), 0, key);
     return next;
 }
 
-function widthOf(widths, key) {
-    const w = Number(widths[key]);
-    return isFinite(w) ? w : 0;
+// The width a key takes up, its trailing gap included; a hidden key takes none.
+function advance(widths, visible, spacing, key) {
+    return visible[key] === false ? 0 : (Number(widths[key]) || 0) + spacing;
 }
 
-function isHidden(visible, key) {
-    return visible[key] === false;
-}
-
-function visibleKeys(keys, visible) {
-    const out = [];
-    for (let i = 0; i < keys.length; i++) {
-        if (!isHidden(visible, keys[i]))
-            out.push(keys[i]);
-    }
-    return out;
+function sectionStart(order, widths, visible, spacing, width, section) {
+    if (section === "left")
+        return 0;
+    return width + spacing - order.right.reduce((sum, key) => sum + advance(widths, visible, spacing, key), 0);
 }
 
 function positions(order, widths, visible, spacing, width) {
     const x = {};
-    let leftEnd = 0;
-    const left = visibleKeys(order.left, visible);
-    for (let i = 0; i < left.length; i++) {
-        x[left[i]] = Math.round(leftEnd);
-        leftEnd += widthOf(widths, left[i]) + spacing;
-    }
-    const right = visibleKeys(order.right, visible);
-    let rightStart = width;
-    if (right.length > 0) {
-        let span = 0;
-        for (let i = 0; i < right.length; i++)
-            span += widthOf(widths, right[i]) + spacing;
-        rightStart = width - span;
-        let cursor = rightStart + spacing;
-        for (let i = 0; i < right.length; i++) {
-            x[right[i]] = Math.round(cursor);
-            cursor += widthOf(widths, right[i]) + spacing;
+    const ends = {};
+    for (const section of SECTIONS) {
+        let cursor = sectionStart(order, widths, visible, spacing, width, section);
+        for (const key of order[section]) {
+            if (visible[key] !== false)
+                x[key] = Math.round(cursor);
+            cursor += advance(widths, visible, spacing, key);
         }
+        ends[section] = cursor;
     }
-    return { x: x, leftEnd: Math.round(leftEnd), rightStart: Math.round(rightStart) };
+    return {
+        x: x,
+        leftEnd: Math.round(ends.left),
+        rightStart: Math.round(sectionStart(order, widths, visible, spacing, width, "right") - spacing)
+    };
 }
 
 function dragX(pointerX, itemWidth, barWidth) {
-    const span = Math.max(0, Number(barWidth) - Number(itemWidth));
-    const centered = Number(pointerX) - Number(itemWidth) / 2;
-    if (!isFinite(centered))
-        return 0;
-    return Math.max(0, Math.min(span, centered));
+    const span = Math.max(0, barWidth - itemWidth);
+    return Math.max(0, Math.min(span, pointerX - itemWidth / 2)) || 0;
 }
 
 function shouldCancelRelease(pointerY, barHeight, topMargin) {
@@ -117,16 +83,6 @@ var EFFECT_END_DRAG = "end-drag";
 var EFFECT_CANCEL_DRAG = "cancel-drag";
 var EFFECT_DISMISS_TRAY = "dismiss-tray";
 
-function pressState() {
-    return { pressed: false, armed: false, trayMenuOpenAtPress: false };
-}
-
-// UngrabPassive, CancelGrabPassive, UngrabExclusive and CancelGrabExclusive
-// all end the press; BarSlot maps each of them onto RELEASE.
-function isRelease(event) {
-    return event === RELEASE;
-}
-
 // pressTransition(state, event, context) -> { state, effects }
 //
 // context carries what the state cannot: handlerActive (the DragHandler holds
@@ -141,105 +97,53 @@ function pressTransition(state, event, context) {
         trayMenuOpenAtPress: state.trayMenuOpenAtPress === true
     };
     const effects = [];
+    const disarm = effect => {
+        if (next.armed)
+            effects.push(effect);
+        next.armed = false;
+    };
 
-    if (event === PRESS) {
-        if (next.pressed)
-            return { state: next, effects: effects };
+    if (event === PRESS && !next.pressed) {
         next.pressed = true;
         next.armed = false;
         next.trayMenuOpenAtPress = ctx.trayMenuVisible === true;
         effects.push(EFFECT_START_HOLD);
-        return { state: next, effects: effects };
-    }
-
-    if (event === HOLD) {
-        if (next.pressed && !next.armed) {
-            next.armed = true;
-            effects.push(EFFECT_BEGIN_DRAG);
-        }
-        return { state: next, effects: effects };
-    }
-
-    if (event === DRAG_START) {
+    } else if (event === HOLD && next.pressed && !next.armed) {
+        next.armed = true;
+        effects.push(EFFECT_BEGIN_DRAG);
+    } else if (event === DRAG_START && !next.armed) {
         // The drag threshold was crossed before the hold elapsed: a twitchy
         // click, not a reorder, and the pending hold must not arm later.
-        if (!next.armed)
-            effects.push(EFFECT_STOP_HOLD);
-        return { state: next, effects: effects };
-    }
-
-    if (event === DRAG_END) {
-        if (next.armed) {
-            next.armed = false;
-            effects.push(EFFECT_END_DRAG);
-        }
-        return { state: next, effects: effects };
-    }
-
-    if (event === ABANDON) {
         effects.push(EFFECT_STOP_HOLD);
-        if (next.armed) {
-            next.armed = false;
-            effects.push(EFFECT_CANCEL_DRAG);
-        }
-        next.pressed = false;
-        next.trayMenuOpenAtPress = false;
-        return { state: next, effects: effects };
-    }
-
-    if (isRelease(event)) {
+    } else if (event === DRAG_END) {
+        disarm(EFFECT_END_DRAG);
+    } else if (event === ABANDON || event === RELEASE) {
         effects.push(EFFECT_STOP_HOLD);
-        if (next.armed && ctx.handlerActive !== true) {
-            next.armed = false;
-            effects.push(EFFECT_END_DRAG);
-        }
+        if (event === ABANDON)
+            disarm(EFFECT_CANCEL_DRAG);
+        else if (ctx.handlerActive !== true)
+            disarm(EFFECT_END_DRAG);
         // The bar-wide dismiss area defers its tray-menu dismiss to this
         // release; the tray's own module keeps its menu.
-        if (!next.armed && next.trayMenuOpenAtPress && ctx.ownsTrayMenu !== true)
+        if (event === RELEASE && !next.armed && next.trayMenuOpenAtPress && ctx.ownsTrayMenu !== true)
             effects.push(EFFECT_DISMISS_TRAY);
         next.pressed = false;
         next.trayMenuOpenAtPress = false;
-        return { state: next, effects: effects };
     }
-
     return { state: next, effects: effects };
 }
 
+// The slot under the pointer: one past every other key whose middle (a hidden
+// key's position) lies left of it.
 function dropTarget(order, widths, visible, spacing, width, draggedKey, pointerX) {
     const section = pointerX < width / 2 ? "left" : "right";
-    const keys = order[section];
+    let cursor = sectionStart(order, widths, visible, spacing, width, section);
     let index = 0;
-    if (section === "left") {
-        let cursor = 0;
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i];
-            if (isHidden(visible, key)) {
-                if (!(key === draggedKey) && pointerX > cursor)
-                    index += 1;
-                continue;
-            }
-            if (!(key === draggedKey) && pointerX > cursor + widthOf(widths, key) / 2)
-                index += 1;
-            cursor += widthOf(widths, key) + spacing;
-        }
-    } else {
-        let span = 0;
-        for (let i = 0; i < keys.length; i++) {
-            if (!isHidden(visible, keys[i]))
-                span += widthOf(widths, keys[i]) + spacing;
-        }
-        let cursor = width - span + spacing;
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i];
-            if (isHidden(visible, key)) {
-                if (!(key === draggedKey) && pointerX > cursor)
-                    index += 1;
-                continue;
-            }
-            if (!(key === draggedKey) && pointerX > cursor + widthOf(widths, key) / 2)
-                index += 1;
-            cursor += widthOf(widths, key) + spacing;
-        }
+    for (const key of order[section]) {
+        const step = advance(widths, visible, spacing, key);
+        if (key !== draggedKey && pointerX > cursor + (step === 0 ? 0 : (step - spacing) / 2))
+            index += 1;
+        cursor += step;
     }
     return { section: section, index: index };
 }

@@ -48,8 +48,6 @@ SettingsSection {
     }
 
     Dropdown {
-        id: idCavaStyleDropdown
-
         Layout.fillWidth: true
 
         visible: idStyleSearch.shown
@@ -60,8 +58,6 @@ SettingsSection {
     }
 
     Rectangle {
-        id: idCavaSectionDivider
-
         Layout.fillWidth: true
         Layout.preferredHeight: Globals.hairlineHeight
 
@@ -70,8 +66,6 @@ SettingsSection {
     }
 
     SettingsSliderRow {
-        id: idCavaSensitivityRow
-
         Layout.fillWidth: true
 
         visible: idSensitivitySearch.shown
@@ -85,35 +79,19 @@ SettingsSection {
     }
 
     RowLayout {
-        id: idCavaAutoRow
-
         Layout.fillWidth: true
 
         visible: idAutoSensitivitySearch.shown
         spacing: Globals.rowSpacing
 
-        Text {
-            id: idCavaAutoLabel
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: idAutoSensitivitySearch.text
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
         ToggleSwitch {
-            id: idCavaAutoSwitch
-
-            Layout.alignment: Qt.AlignVCenter
-
             checked: CavaService.autoSensitivity
             accessibleName: idAutoSensitivitySearch.text
             onToggled: CavaService.autoSensitivity = !CavaService.autoSensitivity
@@ -121,56 +99,31 @@ SettingsSection {
     }
 
     RowLayout {
-        id: idCavaBarsRow
-
         Layout.fillWidth: true
 
         visible: idBarsSearch.shown
         spacing: Globals.rowSpacing
 
-        Text {
-            id: idCavaBarsLabel
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: idBarsSearch.text
-            color: Colors.text
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
 
         IconButton {
-            id: idCavaBarsMinus
-
-            Layout.alignment: Qt.AlignVCenter
-
             glyph: Icons.minus
             accessibleName: qsTr("Fewer bars")
             onClicked: CavaService.barCount = Math.max(CavaService.minBarCount, CavaService.barCount - 1)
         }
 
-        Text {
-            id: idCavaBarsValue
-
-            Layout.alignment: Qt.AlignVCenter
+        UiText {
             Layout.preferredWidth: idCavaBarsMetrics.width
 
             horizontalAlignment: Text.AlignHCenter
-            textFormat: Text.PlainText
             text: CavaService.barCount
             color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-                weight: Font.Medium
-            }
+            font.weight: Font.Medium
         }
 
         TextMetrics {
@@ -186,10 +139,6 @@ SettingsSection {
         }
 
         IconButton {
-            id: idCavaBarsPlus
-
-            Layout.alignment: Qt.AlignVCenter
-
             glyph: Icons.plus
             accessibleName: qsTr("More bars")
             onClicked: CavaService.barCount = Math.min(CavaService.maxBarCount, CavaService.barCount + 1)
@@ -197,8 +146,6 @@ SettingsSection {
     }
 
     SettingsSliderRow {
-        id: idCavaMaxHeightRow
-
         Layout.fillWidth: true
 
         visible: idMaxHeightSearch.shown

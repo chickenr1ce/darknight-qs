@@ -108,7 +108,6 @@ Timer { id: idMediaTimer }
   Text {
       id: idMediaLabel
       Layout.fillWidth: true
-      Layout.minimumWidth: 0
       elide: Text.ElideRight
   }
   ```
@@ -187,10 +186,10 @@ Timer { id: idMediaTimer }
   accept hover themselves and shadow a probe placed underneath. Put the probe
   topmost with `Qt.NoButton` so clicks pass through, and route the covered
   controls' highlights via probe-relative geometry instead of `containsMouse`.
-- **Reserve glyph width with `TextMetrics` + `minWidth`**: state-swapped glyphs
+- **Reserve glyph width**: state-swapped glyphs
   (e.g. bell / slashed bell) differ in advance width and reflow the bar on
-  swap. Measure the widest variant offscreen and reserve it, so the swap never
-  moves siblings (verified live 2026-09-13).
+  swap. List the variants in `PanelModule.reservedGlyphs` (elsewhere use
+  `WidestText`), so the swap never moves siblings (verified live 2026-09-13).
 - **`HyprlandToplevel.address` omits the `0x` prefix**: the `address:` window
   selector needs it, so prepend `0x` when missing (verified live 2026-09-13).
   Selecting by `class:` needs no prefix.
@@ -286,7 +285,7 @@ Timer { id: idMediaTimer }
   re-evaluates, so starting the process there captures the previous
   arguments (verified live 2026-09-16: a new zone stayed blank until the
   next minute tick). Defer the start with
-  `Qt.callLater(() => idZoneProcess.running = true)`; the command read at
+  `Qt.callLater(root.repollZoneTimes)`; the command read at
   launch then sees the fresh value.
 - **`Behavior` animation starts before its `duration` binding refreshes**:
   a `duration: visible ? openMs : closeMs` inside the animated `Behavior`
@@ -409,6 +408,11 @@ whose digits change while it is visible, so they do not jitter in place.
   and RAM do, and it sits in the network footer, not in a label and value
   metadata list. Keep it at `uiBodySize` `Font.Normal` with no tracking.
 
+### Leave Qt's layout defaults out
+
+`Layout.minimumWidth: 0` and `Layout.alignment: Qt.AlignVCenter` restate what a
+layout already does, so write neither. Set them only to a value that differs.
+
 ### Attribute Ordering: `Layout.*` directly under `id`
 
 Attached `Layout.*` properties come **immediately after the `id` line**, before all
@@ -420,7 +424,6 @@ Text {
     id: idMediaLabel
 
     Layout.fillWidth: true
-    Layout.minimumWidth: 0
 
     textFormat: Text.PlainText
     elide: Text.ElideRight
@@ -430,7 +433,7 @@ Text {
 Rectangle {
     id: idWorkspaceButton
 
-    Layout.alignment: Qt.AlignVCenter
+    Layout.fillWidth: true
 
     required property int index
     implicitWidth: 40
@@ -484,6 +487,26 @@ All panels and plugins share tokens and primitives; never invent a parallel visu
 - A heading inside a panel is a `SectionLabel` (uppercase caption, below the `PanelHeader` title in weight); sections in a `Globals.listSpacing` column are split by a `SectionDivider`. `scripts/lint-conventions.sh` fails a `text: ....toUpperCase()` heading in `windows/` or `modules/`.
 - New panels compose `PanelShell` plus `PanelHeader`; new rows and cards compose `Card`. Ad-hoc `Rectangle` plus `MouseArea` buttons are off-limits.
 
+Text and small controls have one component per role. Set only what differs:
+
+| Component | For |
+| --- | --- |
+| `UiText` | reading-surface text, body size |
+| `HintText` | muted caption that hides while empty |
+| `Caption` | spaced label naming the value beside it |
+| `SectionLabel` | heading inside a panel |
+| `BarText`, `BarReadout` | bar label; glyph plus reserved-width value |
+| `InputField` | single-line text field with a placeholder |
+| `ScrollArea` | vertical scroll container with the shared bar and wheel |
+| `WidestText` | slot width that must not move when its text changes |
+| `HoverFade`, `EaseOut` | the two shared animations |
+| `ErrorShake` | rejected-input shake, set as `transform` |
+| `PanelModule` | bar module that opens a panel |
+| `OsdWindow` | transient on-screen readout |
+
+A bar-triggered panel's service extends `services/PanelService.qml`
+(`panelState`, `barAnchor`, the toggle and close functions).
+
 ### No copied rows
 
 - Two settings rows or sections that share a shape compose one shared component (`SettingsToggleRow`, `SettingsSliderRow`, or a section view such as `CavaSettingsView`) rather than a copy. A control's label and hint live in the shared component once, never per section.
@@ -523,7 +546,7 @@ needed for `nobara` (U+F380) and `cachyos` (U+F385); older installs show a box.
 
 ### No layout reflow on state change
 
-- Reserve width with `TextMetrics` plus `minWidth` for state-swapped glyphs; keep disabled controls laid out (dim plus inert) instead of hiding them.
+- Reserve width with `WidestText` or `minWidth` for state-swapped text and glyphs; keep disabled controls laid out (dim plus inert) instead of hiding them.
 - Panels use a fixed canvas plus input `mask` Region (see `PanelShell`); never bind window height to animated content.
 
 ---
@@ -596,7 +619,9 @@ so run a new git-using check through the gate rather than on its own.
 
 ## 7. Verification and review
 
-Verification is `scripts/check.sh`: type lint (`scripts/lint.sh`, which fails on
+Verification is `scripts/check.sh`, which runs its gates in parallel
+(`QS_CHECK_JOBS` caps them), so a gate must not share files or ports with another:
+type lint (`scripts/lint.sh`, which fails on
 an unresolved type name), style lint (`scripts/lint-review.sh`), shell lint
 (`scripts/lint-shell.sh`, skips when shellcheck is not installed), the repo's
 own structure rules (`scripts/lint-conventions.sh`: unique icon codepoints,
@@ -620,11 +645,17 @@ JS file beside its service: `services/WeatherLogic.js`, `SpotifyLogic.js`,
 `MprisLogic.js`, `MonitorLogic.js`, `SystemLogic.js`, `AudioLogic.js`,
 `SettingsLogic.js`, `CalendarLogic.js`, `PowerLogic.js`, `LockLogic.js`,
 `CoalescedRunLogic.js`, `AppLogic.js`, plus the shared
-`services/StateParsers.js` and `services/ThemeParsers.js`. The QML service
+`services/StateParsers.js`, `services/ThemeParsers.js`, `services/Json.js` and
+`services/MenuLogic.js`. A logic file pulls in another with `.import`. The QML service
 imports it and keeps its public functions as one-line delegates; a binding that
 reads service state passes that state in as an argument so it stays reactive.
 The delegates stay because they are the service's interface, not to satisfy a
 grep.
+
+Node accepts more JavaScript than Qt's engine, so a file can pass its tests and
+still fail to load. Qt 6.12 lacks `flat`, `flatMap`, `Object.fromEntries`, object
+spread (`{...x}`), `.at()`, `replaceAll`, `??=`, named regex groups, and `catch`
+without a binding. A top-level `const` is private to its file.
 
 Its tests run the real file under node through `tests/qmljs.js`, not a Python
 copy of the logic, so a broken shipped file fails the gate. Keep a Python oracle

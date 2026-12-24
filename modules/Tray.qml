@@ -11,16 +11,16 @@ import qs.components
 import qs.services
 
 // StatusNotifier icons matching waybar sizing (14px icons, 10 spacing).
-ModuleBox {
+PanelModule {
     id: root
 
-    property string monitorName: ""
-    property ShellScreen triggerScreen: null
     // The bar defers its tray-menu dismiss to this module's release: the menu
     // belongs to the icon the press lands on.
     readonly property bool ownsTrayMenu: true
+
+    moduleKey: "tray"
+    available: idTrayRepeater.count > 0
     enableMouseArea: false
-    visible: BarVisibilityService.isVisible("tray") && Globals.onPrimaryMonitor(root.monitorName) && idTrayRepeater.count > 0
 
     // Activate alone never raises Ayatana windows, so focus too; harmless where Activate already did.
     function focusAppWindow(item): bool {
@@ -36,8 +36,6 @@ ModuleBox {
 
         delegate: Rectangle {
             id: idTrayItem
-
-            Layout.alignment: Qt.AlignVCenter
 
             required property SystemTrayItem modelData
 
@@ -81,8 +79,6 @@ ModuleBox {
             }
 
             MultiEffect {
-                id: idTrayItemEffect
-
                 anchors.fill: idTrayItemIcon
                 source: idTrayItemIcon
                 colorization: idTrayItem.isThemedIcon ? 1.0 : 0.0

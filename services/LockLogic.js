@@ -6,8 +6,6 @@
 // its public functions as one-line delegates, so the gate drives the rules
 // under node instead of grepping the service for binding text.
 
-const PHASES = ["idle", "typing", "checking", "failed", "power"];
-
 function initialState() {
     return {
         locked: false,
@@ -25,12 +23,7 @@ function initialState() {
 }
 
 function merge(state, changes) {
-    const out = {};
-    for (const key in state)
-        out[key] = state[key];
-    for (const key in changes)
-        out[key] = changes[key];
-    return out;
+    return Object.assign({}, state, changes);
 }
 
 function outcome(state, effects) {
@@ -42,23 +35,13 @@ function active(state) {
 }
 
 function canSubmit(state, password) {
-    if (password === "")
-        return false;
-    if (state.authState === "checking")
-        return false;
-    if (state.powerOpen)
-        return false;
-    return active(state);
+    return password !== "" && state.authState !== "checking" && !state.powerOpen && active(state);
 }
 
 function lock(state, now) {
     if (state.locked)
         return outcome(state);
-    const fresh = merge(initialState(), {
-        locked: true,
-        lockedAt: typeof now === "number" ? now : 0
-    });
-    return outcome(fresh, [{ kind: "pamReset" }, { kind: "stopFailureTimer" }]);
+    return outcome(merge(initialState(), { locked: true, lockedAt: now ?? 0 }), [{ kind: "pamReset" }, { kind: "stopFailureTimer" }]);
 }
 
 function unlock(state) {
@@ -77,6 +60,15 @@ function submit(state, password) {
     return outcome(checking, [{ kind: "pamStart", password: password }]);
 }
 
+// The attempt ends as failed; `stop` is the effect that ends the conversation.
+function fail(state, stop, changes) {
+    return outcome(merge(state, Object.assign({
+        authState: "failed",
+        attempts: state.attempts + 1,
+        pamAnswered: false
+    }, changes)), [{ kind: stop }, { kind: "restartFailureTimer" }]);
+}
+
 // One attempt answers exactly one PAM prompt. A second responseRequired prompt
 // within the same attempt asks for a secret the card has no field for, so the
 // attempt fails and the conversation is aborted. Answering "" would let PAM
@@ -86,14 +78,7 @@ function pamPrompt(state) {
         return outcome(state);
     if (!state.pamAnswered)
         return outcome(merge(state, { pamAnswered: true }), [{ kind: "pamRespond" }]);
-    const failed = merge(state, {
-        authState: "failed",
-        attempts: state.attempts + 1,
-        pamAnswered: false,
-        pamMessage: qsTr("Unsupported authentication prompt"),
-        pamMessageIsError: true
-    });
-    return outcome(failed, [{ kind: "pamAbort" }, { kind: "restartFailureTimer" }]);
+    return fail(state, "pamAbort", { pamMessage: qsTr("Unsupported authentication prompt"), pamMessageIsError: true });
 }
 
 function pamMessage(state, text, isError) {
@@ -103,25 +88,11 @@ function pamMessage(state, text, isError) {
 function pamCompleted(state, success) {
     if (!active(state) || state.authState !== "checking")
         return outcome(state, [{ kind: "pamReset" }]);
-    if (success === true)
-        return unlock(state);
-    const failed = merge(state, {
-        authState: "failed",
-        attempts: state.attempts + 1,
-        pamAnswered: false
-    });
-    return outcome(failed, [{ kind: "pamReset" }, { kind: "restartFailureTimer" }]);
+    return success === true ? unlock(state) : fail(state, "pamReset");
 }
 
 function startFailed(state) {
-    if (state.authState !== "checking")
-        return outcome(state);
-    const failed = merge(state, {
-        authState: "failed",
-        attempts: state.attempts + 1,
-        pamAnswered: false
-    });
-    return outcome(failed, [{ kind: "pamReset" }, { kind: "restartFailureTimer" }]);
+    return state.authState === "checking" ? fail(state, "pamReset") : outcome(state);
 }
 
 function failureReset(state) {
@@ -132,9 +103,7 @@ function failureReset(state) {
 }
 
 function togglePower(state) {
-    if (state.powerOpen)
-        return closePower(state);
-    return outcome(merge(state, { powerOpen: true, powerArmed: "" }));
+    return state.powerOpen ? closePower(state) : outcome(merge(state, { powerOpen: true, powerArmed: "" }));
 }
 
 // Closing the card also drops the dev preview back to its idle phase: the power
@@ -149,27 +118,20 @@ function closePower(state) {
 }
 
 function arm(state, armed) {
-    if (armed === state.powerArmed)
-        return outcome(state);
-    return outcome(merge(state, { powerArmed: armed }));
+    return outcome(armed === state.powerArmed ? state : merge(state, { powerArmed: armed }));
 }
 
 // resolution is the PowerLogic.confirm({ armed }) result for the current arm;
 // it carries the argv. The lock screen never runs a command outside a locked,
 // non-preview session, so a confirm in the dev preview only closes the card.
 function confirm(state, resolution) {
+    const closed = closePower(state);
     if (!resolution)
-        return closePower(state);
-    const closed = merge(state, {
-        powerOpen: false,
-        powerArmed: resolution.state.armed,
-        // Confirming in the dev preview closes the card without a run; the
-        // phase must not stay on the card it just closed.
-        previewPhase: state.previewOpen ? "idle" : state.previewPhase
-    });
-    if (!state.locked || state.previewOpen || resolution.run === null)
-        return outcome(closed);
-    return outcome(closed, [{ kind: "run", argv: resolution.run }]);
+        return closed;
+    closed.state.powerArmed = resolution.state.armed;
+    if (state.locked && !state.previewOpen && resolution.run !== null)
+        closed.effects = [{ kind: "run", argv: resolution.run }];
+    return closed;
 }
 
 // route is the PowerLogic.route(context, armed, key) result.
@@ -193,33 +155,22 @@ function powerKey(state, route, resolution) {
 function previewToggle(state, now) {
     if (state.locked)
         return outcome(state);
-    if (state.previewOpen)
-        return outcome(merge(initialState(), { locked: state.locked }));
-    const open = merge(initialState(), {
-        locked: state.locked,
-        previewOpen: true,
-        previewPhase: "idle",
-        lockedAt: typeof now === "number" ? now : 0
-    });
-    return outcome(open);
+    return state.previewOpen ? outcome(initialState()) : previewPhase(state, "idle", now);
 }
 
+const PREVIEW_STATES = {
+    idle: {},
+    typing: {},
+    checking: { authState: "checking", pamAnswered: true },
+    failed: { authState: "failed", attempts: 3 },
+    power: { powerOpen: true }
+};
+
 function previewPhase(state, phase, now) {
-    if (state.locked || PHASES.indexOf(phase) === -1)
+    if (state.locked || !PREVIEW_STATES[phase])
         return outcome(state);
-    const base = merge(initialState(), {
-        locked: state.locked,
-        previewOpen: true,
-        previewPhase: phase,
-        lockedAt: typeof now === "number" ? now : 0
-    });
-    if (phase === "checking")
-        return outcome(merge(base, { authState: "checking", pamAnswered: true }));
-    if (phase === "failed")
-        return outcome(merge(base, { authState: "failed", attempts: 3 }));
-    if (phase === "power")
-        return outcome(merge(base, { powerOpen: true }));
-    return outcome(base);
+    const preview = { previewOpen: true, previewPhase: phase, lockedAt: now ?? 0 };
+    return outcome(merge(merge(initialState(), preview), PREVIEW_STATES[phase]));
 }
 
 function reduce(state, event) {
@@ -259,33 +210,19 @@ function reduce(state, event) {
 }
 
 function revealShown(input) {
-    if (input.powerOpen)
-        return false;
-    if (input.authState !== "idle")
-        return true;
-    if (input.fieldLength > 0)
-        return true;
-    return input.msSinceLastKey >= 0 && input.msSinceLastKey < input.idleMs;
+    return !input.powerOpen && (input.authState !== "idle" || input.fieldLength > 0
+        || (input.msSinceLastKey >= 0 && input.msSinceLastKey < input.idleMs));
 }
 
 function messageText(authState, pamMessage, pamIsError, attempts) {
     if (authState === "checking")
         return qsTr("Checking…");
-    if (authState === "failed") {
-        const base = pamMessage !== "" ? pamMessage : qsTr("Wrong password");
-        if (attempts > 1)
-            return qsTr("%1 · %2 attempts").arg(base).arg(attempts);
-        return base;
-    }
-    return pamMessage;
+    const base = pamMessage === "" && authState === "failed" ? qsTr("Wrong password") : pamMessage;
+    return authState === "failed" && attempts > 1 ? qsTr("%1 · %2 attempts").arg(base).arg(attempts) : base;
 }
 
 function messageIsError(authState, pamMessage, pamIsError) {
-    if (authState === "checking")
-        return false;
-    if (authState === "failed")
-        return true;
-    return pamMessage !== "" && pamIsError === true;
+    return authState === "failed" || (authState !== "checking" && pamMessage !== "" && pamIsError === true);
 }
 
 function capsLockAfterKey(current, isCapsKey, isLetter, upper, shiftHeld) {
@@ -297,8 +234,5 @@ function capsLockAfterKey(current, isCapsKey, isLetter, upper, shiftHeld) {
 }
 
 function initial(name) {
-    const text = (name || "").trim();
-    if (text === "")
-        return "?";
-    return text.charAt(0).toUpperCase();
+    return (name || "").trim().charAt(0).toUpperCase() || "?";
 }

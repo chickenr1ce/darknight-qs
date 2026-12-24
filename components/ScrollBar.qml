@@ -19,15 +19,11 @@ Controls.ScrollBar {
     visible: root.size < 1
 
     background: Rectangle {
-        id: idScrollbarTrack
-
         implicitWidth: Globals.scrollbarWidth
         radius: Globals.scrollbarRadius
         color: Colors.border
 
         MouseArea {
-            id: idScrollbarPageUp
-
             x: 0
             y: 0
             width: parent.width
@@ -37,8 +33,6 @@ Controls.ScrollBar {
         }
 
         MouseArea {
-            id: idScrollbarPageDown
-
             x: 0
             y: idScrollbarHandle.y + idScrollbarHandle.height
             width: parent.width

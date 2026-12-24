@@ -12,15 +12,11 @@ Card {
     readonly property real sinkGlyphWidth: Math.max(idSinkGlyphHighMetrics.advanceWidth, idSinkGlyphMuteMetrics.advanceWidth)
 
     ColumnLayout {
-        id: idVolumeColumn
-
         Layout.fillWidth: true
 
         spacing: Globals.listSpacing
 
         Repeater {
-            id: idVolumeRepeater
-
             model: AudioService.sinks
 
             delegate: RowLayout {
@@ -37,39 +33,24 @@ Card {
                 spacing: Globals.rowSpacing
 
                 Icon {
-                    id: idSinkGlyph
-
                     Layout.preferredWidth: root.sinkGlyphWidth
-                    Layout.alignment: Qt.AlignVCenter
 
                     text: idSinkRow.sinkMuted ? Icons.volumeMute : Icons.volumeHigh
                     size: Globals.uiBodySize
                     color: Colors.textSubtle
                 }
 
-                Text {
-                    id: idSinkLabel
-
+                UiText {
                     Layout.preferredWidth: Globals.volumeLabelWidth
-                    Layout.alignment: Qt.AlignVCenter
 
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: idSinkRow.modelData.label
                     color: idSinkRow.modelData.isDefault ? Colors.text : Colors.textSubtle
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: Globals.uiBodySize
-                    }
                 }
 
                 VolumeControl {
-                    id: idSinkVolume
-
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignVCenter
 
                     node: idSinkRow.sinkNode
                     showMute: false
@@ -78,23 +59,14 @@ Card {
             }
         }
 
-        Text {
-            id: idVolumeEmpty
-
+        UiText {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
 
             visible: AudioService.sinks.length === 0
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: qsTr("No outputs")
             color: Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: Globals.uiBodySize
-            }
         }
     }
 

@@ -166,11 +166,6 @@ grep -q 'MonitorLogic.monitorEntries(parsed)' "$MSVC" \
     || fail "MonitorService does not normalise monitor entries through MonitorLogic"
 grep -q 'id: idMirrorDropdown' "$MVIEW" \
     || fail "monitors settings has no per-row Mirror dropdown"
-# A refresh that lands mid-poll is held and drained by the run now; the node
-# gate for the hold/drain is scripts/test-coalesced-run.sh, so here only the
-# adoption is pinned.
-grep -q 'CoalescedRun {' "$MSVC" \
-    || fail "MonitorService does not coalesce its monitor poll through CoalescedRun"
 if grep -qnE '#[0-9a-fA-F]{3,8}' "$MVIEW" "$MSVC"; then
     fail "monitors settings surface carries raw hex; palette tokens only"
 fi
@@ -419,17 +414,12 @@ NODEEOF
 
 # The calendar date math lives in CalendarLogic.js and runs for real under node:
 # leap February, both lead-day boundaries, the year wraps, the stale window,
-# and the zone list transitions. CalendarService keeps its public surface as
-# one-line delegates and passes the reactive state in.
+# the world clock, and the zone list transitions.
 CLOGIC="$ROOT/services/CalendarLogic.js"
 test -f "$CLOGIC" \
     || fail "services/CalendarLogic.js is missing"
 grep -q 'import "CalendarLogic.js" as CalendarLogic' "$ROOT/services/CalendarService.qml" \
     || fail "CalendarService does not import CalendarLogic.js"
-for call in 'CalendarLogic.monthCells(' 'CalendarLogic.shiftMonth(' 'CalendarLogic.isoFor(' 'CalendarLogic.isStale(' 'CalendarLogic.zoneLabel(' 'CalendarLogic.zoneDiff(' 'CalendarLogic.zoneTitle(' 'CalendarLogic.withZone(' 'CalendarLogic.withoutZone('; do
-    grep -q "$call" "$ROOT/services/CalendarService.qml" \
-        || fail "CalendarService does not delegate $call"
-done
 node - "$ROOT/tests/qmljs.js" "$CLOGIC" <<'NODEEOF'
 const qmljs = require(process.argv[2]);
 const check = qmljs.checker('settings');
@@ -499,6 +489,11 @@ check('zone/diff-plus-quarter', cl.zoneDiff('345'), '(+5:45h)');
 check('zone/diff-zero', cl.zoneDiff('0'), '(+0h)');
 check('zone/diff-empty', cl.zoneDiff(''), '');
 check('zone/diff-null', cl.zoneDiff(null), '');
+const noon = new Date(2026, 5, 10, 12, 5);
+check('zone/clock-same', cl.clockAt(noon, 0), '12:05');
+check('zone/clock-half-hour', cl.clockAt(noon, 330), '17:35');
+check('zone/clock-next-day', cl.clockAt(noon, 720), '00:05');
+check('zone/clock-previous-day', cl.clockAt(noon, -840), '22:05');
 check('zone/title-no-diff', cl.zoneTitle('Tokyo', ''), 'Tokyo');
 check('zone/title-diff', cl.zoneTitle('Tokyo', '(+9h)'), 'Tokyo (+9h)');
 

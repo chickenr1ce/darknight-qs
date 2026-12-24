@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.config
 import qs.services
+import "Json.js" as Json
 import "MonitorLogic.js" as MonitorLogic
 
 Singleton {
@@ -21,11 +22,9 @@ Singleton {
     property bool settleGraceUsed: false
     property int toggleEpoch: 0
     property int pollEpoch: 0
-    // Geometry captured just before a display starts mirroring, keyed by output
-    // name: { mode, position, scale }. Restored on extend and on re-enable.
-    // Geometry captured before mirroring, keyed by output name, stored as JSON so the
-    // property stays typed.
-    property string geometryMemoryJson: "{}"
+    // { mode, position, scale } per output, captured just before it starts
+    // mirroring and restored on extend and on re-enable.
+    property var geometryMemory: ({})
 
     readonly property var enabledMonitors: root.monitors.filter(monitor => !monitor.disabled)
     readonly property bool multiMonitor: root.enabledMonitors.length > 1
@@ -41,13 +40,10 @@ Singleton {
         id: idMonitorState
 
         name: "monitor-settings"
-        createDir: true
         onParsed: text => root.applySettings(text)
     }
 
     Timer {
-        id: idMonitorsTimer
-
         interval: 10000
         running: true
         repeat: true
@@ -55,26 +51,12 @@ Singleton {
         onTriggered: root.refreshMonitors()
     }
 
-    Process {
-        id: idMonitorsProcess
-
-        command: ["hyprctl", "monitors", "all", "-j"]
-        stdout: idMonitorsCollector
-        onExited: code => idMonitorsRun.finished(code === 0)
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idMonitorsRun
 
-        process: idMonitorsProcess
-
-        starter: root.startMonitorPoll
-    }
-
-    StdioCollector {
-        id: idMonitorsCollector
-
-        onStreamFinished: root.applyMonitors(idMonitorsCollector.text)
+        command: ["hyprctl", "monitors", "all", "-j"]
+        prepare: root.startMonitorPoll
+        onDone: root.applyMonitors(idMonitorsRun.text)
     }
 
     Process {
@@ -103,19 +85,17 @@ Singleton {
                 return;
             }
             root.toggleSettling = false;
-            idMonitorsProcess.running = false;
+            idMonitorsRun.running = false;
             root.refreshMonitors();
         }
     }
 
     function isValidPrimary(name: string): bool {
-        return name === "" || root.screenNames.indexOf(name) !== -1;
+        return name === "" || root.screenNames.includes(name);
     }
 
     function setPrimary(name: string): void {
-        const next = root.isValidPrimary(name) ? name : "";
-        if (next !== Globals.primaryMonitorOverride)
-            Globals.primaryMonitorOverride = next;
+        Globals.primaryMonitorOverride = root.isValidPrimary(name) ? name : "";
         root.saveSettings();
     }
 
@@ -124,24 +104,13 @@ Singleton {
     }
 
     function focusedScreen(): var {
-        const screens = Quickshell.screens;
-        const names = [];
-        for (let i = 0; i < screens.length; i++)
-            names.push(screens[i].name);
+        const names = Quickshell.screens.map(screen => screen.name);
         const name = MonitorLogic.pickScreenName(Hyprland.focusedMonitor?.name ?? "", Globals.primaryMonitor, names);
-        for (let i = 0; i < screens.length; i++) {
-            if (screens[i].name === name)
-                return screens[i];
-        }
-        return null;
-    }
-
-    function clampWorkspacesPerMonitor(value, fallback: int): int {
-        return MonitorLogic.clampWorkspacesPerMonitor(value, fallback);
+        return Quickshell.screens[names.indexOf(name)] ?? null;
     }
 
     function setWorkspacesPerMonitor(value): void {
-        const next = root.clampWorkspacesPerMonitor(value, root.workspacesPerMonitor);
+        const next = MonitorLogic.clampWorkspacesPerMonitor(value, root.workspacesPerMonitor);
         if (next === root.workspacesPerMonitor)
             return;
         root.workspacesPerMonitor = next;
@@ -149,11 +118,7 @@ Singleton {
     }
 
     function monitorByName(name: string): var {
-        for (let i = 0; i < root.monitors.length; i++) {
-            if (root.monitors[i].name === name)
-                return root.monitors[i];
-        }
-        return null;
+        return root.monitors.find(monitor => monitor.name === name) ?? null;
     }
 
     function rowState(name: string): var {
@@ -175,27 +140,16 @@ Singleton {
         if (idCommandProcess.running)
             return false;
         root.pollEpoch = root.toggleEpoch;
-        idMonitorsProcess.running = true;
         return true;
     }
 
     function applyMonitors(text: string): void {
-        let parsed = null;
-        try
-        {
-            parsed = JSON.parse(text);
-        }
-        catch (e)
-        {
-            parsed = null;
-        }
+        const parsed = Json.parse(text);
         root.monitorsLoaded = true;
         if (!Array.isArray(parsed))
             return;
         const list = MonitorLogic.monitorEntries(parsed);
-        const names = [];
-        for (let i = 0; i < list.length; i++)
-            names.push(list[i].name);
+        const names = list.map(monitor => monitor.name);
         if (JSON.stringify(list) !== JSON.stringify(root.monitors))
             root.monitors = list;
         if (JSON.stringify(names) !== JSON.stringify(root.monitorNames))
@@ -219,25 +173,12 @@ Singleton {
         const monitor = root.monitorByName(name);
         if (!monitor)
             return;
-        const remembered = root.rememberedGeometry(name);
-        const spec = MonitorLogic.setEnabledSpec(name, monitor, enabled, root.multiMonitor, HyprlandDispatch.escapeLua, remembered);
+        const spec = MonitorLogic.setEnabledSpec(name, monitor, enabled, root.multiMonitor, HyprlandDispatch.escapeLua, root.geometryMemory[name] ?? null);
         if (spec === null)
             return;
         if (enabled)
-            root.forgetGeometry(name);
+            delete root.geometryMemory[name];
         root.runSpec(spec);
-    }
-
-    function rememberedGeometry(name: string): var {
-        return JSON.parse(root.geometryMemoryJson)[name] ?? null;
-    }
-
-    function forgetGeometry(name: string): void {
-        const memory = JSON.parse(root.geometryMemoryJson);
-        if (!(name in memory))
-            return;
-        delete memory[name];
-        root.geometryMemoryJson = JSON.stringify(memory);
     }
 
     // source "" ends the mirror. Returns "ok: requested" once the spec is sent, or an
@@ -248,18 +189,16 @@ Singleton {
         const monitor = root.monitorByName(name);
         if (!monitor)
             return "error: unknown display " + name;
-        const remembered = root.rememberedGeometry(name);
+        const remembered = root.geometryMemory[name] ?? null;
         const spec = MonitorLogic.setMirrorSpec(name, monitor, source, root.monitors, HyprlandDispatch.escapeLua, remembered);
         if (spec === null)
             return "error: cannot mirror " + name + " onto " + (source === "" ? "its own layout" : source);
         if (source !== "" && monitor.mirrorOf === "" && remembered === null) {
             // Hyprland parks a mirrored output off-screen, so keep the layout it has now.
-            const memory = JSON.parse(root.geometryMemoryJson);
-            memory[name] = { mode: monitor.mode, position: monitor.position, scale: monitor.scale };
-            root.geometryMemoryJson = JSON.stringify(memory);
+            root.geometryMemory[name] = { mode: monitor.mode, position: monitor.position, scale: monitor.scale };
         }
         if (source === "")
-            root.forgetGeometry(name);
+            delete root.geometryMemory[name];
         root.runSpec(spec);
         return "ok: requested";
     }
@@ -288,16 +227,12 @@ Singleton {
         const parsed = MonitorLogic.parseMonitorSettings(jsonText, root.workspacesPerMonitor);
         if (!parsed)
             return;
-        if (parsed.primary !== null && parsed.primary !== Globals.primaryMonitorOverride)
+        if (parsed.primary !== null)
             Globals.primaryMonitorOverride = parsed.primary;
-        if (parsed.workspacesPerMonitor !== root.workspacesPerMonitor)
-            root.workspacesPerMonitor = parsed.workspacesPerMonitor;
+        root.workspacesPerMonitor = parsed.workspacesPerMonitor;
     }
 
     function saveSettings(): void {
-        const payload = {};
-        payload["primary"] = Globals.primaryMonitorOverride;
-        payload["workspacesPerMonitor"] = root.workspacesPerMonitor;
-        idMonitorState.saveJson(payload);
+        idMonitorState.saveJson({ primary: Globals.primaryMonitorOverride, workspacesPerMonitor: root.workspacesPerMonitor });
     }
 }

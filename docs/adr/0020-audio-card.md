@@ -50,7 +50,7 @@ Input, and Apps. Its rows compose `components/VolumeControl.qml`, driven by the
   graph instead.
 - **One writer for the default device.** `services/AudioService.qml` owns
   `setDefaultSink(node)` and `setDefaultSource(node)`, each running `wpctl
-  set-default <id>` through its own `CoalescedRun` and `Process`. The bar's
+  set-default <id>` through its own `QueuedProcess`. The bar's
   cycle and the card's dropdowns both call them, so one component picks the
   default. The coalescing key is per kind: sharing one run lost a pick when a
   sink request and a source request landed in the same run, because the later

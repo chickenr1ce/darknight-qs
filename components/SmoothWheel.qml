@@ -81,8 +81,6 @@ Item {
     }
 
     MouseArea {
-        id: idWheel
-
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: wheel => {
@@ -102,8 +100,6 @@ Item {
     }
 
     Connections {
-        id: idWheelFlickableWatch
-
         target: root.flickable
 
         function onMovingChanged(): void {

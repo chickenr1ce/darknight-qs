@@ -1,0 +1,3 @@
+module qs.components
+EaseOut 1.0 ../../../../../components/EaseOut.qml
+HoverFade 1.0 ../../../../../components/HoverFade.qml

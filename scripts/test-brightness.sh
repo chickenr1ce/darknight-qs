@@ -16,8 +16,8 @@ LOGIC="$ROOT/services/BrightnessLogic.js"
 # --- 1. structure ---
 grep -q '^singleton BrightnessService 1.0 BrightnessService.qml' "$ROOT/services/qmldir" \
     || fail "BrightnessService is not registered in services/qmldir"
-grep -q 'BrightnessService.panelState' "$ROOT/services/Panels.qml" \
-    || fail "Panels does not hold BrightnessService.panelState"
+grep -qw 'BrightnessService' "$ROOT/services/Panels.qml" \
+    || fail "Panels does not list BrightnessService"
 grep -q 'key: "brightness"' "$ROOT/services/BarVisibilityService.qml" \
     || fail "the brightness module is missing from BarVisibilityService.modules"
 grep -q 'key: "brightness"' "$ROOT/shell.qml" \

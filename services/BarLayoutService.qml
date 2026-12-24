@@ -16,12 +16,7 @@ Singleton {
         right: ["cava", "media", "audio", "battery", "brightness", "wifi", "bluetooth", "notifications", "power"]
     })
 
-    readonly property var keys: {
-        const out = [];
-        for (let i = 0; i < BarVisibilityService.modules.length; i++)
-            out.push(BarVisibilityService.modules[i].key);
-        return out;
-    }
+    readonly property var keys: BarVisibilityService.modules.map(module => module.key)
 
     readonly property var order: ({ left: root.left, right: root.right })
     readonly property bool isDefaultOrder: BarLayoutLogic.sameOrder(root.order, root.defaults)
@@ -43,14 +38,11 @@ Singleton {
     readonly property var previewOrder: root.dragging && !root.wouldCancel
         ? BarLayoutLogic.move(root.order, root.draggedKey, root.dragSection, root.dragIndex)
         : root.order
-    readonly property var previewLeft: root.previewOrder.left
-    readonly property var previewRight: root.previewOrder.right
 
     StateFile {
         id: idLayoutState
 
         name: "bar-layout"
-        createDir: true
         onParsed: text => root.applyLayout(text)
     }
 
@@ -71,7 +63,7 @@ Singleton {
         function move(key: string, section: string, index: int): string {
             if (!BarVisibilityService.hasModule(key))
                 return "error: unknown key " + key;
-            if (!(section === "left") && !(section === "right"))
+            if (!["left", "right"].includes(section))
                 return "error: unknown section " + section;
             root.move(key, section, index);
             return "ok";
@@ -82,12 +74,8 @@ Singleton {
         }
     }
 
-    function parseLayout(jsonText: string): var {
-        return StateParsers.parseBarLayout(jsonText, root.keys, root.defaults);
-    }
-
     function applyLayout(jsonText: string): void {
-        const parsed = root.parseLayout(jsonText);
+        const parsed = StateParsers.parseBarLayout(jsonText, root.keys, root.defaults);
         if (BarLayoutLogic.sameOrder(root.order, parsed))
             return;
         root.left = parsed.left;
@@ -98,32 +86,27 @@ Singleton {
         const next = BarLayoutLogic.move(root.order, key, section, index);
         if (BarLayoutLogic.sameOrder(root.order, next))
             return false;
-        root.startReorderMotion();
-        root.left = next.left;
-        root.right = next.right;
-        root.saveLayout();
+        root.setOrder(next);
         return true;
     }
 
     function reset(): void {
         if (BarLayoutLogic.sameOrder(root.order, root.defaults))
             return;
+        root.setOrder(root.defaults);
+    }
+
+    function setOrder(order): void {
         root.startReorderMotion();
-        root.left = root.defaults.left.slice();
-        root.right = root.defaults.right.slice();
-        root.saveLayout();
+        root.left = order.left.slice();
+        root.right = order.right.slice();
+        idLayoutState.saveJson(root.order);
     }
 
     function sectionOf(key: string): string {
-        if (root.left.indexOf(key) >= 0)
+        if (root.left.includes(key))
             return "left";
-        if (root.right.indexOf(key) >= 0)
-            return "right";
-        return "";
-    }
-
-    function saveLayout(): void {
-        idLayoutState.saveJson(root.order);
+        return root.right.includes(key) ? "right" : "";
     }
 
     function beginDrag(key: string, pointerX: real, pointerY: real): void {
@@ -167,9 +150,8 @@ Singleton {
     }
 
     function cancelDrag(): void {
-        if (!root.dragging)
-            return;
-        root.resetDrag();
+        if (root.dragging)
+            root.resetDrag();
     }
 
     function resetDrag(): void {

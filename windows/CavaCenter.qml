@@ -13,15 +13,11 @@ PanelShell {
     geometryName: "cava.panel"
 
     PanelHeader {
-        id: idCavaHeader
-
         title: qsTr("Cava")
         showBadge: false
     }
 
     CavaSettingsView {
-        id: idCavaSettings
-
         Layout.fillWidth: true
     }
 }

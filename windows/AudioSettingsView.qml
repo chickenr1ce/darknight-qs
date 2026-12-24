@@ -27,8 +27,6 @@ SettingsSection {
     }
 
     SettingsToggleRow {
-        id: idVolumeOsdRow
-
         Layout.fillWidth: true
 
         visible: idOsdSearch.shown
@@ -38,27 +36,15 @@ SettingsSection {
         onToggled: AudioService.setOsdEnabled(!AudioService.osdEnabled)
     }
 
-    Text {
-        id: idAudioHint
-
+    HintText {
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
 
         visible: idOutputsSearch.shown
-        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         text: qsTr("Choose the outputs the dashboard and the bar show, and set their order.")
-        color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiCaptionSize
-        }
     }
 
     Repeater {
-        id: idAudioOutputs
-
         model: AudioService.sinkNodes
 
         delegate: RowLayout {
@@ -75,29 +61,16 @@ SettingsSection {
             visible: idOutputsSearch.shown || idOutputNameSearch.shown
             spacing: Globals.rowSpacing
 
-            Text {
+            UiText {
                 id: idOutputLabel
 
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.alignment: Qt.AlignVCenter
 
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: idOutputRow.outputLabel
-                color: Colors.text
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: Globals.uiBodySize
-                }
             }
 
             IconButton {
-                id: idOutputMoveUp
-
-                Layout.alignment: Qt.AlignVCenter
-
                 glyph: Icons.chevronUp
                 disabled: idOutputRow.index === 0
                 accessibleName: qsTr("Move %1 up").arg(idOutputRow.outputLabel)
@@ -105,10 +78,6 @@ SettingsSection {
             }
 
             IconButton {
-                id: idOutputMoveDown
-
-                Layout.alignment: Qt.AlignVCenter
-
                 glyph: Icons.chevronDown
                 disabled: idOutputRow.index === AudioService.sinkNodes.length - 1
                 accessibleName: qsTr("Move %1 down").arg(idOutputRow.outputLabel)
@@ -116,10 +85,6 @@ SettingsSection {
             }
 
             ToggleSwitch {
-                id: idOutputShownSwitch
-
-                Layout.alignment: Qt.AlignVCenter
-
                 checked: idOutputRow.outputShown
                 accessibleName: qsTr("Show %1 in dashboard").arg(idOutputRow.outputLabel)
                 onToggled: AudioService.setHidden(idOutputRow.modelData, idOutputRow.outputShown)
@@ -134,22 +99,13 @@ SettingsSection {
         }
     }
 
-    Text {
-        id: idAudioEmpty
-
+    UiText {
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
 
         visible: idOutputsSearch.shown && AudioService.sinkNodes.length === 0
 
-        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         text: qsTr("No audio outputs detected")
         color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: Globals.uiBodySize
-        }
     }
 }

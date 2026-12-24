@@ -23,11 +23,8 @@ Singleton {
     property string pendingDeviceId: ""
 
     readonly property bool hasDevices: root.devices.length > 0
-    readonly property bool transferring: idTransferProcess.running
 
     Timer {
-        id: idPollTimer
-
         interval: root.pollMs
         running: DashboardService.dashboardVisible
         repeat: true
@@ -35,33 +32,31 @@ Singleton {
         onTriggered: root.refreshDevices()
     }
 
-    Process {
-        id: idDevicesProcess
-
-        command: ["python3", root.scriptPath, "devices"]
-        stdout: StdioCollector { id: idDevicesCollector }
-        onExited: code => {
-            root.applyDevicesResult(code, idDevicesCollector.text);
-            idDevicesRun.finished(code === 0);
-        }
-    }
-
-    CoalescedRun {
+    QueuedProcess {
         id: idDevicesRun
 
-        process: idDevicesProcess
-
-        starter: () => {
-            idDevicesProcess.running = true;
+        command: ["python3", root.scriptPath, "devices"]
+        onDone: ok => {
+            const parsed = root.parseResult(ok, idDevicesRun.text, qsTr("Spotify device list unavailable"));
+            if (parsed) {
+                root.authMissing = false;
+                root.lastError = "";
+                root.devices = parsed.devices;
+                root.activeDeviceId = parsed.activeId;
+            } else if (root.authMissing) {
+                root.devices = [];
+                root.activeDeviceId = "";
+            }
         }
     }
 
+    // A second pick while a switch runs is dropped, not queued.
     Process {
         id: idTransferProcess
 
         command: root.pendingDeviceId === "" ? [] : ["python3", root.scriptPath, "transfer", "--device-id", root.pendingDeviceId, "--play"]
         stdout: StdioCollector { id: idTransferCollector }
-        onExited: code => root.applyTransferResult(code, idTransferCollector.text)
+        onExited: code => root.applyTransferResult(code === 0, idTransferCollector.text)
     }
 
     function refreshDevices(): void {
@@ -75,36 +70,21 @@ Singleton {
         idTransferProcess.running = true;
     }
 
-    function applyDevicesResult(code: int, text: string): void {
-        const parsed = root.parseResponse(text);
-        if (code !== 0 || !parsed.ok) {
-            root.authMissing = parsed.error === "auth_missing";
-            root.lastError = parsed.message !== "" ? parsed.message : qsTr("Spotify device list unavailable");
-            if (root.authMissing) {
-                root.devices = [];
-                root.activeDeviceId = "";
-            }
-            return;
-        }
-        root.authMissing = false;
-        root.lastError = "";
-        root.devices = parsed.devices;
-        root.activeDeviceId = parsed.activeId;
+    // The parsed response, or null after recording why there is none.
+    function parseResult(ok: bool, text: string, fallbackError: string): var {
+        const parsed = SpotifyLogic.parseResponse(text);
+        if (ok && parsed.ok)
+            return parsed;
+        root.authMissing = parsed.error === "auth_missing";
+        root.lastError = parsed.message !== "" ? parsed.message : fallbackError;
+        return null;
     }
 
-    function applyTransferResult(code: int, text: string): void {
+    function applyTransferResult(ok: bool, text: string): void {
         root.pendingDeviceId = "";
-        const parsed = root.parseResponse(text);
-        if (code !== 0 || !parsed.ok) {
-            root.authMissing = parsed.error === "auth_missing";
-            root.lastError = parsed.message !== "" ? parsed.message : qsTr("Spotify device switch failed");
+        if (root.parseResult(ok, text, qsTr("Spotify device switch failed")))
+            root.refreshDevices();
+        else
             console.warn("spotify: device switch failed: " + root.lastError);
-            return;
-        }
-        root.refreshDevices();
-    }
-
-    function parseResponse(text: string): var {
-        return SpotifyLogic.parseResponse(text);
     }
 }

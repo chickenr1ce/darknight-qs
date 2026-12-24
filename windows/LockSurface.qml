@@ -55,7 +55,7 @@ Item {
 
     onAuthStateChanged: {
         if (root.failed && !Globals.reducedMotion)
-            idErrorShake.restart();
+            idErrorShake.shake();
     }
 
     onPowerOpenChanged: Qt.callLater(root.focusField)
@@ -99,48 +99,29 @@ Item {
     function handleTextKey(event): void {
         root.noteKeyState(event);
         root.noteInput();
-        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P) {
-            LockService.togglePowerCard();
-            event.accepted = true;
-            return;
-        }
-        if (event.key === Qt.Key_Escape) {
-            idLockField.text = "";
-            event.accepted = true;
-        }
+        root.handleKey(event);
     }
 
     function handleKey(event): void {
-        if (!root.powerOpen) {
-            if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P) {
-                LockService.togglePowerCard();
-                event.accepted = true;
-            } else if (event.key === Qt.Key_Escape) {
-                idLockField.text = "";
-                event.accepted = true;
-            }
-            return;
-        }
-        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P) {
+        const isEscape = event.key === Qt.Key_Escape;
+        if (event.key === Qt.Key_P && (event.modifiers & Qt.ControlModifier)) {
             LockService.togglePowerCard();
-            event.accepted = true;
+        } else if (root.powerOpen) {
+            const isEnter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+            const key = isEscape ? "Escape" : isEnter ? "Return" : event.text;
+            if (key !== "")
+                LockService.powerKey(key);
+        } else if (isEscape) {
+            idLockField.text = "";
+        } else {
             return;
         }
-        let key = event.text;
-        if (event.key === Qt.Key_Escape)
-            key = "Escape";
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-            key = "Return";
-        if (key !== "")
-            LockService.powerKey(key);
         event.accepted = true;
     }
 
     Keys.onPressed: event => root.handleKey(event)
 
     Rectangle {
-        id: idBackdrop
-
         anchors.fill: parent
         color: Colors.background
     }
@@ -159,8 +140,6 @@ Item {
     }
 
     MultiEffect {
-        id: idWallpaperEffect
-
         anchors.fill: parent
 
         source: idWallpaper
@@ -187,21 +166,14 @@ Item {
         anchors.fill: parent
 
         onClicked: mouse => {
-            const cardPoint = idPowerCard.mapFromItem(idBackgroundMouseArea, mouse.x, mouse.y);
-            const inCard = cardPoint.x >= 0 && cardPoint.x < idPowerCard.width
-                && cardPoint.y >= 0 && cardPoint.y < idPowerCard.height;
-            if (root.powerOpen && inCard)
-                return;
-            if (root.powerOpen)
-                LockService.closePower();
-            else
+            if (!root.powerOpen)
                 root.focusField();
+            else if (!idPowerCard.contains(idPowerCard.mapFromItem(idBackgroundMouseArea, mouse.x, mouse.y)))
+                LockService.closePower();
         }
     }
 
     Rectangle {
-        id: idClockChip
-
         anchors {
             top: parent.top
             left: parent.left
@@ -228,20 +200,12 @@ Item {
             spacing: root.px(Globals.lockChipGap)
 
             Icon {
-                id: idClockChipGlyph
-
-                Layout.alignment: Qt.AlignVCenter
-
                 text: Icons.lock
                 size: root.px(Globals.fontPixelSize)
                 color: Colors.accent
             }
 
             Text {
-                id: idClockChipTime
-
-                Layout.alignment: Qt.AlignVCenter
-
                 textFormat: Text.PlainText
                 text: Qt.formatDateTime(root.now, "HH:mm")
                 color: Colors.text
@@ -253,26 +217,15 @@ Item {
                 }
             }
 
-            Text {
-                id: idClockChipDate
-
-                Layout.alignment: Qt.AlignVCenter
-
-                textFormat: Text.PlainText
+            UiText {
                 text: Qt.formatDateTime(root.now, "ddd d MMM")
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: root.px(Globals.uiCaptionSize)
-                }
+                font.pixelSize: root.px(Globals.uiCaptionSize)
             }
         }
     }
 
     Rectangle {
-        id: idStatusChip
-
         anchors {
             top: parent.top
             right: parent.right
@@ -299,15 +252,9 @@ Item {
             spacing: root.px(Globals.lockChipPadding)
 
             Row {
-                id: idVolumeRow
-
-                Layout.alignment: Qt.AlignVCenter
-
                 spacing: root.px(Globals.fieldPadding)
 
                 Icon {
-                    id: idVolumeGlyph
-
                     anchors.verticalCenter: parent.verticalCenter
 
                     text: root.volumeGlyph
@@ -316,8 +263,6 @@ Item {
                 }
 
                 Text {
-                    id: idVolumeLabel
-
                     anchors.verticalCenter: parent.verticalCenter
 
                     visible: root.volumeText !== ""
@@ -334,9 +279,6 @@ Item {
             }
 
             Rectangle {
-                id: idStatusSeparator
-
-                Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: root.px(Globals.hairlineHeight)
                 Layout.preferredHeight: root.px(Globals.lockChipSeparatorHeight)
 
@@ -344,9 +286,6 @@ Item {
             }
 
             PillButton {
-                id: idPowerButton
-
-                Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: root.px(Globals.lockPowerButtonSize)
                 Layout.preferredHeight: root.px(Globals.lockPowerButtonSize)
 
@@ -380,52 +319,33 @@ Item {
         }
     }
 
-    Text {
-        id: idHeroDate
-
+    UiText {
         width: parent.width
         y: idHeroClock.y + idHeroClock.height + root.px(Globals.lockHeroDateGap)
 
         horizontalAlignment: Text.AlignHCenter
-        textFormat: Text.PlainText
         text: Qt.formatDateTime(root.now, "dddd d MMMM")
         color: Colors.textSubtle
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: root.px(Globals.lockDateSize)
-        }
+        font.pixelSize: root.px(Globals.lockDateSize)
     }
 
-    Text {
-        id: idUnlockHint
-
+    UiText {
         width: parent.width
         y: root.height * Globals.lockCardTopFraction + root.px(Globals.lockHintOffset)
 
         horizontalAlignment: Text.AlignHCenter
-        textFormat: Text.PlainText
         text: qsTr("Start typing to unlock")
         color: Colors.textSubtle
         opacity: root.revealShown || root.powerOpen ? 0 : 1
         visible: opacity > 0
-
-        font {
-            family: Globals.uiFontFamily
-            pixelSize: root.px(Globals.uiCaptionSize)
-        }
+        font.pixelSize: root.px(Globals.uiCaptionSize)
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Globals.reducedMotion ? 0 : Globals.lockRevealMs
-                easing.type: Easing.OutQuad
-            }
+            HoverFade { duration: Globals.reducedMotion ? 0 : Globals.lockRevealMs }
         }
     }
 
     Card {
-        id: idMediaCard
-
         anchors {
             horizontalCenter: parent.horizontalCenter
             bottom: parent.bottom
@@ -447,9 +367,6 @@ Item {
             spacing: root.px(Globals.cardHPadding)
 
             ClippingRectangle {
-                id: idMediaCover
-
-                Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: root.px(Globals.lockCoverSize)
                 Layout.preferredHeight: root.px(Globals.lockCoverSize)
 
@@ -463,7 +380,7 @@ Item {
 
                     anchors.fill: parent
 
-                    source: root.player ? (root.player.trackArtUrl || "") : ""
+                    source: String(root.player?.trackArtUrl || "")
                     sourceSize.width: root.px(Globals.lockCoverSize) * 2
                     sourceSize.height: root.px(Globals.lockCoverSize) * 2
                     asynchronous: true
@@ -472,8 +389,6 @@ Item {
                 }
 
                 Icon {
-                    id: idMediaPlaceholder
-
                     anchors.centerIn: parent
 
                     visible: idMediaArt.status !== Image.Ready
@@ -484,49 +399,31 @@ Item {
             }
 
             ColumnLayout {
-                id: idMediaMeta
-
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.preferredWidth: root.px(Globals.lockMediaMetaWidth)
-                Layout.alignment: Qt.AlignVCenter
 
                 spacing: root.px(Globals.fieldPadding)
 
-                Text {
-                    id: idMediaTitle
-
+                UiText {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
 
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    text: root.player ? (root.player.trackTitle || "") : ""
-                    color: Colors.text
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: root.px(Globals.uiBodySize)
-                        weight: Font.DemiBold
-                    }
+                    text: root.player?.trackTitle || ""
+                    font.pixelSize: root.px(Globals.uiBodySize)
+                    font.weight: Font.DemiBold
                 }
 
-                Text {
+                UiText {
                     id: idMediaArtist
 
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
 
                     visible: idMediaArtist.text !== ""
-                    textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    text: root.player ? (root.player.trackArtist || "") : ""
+                    text: root.player?.trackArtist || ""
                     color: Colors.textSubtle
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: root.px(Globals.uiCaptionSize)
-                    }
+                    font.pixelSize: root.px(Globals.uiCaptionSize)
                 }
 
                 Item {
@@ -538,8 +435,6 @@ Item {
                     visible: MprisPlayers.hasProgress
 
                     Rectangle {
-                        id: idMediaTrackBackground
-
                         anchors.fill: parent
 
                         radius: height / 2
@@ -547,8 +442,6 @@ Item {
                     }
 
                     Rectangle {
-                        id: idMediaTrackFill
-
                         width: idMediaTrack.width * MprisPlayers.progress
                         height: parent.height
                         radius: height / 2
@@ -558,15 +451,9 @@ Item {
             }
 
             Row {
-                id: idMediaButtons
-
-                Layout.alignment: Qt.AlignVCenter
-
                 spacing: root.px(Globals.lockMediaButtonGap)
 
                 IconButton {
-                    id: idMediaPrevious
-
                     glyph: Icons.skipPrevious
                     glyphSize: root.px(Globals.fontPixelSize)
                     restColor: Colors.textSubtle
@@ -577,8 +464,6 @@ Item {
                 }
 
                 IconButton {
-                    id: idMediaPlayPause
-
                     glyph: root.playing ? Icons.pause : Icons.play
                     glyphSize: root.px(Globals.fontPixelSize)
                     restColor: Colors.accent
@@ -589,8 +474,6 @@ Item {
                 }
 
                 IconButton {
-                    id: idMediaNext
-
                     glyph: Icons.skipNext
                     glyphSize: root.px(Globals.fontPixelSize)
                     restColor: Colors.textSubtle
@@ -604,8 +487,6 @@ Item {
     }
 
     Card {
-        id: idRevealCard
-
         anchors.horizontalCenter: parent.horizontalCenter
 
         width: root.px(Globals.lockCardWidth)
@@ -618,96 +499,54 @@ Item {
         opacity: root.revealShown ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Globals.reducedMotion ? 0 : Globals.lockRevealMs
-                easing.type: Easing.OutQuad
-            }
+            HoverFade { duration: Globals.reducedMotion ? 0 : Globals.lockRevealMs }
         }
 
         Behavior on y {
-            NumberAnimation {
-                duration: Globals.reducedMotion ? 0 : Globals.lockRevealMs
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Globals.easeOutCurve
-            }
+            EaseOut { ms: Globals.lockRevealMs }
         }
 
         RowLayout {
-            id: idRevealWho
-
             Layout.fillWidth: true
 
             spacing: root.px(Globals.lockFieldGap)
 
             Rectangle {
-                id: idAvatar
-
-                Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: root.px(Globals.lockAvatarSize)
                 Layout.preferredHeight: root.px(Globals.lockAvatarSize)
 
                 radius: height / 2
                 color: Colors.accent
 
-                Text {
-                    id: idAvatarInitial
-
+                UiText {
                     anchors.centerIn: parent
 
-                    textFormat: Text.PlainText
                     text: LockService.userInitial
                     color: Colors.onAccent
-
-                    font {
-                        family: Globals.uiFontFamily
-                        pixelSize: root.px(Globals.uiCaptionSize)
-                        weight: Font.Bold
-                    }
+                    font.pixelSize: root.px(Globals.uiCaptionSize)
+                    font.weight: Font.Bold
                 }
             }
 
-            Text {
-                id: idUserName
-
-                Layout.alignment: Qt.AlignVCenter
-
-                textFormat: Text.PlainText
+            UiText {
                 elide: Text.ElideRight
                 text: LockService.userName
-                color: Colors.text
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: root.px(Globals.uiBodySize)
-                    weight: Font.DemiBold
-                }
+                font.pixelSize: root.px(Globals.uiBodySize)
+                font.weight: Font.DemiBold
             }
 
             Item {
-                id: idRevealWhoSpacer
-
                 Layout.fillWidth: true
             }
 
-            Text {
-                id: idLockedSince
-
-                Layout.alignment: Qt.AlignVCenter
-
-                textFormat: Text.PlainText
+            UiText {
                 text: qsTr("locked since %1").arg(root.lockedSince)
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: root.px(Globals.uiCaptionSize)
-                }
+                font.pixelSize: root.px(Globals.uiCaptionSize)
             }
         }
 
         Rectangle {
-            id: idField
-
             Layout.fillWidth: true
             Layout.preferredHeight: root.px(Globals.lockFieldHeight)
 
@@ -716,15 +555,14 @@ Item {
             border.width: root.px(Globals.hairlineHeight)
             border.color: root.failed ? Colors.criticalCardBorder : (idLockField.text !== "" ? Colors.mixInto(Colors.surface, Colors.accent, Globals.lockFieldFocusMix) : Colors.border)
 
-            transform: Translate {
-                id: idFieldTranslate
+            transform: ErrorShake {
+                id: idErrorShake
 
-                x: 0
+                offsets: [-1, 0.875, -0.5, 0.25].map(share => Math.round(root.px(Globals.lockShakeAmplitude) * share))
+                stepMs: Globals.lockShakeStepMs
             }
 
             RowLayout {
-                id: idFieldRow
-
                 anchors {
                     fill: parent
                     leftMargin: root.px(Globals.lockFieldPadding)
@@ -734,10 +572,6 @@ Item {
                 spacing: root.px(Globals.lockFieldGap)
 
                 Icon {
-                    id: idFieldGlyph
-
-                    Layout.alignment: Qt.AlignVCenter
-
                     text: Icons.lock
                     size: root.px(Globals.fontPixelSize)
                     color: root.failed ? Colors.danger : (idLockField.text !== "" ? Colors.accent : Colors.textSubtle)
@@ -747,8 +581,6 @@ Item {
                     id: idLockField
 
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignVCenter
 
                     enabled: !root.powerOpen
                     readOnly: root.checking
@@ -769,29 +601,19 @@ Item {
                     onAccepted: root.submit()
                     Keys.onPressed: event => root.handleTextKey(event)
 
-                    Text {
-                        id: idFieldPlaceholder
-
+                    UiText {
                         anchors.fill: parent
 
                         visible: idLockField.text === "" && !root.failed
                         verticalAlignment: Text.AlignVCenter
-                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                         text: qsTr("Password")
                         color: Colors.textFaint
-
-                        font {
-                            family: Globals.uiFontFamily
-                            pixelSize: root.px(Globals.uiBodySize)
-                        }
+                        font.pixelSize: root.px(Globals.uiBodySize)
                     }
                 }
 
                 Rectangle {
-                    id: idCapsChip
-
-                    Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: idCapsLabel.implicitWidth + 2 * root.px(Globals.fieldPadding)
                     Layout.preferredHeight: idCapsLabel.implicitHeight + 2 * root.px(Globals.hairlineHeight)
 
@@ -819,15 +641,12 @@ Item {
                 Item {
                     id: idSpinner
 
-                    Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: root.px(Globals.lockSpinnerSize)
                     Layout.preferredHeight: root.px(Globals.lockSpinnerSize)
 
                     opacity: root.checking ? 1 : 0
 
                     Rectangle {
-                        id: idSpinnerRing
-
                         anchors.fill: parent
 
                         radius: width / 2
@@ -837,22 +656,16 @@ Item {
                     }
 
                     Shape {
-                        id: idSpinnerArc
-
                         anchors.fill: parent
                         preferredRendererType: Shape.CurveRenderer
 
                         ShapePath {
-                            id: idSpinnerPath
-
                             strokeColor: Colors.accent
                             strokeWidth: root.px(Globals.lockSpinnerWidth)
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
 
                             PathAngleArc {
-                                id: idSpinnerSweep
-
                                 centerX: idSpinner.width / 2
                                 centerY: idSpinner.height / 2
                                 radiusX: idSpinner.width / 2 - root.px(Globals.lockSpinnerWidth) / 2
@@ -864,8 +677,6 @@ Item {
                     }
 
                     RotationAnimator {
-                        id: idSpinnerRotation
-
                         target: idSpinner
                         from: 0
                         to: 360
@@ -875,33 +686,16 @@ Item {
                     }
                 }
             }
-
-            SequentialAnimation {
-                id: idErrorShake
-
-                NumberAnimation { target: idFieldTranslate; property: "x"; to: -root.px(Globals.lockShakeAmplitude); duration: Globals.lockShakeStepMs }
-                NumberAnimation { target: idFieldTranslate; property: "x"; to: Math.round(root.px(Globals.lockShakeAmplitude) * 0.875); duration: Globals.lockShakeStepMs }
-                NumberAnimation { target: idFieldTranslate; property: "x"; to: -Math.round(root.px(Globals.lockShakeAmplitude) * 0.5); duration: Globals.lockShakeStepMs }
-                NumberAnimation { target: idFieldTranslate; property: "x"; to: Math.round(root.px(Globals.lockShakeAmplitude) * 0.25); duration: Globals.lockShakeStepMs }
-                NumberAnimation { target: idFieldTranslate; property: "x"; to: 0; duration: Globals.lockShakeStepMs }
-            }
         }
 
-        Text {
-            id: idMessage
-
+        UiText {
             Layout.fillWidth: true
             Layout.minimumHeight: root.px(Globals.lockMessageHeight)
 
-            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.messageText
             color: root.messageIsError ? Colors.danger : Colors.textSubtle
-
-            font {
-                family: Globals.uiFontFamily
-                pixelSize: root.px(Globals.uiCaptionSize)
-            }
+            font.pixelSize: root.px(Globals.uiCaptionSize)
         }
     }
 
@@ -920,18 +714,11 @@ Item {
         visible: root.powerOpen || opacity > 0
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Globals.reducedMotion ? 0 : Globals.hoverMs
-                easing.type: Easing.OutQuad
-            }
+            HoverFade { duration: Globals.reducedMotion ? 0 : Globals.hoverMs }
         }
 
         Behavior on y {
-            NumberAnimation {
-                duration: Globals.reducedMotion ? 0 : Globals.hoverMs
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Globals.easeOutCurve
-            }
+            EaseOut {}
         }
 
         RowLayout {
@@ -945,38 +732,19 @@ Item {
 
             spacing: root.px(Globals.rowSpacing)
 
-            Text {
-                id: idPowerTitle
-
-                Layout.alignment: Qt.AlignVCenter
-
-                textFormat: Text.PlainText
+            UiText {
                 text: qsTr("Power")
-                color: Colors.text
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: root.px(Globals.uiTitleSize)
-                    weight: Font.DemiBold
-                }
+                font.pixelSize: root.px(Globals.uiTitleSize)
+                font.weight: Font.DemiBold
             }
 
-            Text {
-                id: idPowerSub
-
+            UiText {
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.alignment: Qt.AlignVCenter
 
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: PowerService.headerSub
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: root.px(Globals.uiCaptionSize)
-                }
+                font.pixelSize: root.px(Globals.uiCaptionSize)
             }
         }
 
@@ -993,26 +761,25 @@ Item {
                 model: LockService.powerActions
 
                 delegate: PowerActionRow {
+                    id: idPowerRow
+
                     required property var modelData
                     required property int index
 
                     width: idPowerRows.width
                     glyphSize: root.px(Globals.uiDisplaySize)
                     layoutScale: root.uiScale
-                    label: modelData ? modelData.label : ""
-                    glyph: modelData ? modelData.glyph : ""
-                    hint: modelData ? modelData.hint : ""
-                    armed: modelData !== null && modelData !== undefined && LockService.powerArmed === modelData.id
-                    separator: index < LockService.powerActions.length - 1
-
-                    onActivated: LockService.armPower(modelData ? modelData.id : "")
+                    label: idPowerRow.modelData.label
+                    glyph: idPowerRow.modelData.glyph
+                    hint: idPowerRow.modelData.hint
+                    armed: LockService.powerArmed === idPowerRow.modelData.id
+                    separator: idPowerRow.index < LockService.powerActions.length - 1
+                    onActivated: LockService.armPower(idPowerRow.modelData.id)
                 }
             }
         }
 
         Rectangle {
-            id: idPowerFooterRule
-
             Layout.fillWidth: true
             Layout.preferredHeight: root.px(Globals.hairlineHeight)
 
@@ -1030,28 +797,20 @@ Item {
 
             spacing: root.px(Globals.rowSpacing)
 
-            Text {
+            UiText {
                 id: idPowerQuestion
 
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.alignment: Qt.AlignVCenter
 
-                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: LockService.powerQuestion
                 color: Colors.textSubtle
-
-                font {
-                    family: Globals.uiFontFamily
-                    pixelSize: root.px(Globals.uiCaptionSize)
-                }
+                font.pixelSize: root.px(Globals.uiCaptionSize)
             }
 
             PillButton {
                 id: idPowerCancel
 
-                Layout.alignment: Qt.AlignVCenter
                 Layout.preferredHeight: root.px(Globals.lockPowerActionHeight)
 
                 disabled: LockService.powerArmed === ""
@@ -1063,11 +822,10 @@ Item {
             PillButton {
                 id: idPowerConfirm
 
-                Layout.alignment: Qt.AlignVCenter
                 Layout.preferredHeight: root.px(Globals.lockPowerActionHeight)
 
                 disabled: LockService.powerArmed === ""
-                highlighted: !(LockService.powerArmed === "")
+                highlighted: LockService.powerArmed !== ""
                 labelSize: root.px(Globals.uiPillSize)
                 text: qsTr("Confirm")
                 onClicked: LockService.confirmPower()
@@ -1086,8 +844,6 @@ Item {
     }
 
     Timer {
-        id: idRevealTickTimer
-
         interval: Globals.lockRevealTickMs
         running: root.engaged
         repeat: true
@@ -1095,8 +851,6 @@ Item {
     }
 
     Connections {
-        id: idPreviewConnections
-
         target: LockService
 
         enabled: root.preview

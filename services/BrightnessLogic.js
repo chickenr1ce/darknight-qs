@@ -2,37 +2,15 @@
 
 // Sysfs backlight types, best first: a raw interface drives the panel directly,
 // a platform or firmware interface goes through the vendor layer.
-function typeRank(type) {
-    switch (type) {
-    case "raw": return 0;
-    case "platform": return 1;
-    case "firmware": return 2;
-    default: return 3;
-    }
-}
+const TYPES = ["raw", "platform", "firmware"];
 
 // Discovery output: "backlight <name> [<type>]" or "kbd <name>" per device.
 // The best-ranked backlight wins; ties keep the listing order.
 function parseDiscovery(text) {
-    const found = { backlight: "", kbd: "" };
-    const backlights = [];
-    const lines = String(text).split("\n");
-    for (let i = 0; i < lines.length; i++) {
-        const parts = lines[i].trim().split(/\s+/);
-        if (parts.length < 2 || parts[1] === "")
-            continue;
-        if (parts[0] === "backlight")
-            backlights.push({ name: parts[1], rank: typeRank(parts[2] || "") });
-        else if (parts[0] === "kbd" && found.kbd === "")
-            found.kbd = parts[1];
-    }
-    let best = null;
-    for (let i = 0; i < backlights.length; i++) {
-        if (best === null || backlights[i].rank < best.rank)
-            best = backlights[i];
-    }
-    found.backlight = best === null ? "" : best.name;
-    return found;
+    const devices = String(text).split("\n").map(line => line.trim().split(/\s+/)).filter(parts => parts.length >= 2);
+    const backlights = devices.filter(parts => parts[0] === "backlight");
+    const best = TYPES.map(type => backlights.find(parts => parts[2] === type)).find(Boolean) ?? backlights[0];
+    return { backlight: best?.[1] ?? "", kbd: devices.find(parts => parts[0] === "kbd")?.[1] ?? "" };
 }
 
 // True when at least one device exists, so the module and the card show.
@@ -41,8 +19,7 @@ function anyDevice(screenName, kbdName) {
 }
 
 function parseLevel(text) {
-    const value = parseInt(String(text).trim(), 10);
-    return isNaN(value) || value < 0 ? 0 : value;
+    return Math.max(0, parseInt(text, 10)) || 0;
 }
 
 function percentOf(level, max) {

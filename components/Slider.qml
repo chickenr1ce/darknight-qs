@@ -16,12 +16,9 @@ Item {
 
     signal moved(real value)
 
-    readonly property real ratio: {
-        const span = root.to - root.from;
-        if (span <= 0)
-            return 0;
-        return Math.max(0, Math.min(1, (root.value - root.from) / span));
-    }
+    readonly property real ratio: root.to <= root.from ? 0
+        : Math.max(0, Math.min(1, (root.value - root.from) / (root.to - root.from)))
+    readonly property real trackLength: Math.max(0, root.width - 2 * root.handleRadius)
     readonly property int trackHeight: 4
     readonly property int handleSize: 12
     readonly property int handleRadius: 6
@@ -40,11 +37,9 @@ Item {
     Keys.onUpPressed: root.stepBy(1)
 
     Rectangle {
-        id: idSliderTrack
-
         anchors.verticalCenter: parent.verticalCenter
         x: root.handleRadius
-        width: parent.width - 2 * root.handleRadius
+        width: root.trackLength
         height: root.trackHeight
 
         radius: root.trackHeight / 2
@@ -52,11 +47,9 @@ Item {
     }
 
     Rectangle {
-        id: idSliderFill
-
         anchors.verticalCenter: parent.verticalCenter
         x: root.handleRadius
-        width: Math.max(0, (parent.width - 2 * root.handleRadius) * root.ratio)
+        width: root.trackLength * root.ratio
         height: root.trackHeight
 
         radius: root.trackHeight / 2
@@ -64,10 +57,8 @@ Item {
     }
 
     Rectangle {
-        id: idSliderHandle
-
         anchors.verticalCenter: parent.verticalCenter
-        x: root.handleRadius + (parent.width - 2 * root.handleRadius) * root.ratio - root.handleRadius
+        x: root.trackLength * root.ratio
         width: root.handleSize
         height: root.handleSize
 
@@ -78,8 +69,6 @@ Item {
     }
 
     MouseArea {
-        id: idSliderMouseArea
-
         anchors.fill: parent
         enabled: !root.disabled
         hoverEnabled: true
@@ -93,25 +82,18 @@ Item {
     }
 
     function setFromX(px: real): void {
-        const span = root.to - root.from;
-        if (span <= 0)
-            return;
-        const trackW = root.width - 2 * root.handleRadius;
-        if (trackW <= 0)
-            return;
-        const r = Math.max(0, Math.min(1, (px - root.handleRadius) / trackW));
-        const raw = root.from + r * span;
-        const snapped = Math.round(raw / root.stepSize) * root.stepSize;
-        const clamped = Math.max(root.from, Math.min(root.to, snapped));
-        if (!(clamped === root.value))
-            root.moved(clamped);
+        if (root.trackLength > 0)
+            root.moveTo(Math.round((root.from + (px - root.handleRadius) / root.trackLength * (root.to - root.from)) / root.stepSize) * root.stepSize);
     }
 
-    function stepBy(dir: int): void {
-        if (root.disabled)
-            return;
-        const next = Math.max(root.from, Math.min(root.to, root.value + dir * root.stepSize));
-        if (!(next === root.value))
+    function stepBy(direction: int): void {
+        if (!root.disabled)
+            root.moveTo(root.value + direction * root.stepSize);
+    }
+
+    function moveTo(target: real): void {
+        const next = Math.max(root.from, Math.min(root.to, target));
+        if (next !== root.value)
             root.moved(next);
     }
 }

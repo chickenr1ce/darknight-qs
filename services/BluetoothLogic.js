@@ -1,4 +1,5 @@
 .pragma library
+.import "Json.js" as Json
 
 const ICON_KEYS = [
     { prefix: "audio-headset", glyph: "headset", kind: "headset" },
@@ -30,57 +31,33 @@ function kindLabels() {
 }
 
 function text(value) {
-    return value === undefined || value === null ? "" : String(value);
-}
-
-function placeholderAlias(address) {
-    return text(address).replace(/:/g, "-");
+    return String(value ?? "");
 }
 
 function label(device) {
-    if (!device)
-        return "";
-    const alias = text(device.name);
-    if (alias !== "")
-        return alias;
-    const hardware = text(device.deviceName);
-    return hardware !== "" ? hardware : text(device.address);
+    return text(device?.name || device?.deviceName || device?.address);
 }
 
+// BlueZ fills a missing alias with the address, dashes for colons.
 function isNameless(device) {
-    if (!device)
-        return true;
-    if (text(device.deviceName) !== "")
-        return false;
-    const alias = text(device.name);
-    const address = text(device.address);
-    return alias === "" || alias === address || alias === placeholderAlias(address);
+    const address = text(device?.address);
+    return !device?.deviceName && ["", address, address.replace(/:/g, "-")].includes(text(device?.name));
 }
 
 function compareDevices(a, b) {
-    const connected = Number(Boolean(b.connected)) - Number(Boolean(a.connected));
-    if (connected !== 0)
-        return connected;
-    const byLabel = label(a).toLowerCase().localeCompare(label(b).toLowerCase());
-    if (byLabel !== 0)
-        return byLabel;
-    return text(a.address).localeCompare(text(b.address));
+    return Number(Boolean(b.connected)) - Number(Boolean(a.connected))
+        || label(a).toLowerCase().localeCompare(label(b).toLowerCase())
+        || text(a.address).localeCompare(text(b.address));
 }
 
 function sorted(devices) {
-    return (devices || []).filter(device => Boolean(device)).sort(compareDevices);
+    return (devices || []).filter(Boolean).sort(compareDevices);
 }
 
 function sameDevices(a, b) {
     const left = a || [];
     const right = b || [];
-    if (left.length !== right.length)
-        return false;
-    for (let i = 0; i < left.length; i++) {
-        if (left[i] !== right[i])
-            return false;
-    }
-    return true;
+    return left.length === right.length && left.every((device, i) => device === right[i]);
 }
 
 function pairedDevices(devices) {
@@ -96,31 +73,20 @@ function connectedDevices(devices) {
 }
 
 function batteryPercent(device) {
-    if (!device || !device.batteryAvailable)
-        return -1;
-    const value = Number(device.battery);
-    if (!isFinite(value))
-        return -1;
-    return Math.round(Math.max(0, Math.min(1, value)) * 100);
+    const value = device?.batteryAvailable ? Number(device.battery) : NaN;
+    return isFinite(value) ? Math.round(Math.max(0, Math.min(1, value)) * 100) : -1;
 }
 
 function iconEntry(device) {
-    const icon = text(device ? device.icon : "");
-    for (let i = 0; i < ICON_KEYS.length; i++) {
-        if (icon.indexOf(ICON_KEYS[i].prefix) === 0)
-            return ICON_KEYS[i];
-    }
-    return null;
+    return ICON_KEYS.find(entry => text(device?.icon).startsWith(entry.prefix));
 }
 
 function glyphKey(device) {
-    const entry = iconEntry(device);
-    return entry ? entry.glyph : "bluetooth";
+    return iconEntry(device)?.glyph ?? "bluetooth";
 }
 
 function kindText(device) {
-    const entry = iconEntry(device);
-    return entry ? kindLabels()[entry.kind] : qsTr("Device");
+    return kindLabels()[iconEntry(device)?.kind] ?? qsTr("Device");
 }
 
 function actionText(device) {
@@ -165,18 +131,7 @@ function statusText(device, transition) {
 }
 
 function parseSettings(jsonText) {
-    const out = { showDeviceName: true };
-    let parsed = null;
-    try {
-        parsed = JSON.parse(jsonText);
-    } catch (e) {
-        return out;
-    }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-        return out;
-    if (typeof parsed.showDeviceName === "boolean")
-        out.showDeviceName = parsed.showDeviceName;
-    return out;
+    return { showDeviceName: Json.object(jsonText)?.showDeviceName !== false };
 }
 
 function scanStep(on, discovering, owned) {
@@ -186,9 +141,7 @@ function scanStep(on, discovering, owned) {
 }
 
 function closeStep(discovering, owned) {
-    if (owned && discovering)
-        return { discovering: false, owned: false };
-    return { discovering: null, owned: false };
+    return { discovering: owned && discovering ? false : null, owned: false };
 }
 
 function pendingStale(device) {
@@ -196,9 +149,7 @@ function pendingStale(device) {
 }
 
 function pairToFinish(pending, paired) {
-    if (!pending)
-        return null;
-    return (paired || []).find(device => Boolean(device) && device.address === pending) || null;
+    return pending && (paired || []).find(device => device?.address === pending) || null;
 }
 
 function powerStep(available, blocked, enabled) {

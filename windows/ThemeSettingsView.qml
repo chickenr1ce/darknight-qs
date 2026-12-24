@@ -13,8 +13,6 @@ SettingsSection {
     title: qsTr("Theme")
 
     Repeater {
-        id: idThemeList
-
         model: ThemeService.catalog
 
         delegate: NavItem {
@@ -24,9 +22,9 @@ SettingsSection {
 
             required property var modelData
 
-            readonly property string themeName: modelData ? modelData.name : ""
-            readonly property string themeLabel: modelData ? modelData.displayName : ""
-            readonly property var themeSwatches: modelData ? modelData.swatches : []
+            readonly property string themeName: modelData.name
+            readonly property string themeLabel: modelData.displayName
+            readonly property var themeSwatches: modelData.swatches
 
             visible: idThemeLabelSearch.shown || idThemeNameSearch.shown
             text: idThemeRow.themeLabel

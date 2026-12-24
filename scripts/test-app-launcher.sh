@@ -48,58 +48,13 @@ test -f "$CTX" \
 grep -q 'AppLogic.menuAction(item, row)' "$SVC" \
     || fail "AppService does not dispatch menu actions through AppLogic.menuAction"
 
-# --- 4e. the hanging menu may grow past the card without resizing it ---
-grep -q 'idAppsContextMenu.boundsHeight = root.menuBoundsHeight()' "$VIEW" \
-    || fail "the Apps menu cannot hang below a short card"
-grep -q 'property real boundsHeight: root.height' "$CTX" \
-    || fail "ContextMenu has no boundsHeight override for hanging below the card"
-grep -qF 'root.boundsHeight - 2 * Globals.menuMargin' "$CTX" \
-    || fail "ContextMenu caps its height at the card instead of boundsHeight"
-grep -qF 'root.boundsHeight - root.menuHeight - Globals.menuMargin' "$CTX" \
-    || fail "ContextMenu menuY ignores boundsHeight; a hanging menu overshoots"
-grep -qF 'root.boundsHeight - root.submenuHeight - Globals.menuMargin' "$CTX" \
-    || fail "ContextMenu submenuY ignores boundsHeight; a hanging submenu overshoots"
-grep -q 'readonly property Item inputBox: idMenuInputBox' "$CTX" \
-    || fail "ContextMenu does not expose its menu bounding box for the input mask"
-grep -q 'readonly property Item menuInputBox: idAppsContextMenu.inputBox' "$VIEW" \
-    || fail "DashboardAppsView does not forward the menu input box to the dashboard"
-if ! grep -A2 'inputOverlay:' "$ROOT/windows/DashboardCenter.qml" | grep -q 'idDashboardAppsView.menuInputBox'; then
+# --- 4e. the hanging menu reaches the input mask; its geometry and keys are
+#     covered by tests/context-menu.qml below ---
+if ! grep -A2 'inputOverlay:' "$ROOT/windows/DashboardCenter.qml" | grep -q 'idDashboardAppsView.menu.inputBox'; then
     fail "the hanging Apps menu is not in the dashboard input mask"
 fi
 grep -A1 'item: root.inputOverlay' "$ROOT/components/PanelShell.qml" | grep -q 'intersection: Intersection.Combine' \
     || fail "PanelShell does not join inputOverlay to its mask"
-grep -q 'width: !root.opened ? 0' "$CTX" \
-    || fail "a closed menu still claims input past the card"
-grep -q 'height: !root.opened ? 0' "$CTX" \
-    || fail "a closed menu still claims input past the card"
-for line in 'hasSubmenu: idSubmenu.visible' 'Math.min(idMenu.x, idSubmenu.x)' \
-    'Math.min(idMenu.y, idSubmenu.y)' \
-    'Math.max(idMenu.x + idMenu.width, idSubmenu.x + idSubmenu.width)' \
-    'Math.max(idMenu.y + idMenu.height, idSubmenu.y + idSubmenu.height)'; do
-    grep -qF "$line" "$CTX" \
-        || fail "the menu input box lost '$line'; a hanging submenu is visible but dead to clicks"
-done
-grep -qF 'root.windowRoom - (root.mapToItem(null, 0, 0).y - root.slideOffset)' "$VIEW" \
-    || fail "the Apps menu bounds do not reach the settled window bottom"
-grep -q 'id: idOverhangScrim' "$CTX" \
-    || fail "clicks beside a hanging submenu are swallowed instead of closing the menu"
-SCRIM=$(sed -n '/id: idOverhangScrim/,/^    }/p' "$CTX")
-for line in 'x: idMenuInputBox.x' 'y: idMenuInputBox.y' 'width: idMenuInputBox.width' \
-    'height: idMenuInputBox.height' 'visible: root.opened' 'onPressed: root.closeMenu()'; do
-    grep -qF "$line" <<<"$SCRIM" \
-        || fail "idOverhangScrim lost '$line'; clicks beside a hanging submenu no longer close the menu"
-done
-grep -q 'windowRoom: root.windowHeight$' "$ROOT/windows/DashboardCenter.qml" \
-    || fail "the Apps menu room is not the dashboard window height"
-if grep 'windowRoom:' "$ROOT/windows/DashboardCenter.qml" | grep -q 'panelEdgeMargin'; then
-    fail "the Apps menu room subtracts panelEdgeMargin; the menu stops short of the window bottom"
-fi
-grep -q 'readonly property real slideOffset: idPanel.y' "$ROOT/components/PanelShell.qml" \
-    || fail "PanelShell does not expose the slide offset"
-grep -q 'slideOffset: root.slideOffset' "$ROOT/windows/DashboardCenter.qml" \
-    || fail "DashboardCenter does not pass the slide offset to the Apps view"
-grep -q 'property real slideOffset' "$VIEW" \
-    || fail "DashboardAppsView has no slideOffset input"
 
 # --- 4f. launcher menu seam ---
 grep -q 'import "AppLogic.js" as AppLogic' "$ROOT/services/HyprlandFocus.qml" \
@@ -131,61 +86,20 @@ grep -q '^\.pragma library' "$SMOOTHLOGIC" \
 grep -q 'import "SmoothWheelLogic.js" as SmoothWheelLogic' "$SMOOTH" \
     || fail "SmoothWheel does not import SmoothWheelLogic.js"
 
-# --- 4m. two lists share one delegate and route through the active list ---
-DELEGATE_COMPONENTS="$(grep -c 'id: idAppRowDelegate' "$VIEW")"
-[ "$DELEGATE_COMPONENTS" -eq 1 ] \
-    || fail "the Apps view does not declare exactly one shared delegate Component (found $DELEGATE_COMPONENTS)"
-DELEGATE_USES="$(grep -c '^[[:space:]]*delegate: idAppRowDelegate$' "$VIEW")"
-[ "$DELEGATE_USES" -eq 2 ] \
-    || fail "both Apps lists do not share the one delegate Component (found $DELEGATE_USES)"
-if grep -qnE '\bidAppsList\b' "$VIEW"; then
-    fail "a list-specific idAppsList reference survives; route through root.activeList"
-fi
-
 # --- 4o. offscreen behavioral checks (skip without Qt 6) ---
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}"
-MODE_TEST="$ROOT/tests/app-launcher-mode.qml"
-WHEEL_TEST="$ROOT/tests/app-launcher-wheel.qml"
-KEYS_TEST="$ROOT/tests/app-launcher-menu-keys.qml"
+run_qml_test() {
+    local out
+    out="$(env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \
+        "$QMLTESTRUNNER" -import "$ROOT/tests/fixtures/search-picker" -input "$ROOT/tests/$1.qml" 2>&1)" \
+        || { echo "$out" >&2; fail "the offscreen test tests/$1.qml failed"; }
+}
 if [ ! -x "$QMLTESTRUNNER" ]; then
     echo "app-launcher: qmltestrunner not found, skipping the offscreen tests" >&2
 else
-    if [ ! -f "$MODE_TEST" ]; then
-        fail "the offscreen mode test is missing"
-    fi
-    MODE_OUT="$(mktemp)"
-    if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \
-        "$QMLTESTRUNNER" -input "$MODE_TEST" >"$MODE_OUT" 2>&1; then
-        rm -f "$MODE_OUT"
-    else
-        cat "$MODE_OUT" >&2
-        rm -f "$MODE_OUT"
-        fail "the offscreen mode handler test failed"
-    fi
-    if [ ! -f "$WHEEL_TEST" ]; then
-        fail "the offscreen wheel test is missing"
-    fi
-    WHEEL_OUT="$(mktemp)"
-    if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \
-        "$QMLTESTRUNNER" -input "$WHEEL_TEST" >"$WHEEL_OUT" 2>&1; then
-        rm -f "$WHEEL_OUT"
-    else
-        cat "$WHEEL_OUT" >&2
-        rm -f "$WHEEL_OUT"
-        fail "the offscreen wheel handler test failed"
-    fi
-    if [ ! -f "$KEYS_TEST" ]; then
-        fail "the offscreen menu-keys test is missing"
-    fi
-    KEYS_OUT="$(mktemp)"
-    if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \
-        "$QMLTESTRUNNER" -input "$KEYS_TEST" >"$KEYS_OUT" 2>&1; then
-        rm -f "$KEYS_OUT"
-    else
-        cat "$KEYS_OUT" >&2
-        rm -f "$KEYS_OUT"
-        fail "the offscreen menu-keys handler test failed"
-    fi
+    for name in app-launcher-wheel app-launcher-menu-keys context-menu workspace-window; do
+        run_qml_test "$name"
+    done
 fi
 
 # --- 5. ranking, sections, markup, and state run under node ---

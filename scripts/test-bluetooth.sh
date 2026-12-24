@@ -16,8 +16,8 @@ LOGIC="$ROOT/services/BluetoothLogic.js"
 # --- 1. structure ---
 grep -q '^singleton BluetoothService 1.0 BluetoothService.qml' "$ROOT/services/qmldir" \
     || fail "BluetoothService is not registered in services/qmldir"
-grep -q 'BluetoothService.panelState' "$ROOT/services/Panels.qml" \
-    || fail "Panels does not hold BluetoothService.panelState"
+grep -qw 'BluetoothService' "$ROOT/services/Panels.qml" \
+    || fail "Panels does not list BluetoothService"
 grep -q 'key: "bluetooth"' "$ROOT/services/BarVisibilityService.qml" \
     || fail "the bluetooth module is missing from BarVisibilityService.modules"
 grep -q 'key: "bluetooth"' "$ROOT/windows/BluetoothSettingsView.qml" \
