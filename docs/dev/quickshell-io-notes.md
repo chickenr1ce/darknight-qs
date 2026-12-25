@@ -81,6 +81,15 @@ change, and file load).
   the save on `idSomeState.loading || !idSomeState.loaded`. Found live: a
   set-then-reload reverted to all-visible.
 
+## cava gain
+
+- With `autosens = 1`, cava 1.0.0 scales the bars to fit and then still
+  multiplies them by `sensitivity / 100`; its example config calls the value
+  only a starting point, which is not what happens. At 2400 about 90% of
+  samples clip. `CavaLogic.engineSensitivity` therefore sends 100 in auto mode.
+- With autosens off, 1200 fills the bars at typical listening volume; lower it
+  if peaks clip.
+
 ## Probe recipe
 
 To settle a binding or ordering theory without touching the live shell,

@@ -76,6 +76,9 @@ check('cava/negative', cl.restartDelayMs(-1, BASE, MAX), 1500);
 check('cava/nan', cl.restartDelayMs(NaN, BASE, MAX), 1500);
 check('cava/non-integer-floor', cl.restartDelayMs(3.9, BASE, MAX), 12000);
 check('cava/huge', cl.restartDelayMs(1000, BASE, MAX), 30000);
+
+check('cava/auto-ignores-manual-gain', cl.engineSensitivity(true, 2400), 100);
+check('cava/manual-gain', cl.engineSensitivity(false, 2400), 2400);
 NODEEOF
 
 echo "cava: all ok"
