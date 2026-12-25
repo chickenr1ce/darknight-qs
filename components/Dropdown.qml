@@ -15,9 +15,9 @@ Item {
     signal selected(int index)
 
     readonly property string currentText: root.options[root.currentIndex] ?? ""
-    readonly property int triggerHeight: 28
+    readonly property int triggerHeight: Globals.px(28)
 
-    implicitWidth: 120
+    implicitWidth: Globals.px(120)
     implicitHeight: root.triggerHeight + (root.open ? idDropdownList.implicitHeight + 4 : 0)
     activeFocusOnTab: true
 
@@ -133,7 +133,7 @@ Item {
                         leftMargin: Globals.pillHPadding
                     }
 
-                    width: 12
+                    width: Globals.px(12)
                     text: root.currentIndex === idOption.index ? Icons.check : ""
                     color: Colors.accent
                 }

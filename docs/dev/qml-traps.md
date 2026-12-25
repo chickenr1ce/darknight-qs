@@ -47,6 +47,11 @@ works. Read the section for what you are touching.
   live via `grim` plus per-column pixel midpoints, 2026-09-16). Correct with an
   explicit optical nudge (`centerOpticalNudge`); `Shape` paths use float
   coordinates and need none.
+- **A scrollbar gutter that toggles with overflow loops on a rescale**: the
+  gutter changes the body width, which changes the content height that decides
+  the gutter. Reserve it always, as both Settings scroll areas do.
+- **The interface scale is a list, not a slider**: a slider would resize under
+  the pointer that drags it.
 - **A panel clips anything outside its layout**: every Settings picker starts
   collapsed and reveals an in-flow search field plus a capped result list.
 - **The Performance readouts stay in the left gutter**: over a plot, a spike

@@ -123,8 +123,8 @@ Rectangle {
             IconButton {
                 id: idCloseButton
 
-                Layout.preferredWidth: 18
-                Layout.preferredHeight: 18
+                Layout.preferredWidth: Globals.px(18)
+                Layout.preferredHeight: Globals.px(18)
 
                 // Hover comes from probeOver, not containsMouse: the topmost probe captures all hover above this button.
                 probeHovered: root.probeOver(idCloseButton)

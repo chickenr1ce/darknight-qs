@@ -74,7 +74,8 @@ function parseAudioSettings(jsonText) {
 }
 
 function parseFontSettings(jsonText) {
-    return pickTyped(Json.object(jsonText), "string", ["uiFamily", "monoFamily", "iconFamily"]);
+    const parsed = Json.object(jsonText);
+    return parsed && Object.assign(pickTyped(parsed, "string", ["uiFamily", "monoFamily", "iconFamily"]), pickTyped(parsed, "number", ["uiScale"]));
 }
 
 function parseBarMargins(jsonText) {

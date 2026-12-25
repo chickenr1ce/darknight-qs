@@ -602,6 +602,8 @@ check('font/all', font('{"uiFamily": "Geist", "monoFamily": "Iosevka", "iconFami
       { uiFamily: 'Geist', monoFamily: 'Iosevka', iconFamily: 'Symbols' });
 check('font/drops-non-string-and-unknown', font('{"uiFamily": 3, "monoFamily": "Iosevka", "other": "x"}'),
       { monoFamily: 'Iosevka' });
+check('font/scale', font('{"uiFamily": "Geist", "uiScale": 1.25}'), { uiFamily: 'Geist', uiScale: 1.25 });
+check('font/drops-non-number-scale', font('{"uiScale": "1.25"}'), {});
 check('font/empty', font('{}'), {});
 check('font/array', font('["Geist"]'), null);
 check('font/malformed', font('{nope'), null);

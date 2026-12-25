@@ -78,7 +78,7 @@ PanelShell {
 
     UiText {
         Layout.fillWidth: true
-        Layout.preferredHeight: 60
+        Layout.preferredHeight: Globals.px(60)
 
         visible: NotificationServer.notifications.count === 0
         horizontalAlignment: Text.AlignHCenter

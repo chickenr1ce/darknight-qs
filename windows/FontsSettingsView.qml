@@ -12,6 +12,47 @@ SettingsSection {
     key: "fonts"
     title: qsTr("Fonts")
 
+    SettingsLabel {
+        id: idScaleSearch
+
+        section: root
+        text: qsTr("Interface scale")
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+
+        visible: idScaleSearch.shown
+        spacing: Globals.rowSpacing
+
+        UiText {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            Layout.preferredHeight: idScaleDropdown.triggerHeight
+
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            text: idScaleSearch.text
+        }
+
+        Dropdown {
+            id: idScaleDropdown
+
+            options: FontService.scales.map(scale => qsTr("%1%").arg(Math.round(scale * 100)))
+            currentIndex: FontService.scales.indexOf(Globals.uiScale)
+            accessibleName: idScaleSearch.text
+            onSelected: index => FontService.setScale(FontService.scales[index])
+        }
+    }
+
+    HintText {
+        Layout.fillWidth: true
+
+        visible: idScaleSearch.shown
+        wrapMode: Text.WordWrap
+        text: qsTr("Resizes text and controls in panels, menus, notifications, and the lock screen. The bar keeps its size.")
+    }
+
     Repeater {
         model: FontService.roles
 

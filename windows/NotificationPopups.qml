@@ -32,7 +32,7 @@ PanelWindow {
     // Never bind window height to contentHeight: it tracks animated positions and collapses the viewport mid-transition.
     // The mask keeps click-through everywhere except the real toast area.
     implicitWidth: Globals.toastWidth
-    implicitHeight: 720
+    implicitHeight: Globals.px(720)
 
     mask: Region {
         x: 0

@@ -227,6 +227,10 @@ A bar-triggered panel's service extends `services/PanelService.qml`
 - Bar identity defaults to Iosevka (`Globals.fontFamily`, user-selectable in
   Settings → Fonts); reading surfaces use the named Geist scale
   (`Globals.ui*Size`). Text sizes on reading surfaces never hardcode pixels.
+- **Panel sizes follow `Globals.uiScale`**: declare a size that holds panel text
+  as `root.px(<n>)` in `Globals.qml`, and wrap a component's own number in
+  `Globals.px(<n>)`. Bar tokens (`barHeight`, `fontPixelSize`, `barSpacing`) stay
+  unscaled, so never use a scaled token in the bar.
 - Glyphs come from `config/Icons.qml` through `components/Icon.qml`; never write a nerd-font glyph literal in a module. The registry is the single source of truth for icon codepoints, so no glyph depends on fontconfig fallback picking a foreign family.
 
 ### Distro logo

@@ -19,12 +19,12 @@ Item {
     readonly property real ratio: root.to <= root.from ? 0
         : Math.max(0, Math.min(1, (root.value - root.from) / (root.to - root.from)))
     readonly property real trackLength: Math.max(0, root.width - 2 * root.handleRadius)
-    readonly property int trackHeight: 4
-    readonly property int handleSize: 12
-    readonly property int handleRadius: 6
+    readonly property int trackHeight: Globals.px(4)
+    readonly property int handleSize: 2 * root.handleRadius
+    readonly property int handleRadius: Globals.px(6)
 
-    implicitWidth: 120
-    implicitHeight: 18
+    implicitWidth: Globals.px(120)
+    implicitHeight: Globals.px(18)
     opacity: root.disabled || root.dimmed ? 0.45 : 1
     activeFocusOnTab: !root.disabled
 

@@ -110,7 +110,7 @@ Item {
 
                 font {
                     family: Globals.iconFontFamily
-                    pixelSize: root.px(Globals.fontPixelSize)
+                    pixelSize: root.px(Globals.px(Globals.fontPixelSize))
                     weight: Font.DemiBold
                 }
             }

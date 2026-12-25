@@ -66,7 +66,7 @@ ShellRoot {
 
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    x: parent.width / 2 - idActiveWindow.width / 2 - Globals.spacing - width
+                    x: parent.width / 2 - idActiveWindow.width / 2 - Globals.barSpacing - width
 
                     width: 2
                     height: parent.height - 2 * Globals.hairlineVerticalInset
@@ -77,7 +77,7 @@ ShellRoot {
 
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    x: parent.width / 2 + idActiveWindow.width / 2 + Globals.spacing
+                    x: parent.width / 2 + idActiveWindow.width / 2 + Globals.barSpacing
 
                     width: 2
                     height: parent.height - 2 * Globals.hairlineVerticalInset
@@ -93,9 +93,9 @@ ShellRoot {
                 readonly property var slots: [idClockSlot, idWorkspacesSlot, idTraySlot, idCavaSlot, idMediaSlot, idAudioSlot, idBatterySlot, idBrightnessSlot, idWifiSlot, idBluetoothSlot, idNotificationsSlot, idPowerSlot]
                 readonly property var widths: idBarModules.measure(slot => slot.implicitWidth)
                 readonly property var visibleMap: idBarModules.measure(slot => slot.shown)
-                readonly property var dragGeometry: ({ widths: idBarModules.widths, visible: idBarModules.visibleMap, spacing: Globals.spacing, width: idBarModules.width })
+                readonly property var dragGeometry: ({ widths: idBarModules.widths, visible: idBarModules.visibleMap, spacing: Globals.barSpacing, width: idBarModules.width })
                 readonly property Item armedSlot: idBarModules.slots.find(slot => slot.armed) ?? null
-                readonly property var layout: BarLayoutLogic.positions(BarLayoutService.previewOrder, idBarModules.widths, idBarModules.visibleMap, Globals.spacing, idBarModules.width)
+                readonly property var layout: BarLayoutLogic.positions(BarLayoutService.previewOrder, idBarModules.widths, idBarModules.visibleMap, Globals.barSpacing, idBarModules.width)
 
                 anchors {
                     fill: parent
@@ -283,7 +283,7 @@ ShellRoot {
 
                 triggerScreen: idPanelWindow.modelData
                 // Leaves room for a hairline (spacing + 2 px) on each side.
-                centerRoom: Math.max(0, Math.min(idSlab.width / 2 - idSlab.leftClusterEdge, idSlab.rightClusterEdge - idSlab.width / 2) - Globals.spacing - 2)
+                centerRoom: Math.max(0, Math.min(idSlab.width / 2 - idSlab.leftClusterEdge, idSlab.rightClusterEdge - idSlab.width / 2) - Globals.barSpacing - 2)
 
                 anchors {
                     horizontalCenter: parent.horizontalCenter

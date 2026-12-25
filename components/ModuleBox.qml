@@ -74,7 +74,7 @@ Rectangle {
     RowLayout {
         id: idModuleBoxLayout
 
-        spacing: Globals.spacing
+        spacing: Globals.barSpacing
 
         anchors {
             fill: parent

@@ -16,12 +16,17 @@ PanelShell {
     panelVisible: DashboardService.dashboardVisible
     geometryName: "dashboard.panel"
     panelWidth: Globals.dashboardWidth
-    readonly property real appsMaxHeight: Math.max(Globals.dashboardMaxHeight,
-        Math.round(Globals.dashboardAppsMaxFraction
-            * (DashboardService.anchorScreen ? DashboardService.anchorScreen.height : 0)))
+    readonly property real screenHeight: DashboardService.anchorScreen ? DashboardService.anchorScreen.height : 0
+    // Below the bar; a large interface scale outgrows a small screen without it.
+    readonly property real screenRoom: root.screenHeight > 0
+        ? root.screenHeight - Globals.barHeight - Globals.barTopMargin - Globals.panelEdgeMargin
+        : Infinity
+    readonly property real tabMaxHeight: Math.min(root.screenRoom, Globals.dashboardMaxHeight)
+    readonly property real appsMaxHeight: Math.min(root.screenRoom,
+        Math.max(Globals.dashboardMaxHeight, Math.round(Globals.dashboardAppsMaxFraction * root.screenHeight)))
     panelMaxHeight: DashboardService.activeTab === "apps"
         ? root.appsMaxHeight
-        : Globals.dashboardMaxHeight
+        : root.tabMaxHeight
     windowHeight: root.appsMaxHeight
     attachedToBar: true
     instantReveal: DashboardService.keyboardOpened

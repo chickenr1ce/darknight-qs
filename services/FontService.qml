@@ -24,6 +24,8 @@ Singleton {
         { key: "icon", token: "iconFontFamily", saved: "iconFamily", label: qsTr("Icons"), hint: qsTr("Nerd Font glyphs for every icon in the shell.") }
     ]
 
+    readonly property var scales: [0.9, 1, 1.1, 1.25, 1.5]
+
     StateFile {
         id: idFontState
 
@@ -84,7 +86,18 @@ Singleton {
         if (!role || family === Globals[role.token] || !root.familiesFor(key).includes(family))
             return;
         Globals[role.token] = family;
-        idFontState.saveJson({ uiFamily: Globals.uiFontFamily, monoFamily: Globals.fontFamily, iconFamily: Globals.iconFontFamily });
+        root.save();
+    }
+
+    function setScale(scale: real): void {
+        if (scale === Globals.uiScale || !root.scales.includes(scale))
+            return;
+        Globals.uiScale = scale;
+        root.save();
+    }
+
+    function save(): void {
+        idFontState.saveJson({ uiFamily: Globals.uiFontFamily, monoFamily: Globals.fontFamily, iconFamily: Globals.iconFontFamily, uiScale: Globals.uiScale });
     }
 
     function applySettings(jsonText: string): void {
@@ -93,5 +106,7 @@ Singleton {
             if (root.familiesFor(role.key).includes(saved[role.saved]))
                 Globals[role.token] = saved[role.saved];
         }
+        if (root.scales.includes(saved.uiScale))
+            Globals.uiScale = saved.uiScale;
     }
 }

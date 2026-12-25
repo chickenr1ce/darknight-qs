@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.config
 import qs.services
 
 // Installs a font while the shipped FontService runs; prints one line per check
@@ -45,6 +46,15 @@ ShellRoot {
         root.check("listed after refresh", FontService.familiesFor("ui").includes(root.family), true);
         FontService.setFamily("ui", root.family);
         root.check("selectable", FontService.familyFor("ui"), root.family);
+        FontService.setScale(1.25);
+        root.check("scale resizes text", Globals.uiBodySize, 18);
+        root.check("scale leaves the bar", Globals.fontPixelSize, 16);
+        FontService.setScale(7);
+        root.check("unlisted scale refused", Globals.uiScale, 1.25);
+        FontService.applySettings('{"uiScale": 1.5}');
+        root.check("saved scale applied", Globals.uiScale, 1.5);
+        FontService.applySettings('{"uiScale": 0}');
+        root.check("bad saved scale ignored", Globals.uiScale, 1.5);
         console.log("font service done");
         Qt.quit();
     }

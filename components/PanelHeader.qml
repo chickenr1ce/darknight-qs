@@ -85,7 +85,7 @@ RowLayout {
     }
 
     Rectangle {
-        Layout.preferredWidth: Math.max(idHeaderBadgeLabel.implicitWidth + 12, 18)
+        Layout.preferredWidth: Math.max(idHeaderBadgeLabel.implicitWidth + Globals.px(12), Globals.px(18))
         Layout.preferredHeight: idHeaderBadgeLabel.implicitHeight + 4
 
         visible: root.showBadge && root.badgeCount > 0

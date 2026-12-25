@@ -134,7 +134,7 @@ Item {
         }
 
         Text {
-            Layout.preferredWidth: 14
+            Layout.preferredWidth: Globals.px(14)
 
             textFormat: Text.PlainText
             verticalAlignment: Text.AlignVCenter

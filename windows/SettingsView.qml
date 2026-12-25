@@ -119,7 +119,7 @@ ColumnLayout {
             Layout.fillHeight: true
 
             maxHeight: root.railMaxHeight
-            gutter: idSettingsRailScroll.flickable.interactive ? Globals.scrollbarWidth + Globals.scrollbarGutter : 0
+            gutter: Globals.scrollbarWidth + Globals.scrollbarGutter
 
             ColumnLayout {
                 width: idSettingsRailScroll.bodyWidth

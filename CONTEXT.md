@@ -31,6 +31,7 @@ An entry is one or two sentences (term, meaning, owning file) and changes only w
 * Audio card: the quick panel for output, input and per-app volumes, `windows/AudioCenter.qml` plus `services/AudioService.qml`. It writes only live PipeWire state and leaves persistence to WirePlumber (ADR 0020).
 * Reduced motion: the `Globals.reducedMotion` switch (`config/Globals.qml`) that makes panel animations instant.
 * Font picker: the Settings → Fonts section choosing the Interface, Bar and Icons font families (`windows/FontsSettingsView.qml`, `services/FontService.qml`).
+* Interface scale: one factor for the size of panels, menus, toasts and the lock screen, never the bar (`Globals.uiScale`, set by `services/FontService.qml`).
 * Keyboard layout: the one XKB layout picked in Settings → Keyboard for every keyboard, which overrides the Hyprland config without editing it (`services/KeyboardService.qml`, `services/KeyboardLogic.js`).
 * Bar margins: the bar's outer top and side margins, which panels and toasts follow (`services/BarMarginService.qml`).
 * Bar layout: the user-arranged order of bar modules in the left and right sections, edited by hold-and-drag (`services/BarLayoutService.qml`, `components/BarSlot.qml`, ADR 0021).

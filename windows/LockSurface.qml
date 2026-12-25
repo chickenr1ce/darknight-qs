@@ -201,7 +201,7 @@ Item {
 
             Icon {
                 text: Icons.lock
-                size: root.px(Globals.fontPixelSize)
+                size: root.px(Globals.px(Globals.fontPixelSize))
                 color: Colors.accent
             }
 
@@ -258,7 +258,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
 
                     text: root.volumeGlyph
-                    size: root.px(Globals.fontPixelSize)
+                    size: root.px(Globals.px(Globals.fontPixelSize))
                     color: Colors.accent
                 }
 
@@ -293,7 +293,7 @@ Item {
                 subtle: true
                 highlighted: root.powerOpen
                 icon: Icons.power
-                iconSize: root.px(Globals.fontPixelSize)
+                iconSize: root.px(Globals.px(Globals.fontPixelSize))
                 accessibleName: qsTr("Power")
                 onClicked: LockService.togglePowerCard()
             }
@@ -455,7 +455,7 @@ Item {
 
                 IconButton {
                     glyph: Icons.skipPrevious
-                    glyphSize: root.px(Globals.fontPixelSize)
+                    glyphSize: root.px(Globals.px(Globals.fontPixelSize))
                     restColor: Colors.textSubtle
                     hoverColor: Colors.accent
                     disabled: !MprisPlayers.canPrevious
@@ -465,7 +465,7 @@ Item {
 
                 IconButton {
                     glyph: root.playing ? Icons.pause : Icons.play
-                    glyphSize: root.px(Globals.fontPixelSize)
+                    glyphSize: root.px(Globals.px(Globals.fontPixelSize))
                     restColor: Colors.accent
                     hoverColor: Colors.accent
                     disabled: !MprisPlayers.canPlayPause
@@ -475,7 +475,7 @@ Item {
 
                 IconButton {
                     glyph: Icons.skipNext
-                    glyphSize: root.px(Globals.fontPixelSize)
+                    glyphSize: root.px(Globals.px(Globals.fontPixelSize))
                     restColor: Colors.textSubtle
                     hoverColor: Colors.accent
                     disabled: !MprisPlayers.canNext
@@ -573,7 +573,7 @@ Item {
 
                 Icon {
                     text: Icons.lock
-                    size: root.px(Globals.fontPixelSize)
+                    size: root.px(Globals.px(Globals.fontPixelSize))
                     color: root.failed ? Colors.danger : (idLockField.text !== "" ? Colors.accent : Colors.textSubtle)
                 }
 
