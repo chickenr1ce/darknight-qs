@@ -186,7 +186,7 @@ POWER_KEYS_FIXTURES="$ROOT/tests/fixtures/power-keys"
 test -f "$POWER_KEYS_TEST" \
     || fail "tests/power-keys.qml is missing"
 if [ ! -x "$QMLTESTRUNNER" ]; then
-    echo "power: qmltestrunner not found, skipping the offscreen power-key test" >&2
+    echo "SKIP: qmltestrunner not found, no offscreen power-key test" >&2
 else
     POWER_KEYS_OUT="$(mktemp)"
     if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \

@@ -29,12 +29,12 @@ fail() { echo "check-live-log FAIL: $*" >&2; exit 1; }
 
 if [[ -z "$LOG" ]]; then
     if ! "$ROOT/scripts/instance.sh" pid --config "$CONFIG" >/dev/null 2>&1; then
-        echo "check-live-log: SKIP, no running instance for $CONFIG; boot the test instance first"
+        echo "SKIP: no running instance for $CONFIG"
         exit 0
     fi
     LOG="$("$ROOT/scripts/instance.sh" log --config "$CONFIG" 2>/dev/null || true)"
     if [[ -z "$LOG" ]]; then
-        echo "check-live-log: SKIP, no live log for $CONFIG/shell.qml; boot the test instance first"
+        echo "SKIP: no live log for $CONFIG/shell.qml"
         exit 0
     fi
 fi

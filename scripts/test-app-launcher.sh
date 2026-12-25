@@ -50,10 +50,10 @@ grep -q 'AppLogic.menuAction(item, row)' "$SVC" \
 
 # --- 4e. the hanging menu reaches the input mask; its geometry and keys are
 #     covered by tests/context-menu.qml below ---
-if ! grep -A2 'inputOverlay:' "$ROOT/windows/DashboardCenter.qml" | grep -q 'idDashboardAppsView.menu.inputBox'; then
+if ! grep -q 'idDashboardAppsView.menu.inputBox' < <(grep -A2 'inputOverlay:' "$ROOT/windows/DashboardCenter.qml"); then
     fail "the hanging Apps menu is not in the dashboard input mask"
 fi
-grep -A1 'item: root.inputOverlay' "$ROOT/components/PanelShell.qml" | grep -q 'intersection: Intersection.Combine' \
+grep -q 'intersection: Intersection.Combine' < <(grep -A1 'item: root.inputOverlay' "$ROOT/components/PanelShell.qml") \
     || fail "PanelShell does not join inputOverlay to its mask"
 
 # --- 4f. launcher menu seam ---
@@ -95,7 +95,7 @@ run_qml_test() {
         || { echo "$out" >&2; fail "the offscreen test tests/$1.qml failed"; }
 }
 if [ ! -x "$QMLTESTRUNNER" ]; then
-    echo "app-launcher: qmltestrunner not found, skipping the offscreen tests" >&2
+    echo "SKIP: qmltestrunner not found, no offscreen tests" >&2
 else
     for name in app-launcher-wheel app-launcher-menu-keys context-menu workspace-window; do
         run_qml_test "$name"

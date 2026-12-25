@@ -271,7 +271,7 @@ echo "calendar-fetch: ignore all ok"
 grep -q -- "--calendar" "$WORK/argv-multi" && { echo "calendar-fetch: ignore-all still polled" >&2; exit 1; }
 echo "calendar-fetch: ignore all polls nothing ok"
 
-if grep -v -- "--nocache" "$WORK/argv-percal" | grep -q .; then
+if grep -q . < <(grep -v -- "--nocache" "$WORK/argv-percal"); then
     echo "calendar-fetch: gcalcli call without --nocache:" >&2
     grep -v -- "--nocache" "$WORK/argv-percal" >&2
     exit 1

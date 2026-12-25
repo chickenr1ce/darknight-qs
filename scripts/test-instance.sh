@@ -30,7 +30,7 @@ INST="$ROOT/scripts/instance.sh"
 
 # help exits 0 and prints the usage line.
 "$INST" help >/dev/null 2>&1 || fail "help did not exit 0"
-"$INST" help 2>&1 | grep -q 'Usage: scripts/instance.sh' || fail "help missing usage"
+out="$("$INST" help 2>&1)" && grep -q 'Usage: scripts/instance.sh' <<<"$out" || fail "help missing usage"
 
 # log and dir resolve the config's own dir.
 [[ "$("$INST" log --config "$CFG_A")" == "$BY_ID/aaa/log.log" ]] || fail "log picked the wrong dir"
@@ -38,8 +38,8 @@ INST="$ROOT/scripts/instance.sh"
 
 # list maps each by-id dir to its config.
 LIST="$("$INST" list)"
-echo "$LIST" | grep -q "$BY_ID/aaa.*$CFG_A" || fail "list missing config-a"
-echo "$LIST" | grep -q "$BY_ID/bbb.*$CFG_B" || fail "list missing config-b"
+grep -q "$BY_ID/aaa.*$CFG_A" <<<"$LIST" || fail "list missing config-a"
+grep -q "$BY_ID/bbb.*$CFG_B" <<<"$LIST" || fail "list missing config-b"
 
 # A second log for the same config wins on mtime.
 mkdir -p "$BY_ID/ccc"

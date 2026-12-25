@@ -103,6 +103,6 @@ The verdict came from `.scratch/dashboard-settings/prototype-junction.html`
   (`DashboardService.keyboardOpened`), since a launcher opened that often
   should not animate. It still slides closed: Enter and Ctrl+digit launch on
   the key press, and an instant close would unmap with the key held, handing
-  the keyboard back mid-press (CODING_STANDARDS §4). The 180ms close is a
+  the keyboard back mid-press (`docs/dev/input-traps.md`). The 180ms close is a
   buffer for that release, not a guarantee. Reduced motion swaps the slide
   for a fade, and the input mask drops to zero as the fade-out starts.

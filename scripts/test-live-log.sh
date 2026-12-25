@@ -30,7 +30,7 @@ CHECK="$ROOT/scripts/check-live-log.sh"
 
 # No running instance: the stale log is skipped, not failed on.
 if ! OUT="$("$CHECK" --config "$CFG" 2>&1)"; then fail "stale log failed instead of skipping: $OUT"; fi
-echo "$OUT" | grep -q 'SKIP' || fail "no SKIP for a stopped config: $OUT"
+grep -q 'SKIP' <<<"$OUT" || fail "no SKIP for a stopped config: $OUT"
 
 # An explicit log is scanned even without a running instance.
 if "$CHECK" --log "$STALE" >/dev/null 2>&1; then fail "error signature in an explicit log did not fail"; fi

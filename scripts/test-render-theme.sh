@@ -284,7 +284,7 @@ RENDER_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qs-theme-render-src-XXXXXX")"
 mkdir -p "$RENDER_TMP/scripts" "$RENDER_TMP/assets"
 cp "$RENDER" "$RENDER_TMP/scripts/render-theme.sh"
 cp "$ROOT/scripts/firefox_profile.py" "$RENDER_TMP/scripts/firefox_profile.py"
-cp -r "$ROOT/assets/templates" "$RENDER_TMP/assets/templates"
+cp -R "$ROOT/assets/templates" "$RENDER_TMP/assets/templates"
 
 # Isolation: a template with an unresolved token skips only its target, the
 # other targets still write, and the run exits non-zero with a line naming the

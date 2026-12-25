@@ -144,7 +144,7 @@ Taste questions converge only side by side: render variants as A/B captures
 before asking, never sequential single passes. Drive the loop without the
 pointer: open surfaces through `quickshell ipc --pid <pid> call`
 (devprobe `toggle` plus `geom` for numbers), capture with `grim -g` to
-`/tmp/opencode/`, and compare captures with pixel reads. Capture regions with
+`${TMPDIR:-/tmp}/`, and compare captures with pixel reads. Capture regions with
 `grim -g "x,y WxH"` instead of full-screen grabs. Launch persistent daemons with
 `setsid` so they outlive the invoking shell. Screenshots pasted into chat are not
 measurable: never call alignment from them. A visual verdict needs the capture
@@ -188,7 +188,7 @@ manual test and a game restart. Drive it hands-free:
   panel with `quickshell ipc --pid <pid> call dashboard apps` and
   `... call dashboard close`, and send input with
   `ydotool key <code>:1 <code>:0` and `ydotool mousemove -x N -y 0`.
-- Judge the result from `grim -s 0.25` captures saved to `/tmp/opencode/`,
+- Judge the result from `grim -s 0.25` captures saved to `${TMPDIR:-/tmp}/`,
   compared with `compare -metric RMSE`, taking a no-input pair first as the
   noise floor.
   Read a few crops by eye; the numbers alone are noisy.

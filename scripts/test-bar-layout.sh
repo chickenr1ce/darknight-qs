@@ -390,7 +390,7 @@ if grep -qE 'Mirrors|interval: 300' "$HANDLER_TEST"; then
     fail "tests/bar-slot-handlers.qml mirrors the handler or hard-codes the hold"
 fi
 if [ ! -x "$QMLTESTRUNNER" ]; then
-    echo "bar-layout: qmltestrunner not found, skipping the offscreen handler test" >&2
+    echo "SKIP: qmltestrunner not found, no offscreen handler test" >&2
 else
     HANDLER_OUT="$(mktemp)"
     if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \

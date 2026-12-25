@@ -129,7 +129,7 @@ NODEEOF
 
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}"
 if [ ! -x "$QMLTESTRUNNER" ]; then
-    echo "performance: qmltestrunner not found, skipping the offscreen view test" >&2
+    echo "SKIP: qmltestrunner not found, no offscreen view test" >&2
 else
     VIEW_OUT="$(mktemp)"
     if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \

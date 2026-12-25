@@ -126,7 +126,7 @@ NODEEOF
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}"
 WRAP_TEST="$ROOT/tests/coalesced-run.qml"
 if [ ! -x "$QMLTESTRUNNER" ]; then
-    echo "coalesced-run: qmltestrunner not found, skipping the wrapper test" >&2
+    echo "SKIP: qmltestrunner not found, no wrapper test" >&2
 elif [ ! -f "$WRAP_TEST" ] || [ ! -f "$ROOT/services/CoalescedRun.qml" ]; then
     fail "the offscreen wrapper test or its component is missing"
 else
@@ -153,7 +153,7 @@ fi
 
 # --- 4. QueuedProcess under a real quickshell (skip without qs) ---
 if ! command -v qs >/dev/null 2>&1; then
-    echo "coalesced-run: qs not found, skipping the QueuedProcess test" >&2
+    echo "SKIP: qs not found, no QueuedProcess test" >&2
 else
     QP_DIR="$(mktemp -d)"
     trap 'rm -rf "${QP_DIR:?}"' EXIT
@@ -172,7 +172,7 @@ fi
 # The zone clock must not run before the zones state loads, or boot issues two
 # runs (defaults, then the loaded zones).
 CSVC="$ROOT/services/CalendarService.qml"
-grep -A1 'function repollZoneTimes' "$CSVC" | grep -qF 'if (idZonesState.loaded)' \
+grep -qF 'if (idZonesState.loaded)' < <(grep -A1 'function repollZoneTimes' "$CSVC") \
     || fail "CalendarService requests a zone run before the zones state loads"
 # The weather boot fetch is load-driven: the location file's first load defers
 # bootPoll, which polls only when applyLocation did not already.
@@ -180,7 +180,7 @@ grep -qF 'Qt.callLater(root.bootPoll)' "$ROOT/services/WeatherService.qml" \
     || fail "WeatherService does not defer the boot poll from the location load"
 
 # --- 6. the Spotify transfer drops while busy instead of queuing a second pick ---
-grep -B1 'id: idTransferProcess' "$ROOT/services/SpotifyService.qml" | grep -q ' Process {' \
+grep -q ' Process {' < <(grep -B1 'id: idTransferProcess' "$ROOT/services/SpotifyService.qml") \
     || fail "the Spotify transfer must drop while busy, not queue"
 
 echo "coalesced-run: all ok"

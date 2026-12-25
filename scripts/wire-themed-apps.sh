@@ -203,8 +203,7 @@ lua_strip_comments() {
 hyprland_wired() {
     local f
     while IFS= read -r f; do
-        if lua_strip_comments <"$f" 2>/dev/null \
-            | tr -d '\r' | grep -qE "$REQUIRE_THEME"; then
+        if grep -qE "$REQUIRE_THEME" < <(lua_strip_comments <"$f" 2>/dev/null | tr -d '\r'); then
             return 0
         fi
     done < <(find -L "$C/hypr" -name '*.lua' ! -name theme.lua -type f 2>/dev/null)
@@ -251,16 +250,15 @@ wire_kitty() {
         skip kitty "no kitty.conf"
         return 0
     fi
-    if sed 's/\r$//' -- "$conf" \
-        | grep -qE '^[[:space:]]*include[[:space:]]+theme\.conf[[:space:]]*$'; then
+    if grep -qE '^[[:space:]]*include[[:space:]]+theme\.conf[[:space:]]*$' < <(sed 's/\r$//' -- "$conf"); then
         ok kitty
         return 0
     fi
     local has_begin=0 has_end=0
-    if sed 's/\r$//' -- "$conf" | grep -qxE '[[:space:]]*# BEGIN_KITTY_THEME[[:space:]]*'; then
+    if grep -qxE '[[:space:]]*# BEGIN_KITTY_THEME[[:space:]]*' < <(sed 's/\r$//' -- "$conf"); then
         has_begin=1
     fi
-    if sed 's/\r$//' -- "$conf" | grep -qxE '[[:space:]]*# END_KITTY_THEME[[:space:]]*'; then
+    if grep -qxE '[[:space:]]*# END_KITTY_THEME[[:space:]]*' < <(sed 's/\r$//' -- "$conf"); then
         has_end=1
     fi
     if [ "$has_begin" -ne "$has_end" ]; then
@@ -328,8 +326,8 @@ wire_hyprlock() {
         src=$C/hypr/hyprlock/colors.conf
     fi
     local hint='widget colors must reference $theme_* by hand (see docs/user/theme-desktop-setup.md)'
-    if sed 's/\r$//' -- "$conf" \
-        | grep -qE '^[[:space:]]*source[[:space:]]*=.*hyprlock/colors\.conf[[:space:]]*$'; then
+    if grep -qE '^[[:space:]]*source[[:space:]]*=.*hyprlock/colors\.conf[[:space:]]*$' \
+        < <(sed 's/\r$//' -- "$conf"); then
         ok hyprlock
         note hyprlock "$hint"
         return 0

@@ -32,7 +32,7 @@ The agent is a native Quickshell window, not an external agent.
   `WlrKeyboardFocus.Exclusive`, visible only while `PolkitService.isActive`, and
   instantiated once in `shell.qml`.
 - The dialog is the B2 "Context Runner" direction
-  (`docs/plans/archive/08-polkit-agent-designs.html`): a 520px three-tier slab —
+  (design plan 08, in git history): a 520px three-tier slab —
   a mono meta line, an input row with an inline Unlock pill, and an accelerator
   footer — separated by 1px hairlines.
 - PAM's `supplementaryMessage` can be an error *or* an informational message (a

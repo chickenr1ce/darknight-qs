@@ -47,7 +47,7 @@ module.
   animates the move (disabled on the dragged slot, which tracks the pointer).
   This is why it is not a `Repeater` or a `RowLayout`: a
   model reorder recreates delegates, a move across two Repeaters always does,
-  and positioners bypass `Behavior` (CODING_STANDARDS §4). It also means
+  and positioners bypass `Behavior` (`docs/dev/qml-traps.md`). It also means
   `PanelTrigger` registration, Cava, Tray, and Media state survive a reorder.
   The slab's `leftClusterEdge` / `rightClusterEdge` hairlines read `leftEnd` /
   `rightStart` from the positioner instead of the spacer.

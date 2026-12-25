@@ -26,6 +26,12 @@ check
 [[ $rc == 0 && "$out" == *"check: all gates ok"* ]] || fail "passing gates: rc $rc"
 [[ "$(grep -c '^ok ' <<<"$out")" == "$(wc -l <<<"$gates")" ]] || fail "not every gate is reported"
 
+stub scripts/lint-shell.sh 'echo "SKIP: no shellcheck"'
+check
+[[ $rc == 0 && "$out" != *"all gates ok"* ]] || fail "a skipped gate passes as ok: rc $rc"
+grep -q '^skip shell lint$' <<<"$out" && grep -q '^     no shellcheck$' <<<"$out" || fail "a skip is not reported with its reason"
+stub scripts/lint-shell.sh 'exit 0'
+
 check 0
 [[ $rc == 0 ]] || fail "QS_CHECK_JOBS=0: rc $rc"
 

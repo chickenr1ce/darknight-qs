@@ -14,7 +14,7 @@ change, and file load).
   `onChanged` handler runs before child bindings refresh, so a start
   issued there uses the previous arguments — observed as a poll argv
   missing the just-added zone. Defer with `Qt.callLater`; see the
-  bindings rule in `docs/dev/CODING_STANDARDS.md`.
+  bindings rule in `docs/dev/qml-traps.md`.
 - A service whose process is polled or re-requested declares a
   `services/QueuedProcess.qml`: a `Process` with the run, both collectors and the
   retry timer built in. `prepare(arg)` returns the command, `request(arg)` asks for
@@ -87,7 +87,7 @@ To settle a binding or ordering theory without touching the live shell,
 run a config that creates no surfaces and claims no bus names:
 
 ```
-quickshell -p <probe-dir> > /tmp/opencode/probe.log 2>&1 &
+quickshell -p <probe-dir> > "${TMPDIR:-/tmp}/probe.log" 2>&1 &
 ```
 
 with a `shell.qml` holding only the `Timer`, `Process`,

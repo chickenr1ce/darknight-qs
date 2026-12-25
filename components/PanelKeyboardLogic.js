@@ -4,7 +4,7 @@
 // the keyboard latch takes, and when an Escape closes the panel. PanelShell owns
 // the window, the Shortcut, and the two properties; every decision below is a
 // pure function of what it passes in, so scripts/test-panels.sh runs this
-// file under node. The bug history is docs/dev/CODING_STANDARDS.md ("Hand the
+// file under node. The bug history is docs/dev/input-traps.md ("Hand the
 // keyboard back once, with no key held, after the surface unmaps").
 
 // Hyprland won't hand an on-demand layer the keyboard on map while a pointer

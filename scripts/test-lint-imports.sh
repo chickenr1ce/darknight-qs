@@ -16,7 +16,7 @@ fail() { echo "lint-imports FAIL: $*" >&2; exit 1; }
 
 # Same skip as lint.sh: without the modules there is no type lint to test.
 if [ ! -d /usr/lib/qt6/qml/Quickshell ]; then
-    echo "lint-imports: Quickshell QML modules not found, skipping"
+    echo "SKIP: Quickshell QML modules not found, no import lint test"
     exit 0
 fi
 

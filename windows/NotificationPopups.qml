@@ -41,7 +41,7 @@ PanelWindow {
         height: idToastView.contentHeight
     }
 
-    // ListView displaced animates reflow; Column repositioning bypasses Behavior (conventions §4).
+    // ListView displaced animates reflow; Column repositioning bypasses Behavior (docs/dev/qml-traps.md).
     ListView {
         id: idToastView
 

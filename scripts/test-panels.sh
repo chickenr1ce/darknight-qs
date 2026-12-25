@@ -39,17 +39,17 @@ if grep -q 'PowerService\.cancel' "$PANELS"; then
     fail "Panels still cancels PowerService; power resets from its own panel visibility"
 fi
 # The registry is the only writer of a panel's PanelState visibility.
-if grep -rn --include='*.qml' -E 'panelState\.visible[[:space:]]*=' "$ROOT/modules" "$ROOT/windows" "$ROOT/services" | grep -vE 'services/(Panels|PanelService).qml' | grep -q .; then
+if grep -q . < <(grep -rn --include='*.qml' -E 'panelState\.visible[[:space:]]*=' "$ROOT/modules" "$ROOT/windows" "$ROOT/services" | grep -vE 'services/(Panels|PanelService).qml'); then
     fail "a module, window, or sibling service writes a panel's PanelState visibility directly"
 fi
 # The per-service debounce alias and the uncalled plain toggles stay dead.
 for dead in calendarLastOutsideCloseAt centerLastOutsideCloseAt cavaLastOutsideCloseAt powerLastOutsideCloseAt dashboardLastOutsideCloseAt; do
-    if grep -rn --include='*.qml' "$dead" "$ROOT/services" | grep -q .; then
+    if grep -q . < <(grep -rn --include='*.qml' "$dead" "$ROOT/services"); then
         fail "$dead is back; PanelState owns the debounce stamp"
     fi
 done
 for dead in 'function toggleCalendar(' 'function toggleCenter(' 'function toggleCava(' 'function togglePower(' 'function toggleDashboard('; do
-    if grep -rn --include='*.qml' "$dead" "$ROOT/services" | grep -q .; then
+    if grep -q . < <(grep -rn --include='*.qml' "$dead" "$ROOT/services"); then
         fail "dead wrapper ${dead} is back"
     fi
 done
@@ -79,7 +79,7 @@ grep -q 'PanelGrab.closing' "$ROOT/services/HyprlandFocus.qml" \
     || fail "HyprlandFocus does not wait for a closing panel before focusing"
 grep -q 'readonly property bool closing' "$ROOT/services/PanelGrab.qml" \
     || fail "PanelGrab does not expose the closing state"
-if grep -rn --include='*.qml' 'lastIpcObject' "$ROOT/modules/Tray.qml" "$ROOT/services/NotificationServer.qml" "$ROOT/windows/DashboardPlayerBlock.qml" | grep -q .; then
+if grep -q . < <(grep -rn --include='*.qml' 'lastIpcObject' "$ROOT/modules/Tray.qml" "$ROOT/services/NotificationServer.qml" "$ROOT/windows/DashboardPlayerBlock.qml"); then
     fail "matcher logic leaked back into a call site"
 fi
 # A panel's settle delay is a Globals token, not a per-call literal.
@@ -435,7 +435,7 @@ grep -qF 'opacity: idPanel.slides ? 1 : idPanel.reveal' "$PSHELL" \
 grep -qF 'DashboardService.keyboardOpened' "$ROOT/windows/DashboardCenter.qml" \
     || fail "the dashboard no longer skips its opening slide on keyboard opens"
 grep -qF 'root.instantReveal && !root.panelVisible' "$PSHELL" \
-    || fail "keyboard-opened dashboards must still slide closed (CODING_STANDARDS §4)"
+    || fail "keyboard-opened dashboards must still slide closed (docs/dev/input-traps.md)"
 grep -qF 'root.panelVisible ? Globals.dashboardCloseMs : Globals.dashboardOpenMs' "$PSHELL" \
     || fail "the dashboard slide timing is missing or no longer inverted"
 grep -qF "idPanel.height * (idPanel.slides ? idPanel.reveal : (root.attachedToBar && !root.panelVisible ? 0 : 1))" "$PSHELL" \
@@ -444,7 +444,7 @@ grep -q 'property int dashboardOpenMs: 200' "$ROOT/config/Globals.qml" \
     || fail "Globals dashboardOpenMs is missing or no longer 200 (ADR 0005)"
 grep -q 'property int dashboardCloseMs: 180' "$ROOT/config/Globals.qml" \
     || fail "Globals dashboardCloseMs is missing or no longer 180 (ADR 0005)"
-grep -A1 'item: root.inputOverlay' "$PSHELL" | grep -q 'intersection: Intersection.Combine' \
+grep -q 'intersection: Intersection.Combine' < <(grep -A1 'item: root.inputOverlay' "$PSHELL") \
     || fail "PanelShell does not join inputOverlay to its mask"
 grep -q 'WlrLayershell.namespace: "quickshell-dashboard"' "$DCENTER" \
     || fail "the dashboard lost its own layer namespace; the Hyprland no_anim rule stops matching"

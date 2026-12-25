@@ -56,8 +56,6 @@ conventions, spec, retro output), move every unfinished step (a
 `ready-for-human` ticket, a pending live check) into `docs/dev/roadmap.md`, then
 delete the folder in the same merge/squash commit. Git history is the archive,
 because the folder was committed before it was deleted.
-Session handoffs (`~/.config/opencode/handoff-*.md`) die the same way: delete
-once the feature merges and its cutover verifies.
 
 ## When a skill says "publish to the issue tracker"
 

@@ -105,7 +105,7 @@ REPO_BUNDLE="$ROOT/assets/themes"
 test -d "$REPO_BUNDLE/darknight" \
     || fail "the repository ships no assets/themes/darknight"
 scan=$(sh "$ROOT/scripts/theme-catalog-scan.sh" "$REPO_BUNDLE" 262144)
-printf '%s\n' "$scan" | grep -q '^darknight|' \
+grep -q '^darknight|' <<<"$scan" \
     || fail "the shipped darknight theme did not pass the catalog scan"
 bgs=$(sh "$ROOT/scripts/theme-backgrounds-scan.sh" "$REPO_BUNDLE/darknight/backgrounds" 33554432)
 test -n "$bgs" \

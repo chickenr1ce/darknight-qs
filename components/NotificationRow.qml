@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-// Aliased: the bare name resolves to the C++ type, shadowing the singleton (conventions §4).
+// Aliased: the bare name resolves to the C++ type, shadowing the singleton (docs/dev/qml-traps.md).
 import Quickshell.Services.Notifications as Notif
 import qs.components
 import qs.config

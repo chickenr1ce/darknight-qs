@@ -11,7 +11,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 fail() { echo "boot-check FAIL: $*" >&2; exit 1; }
 
 if ! command -v dbus-run-session >/dev/null 2>&1; then
-    echo "boot-check: dbus-run-session not found, skipping"
+    echo "SKIP: dbus-run-session not found"
     exit 0
 fi
 

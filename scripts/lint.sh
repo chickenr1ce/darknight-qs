@@ -21,7 +21,7 @@ QMLLINT=/usr/lib/qt6/bin/qmllint
 # Quickshell's QML modules ship with the shell, not Qt, so a runner without the
 # shell cannot resolve them (and qmllint can crash on the unresolved modules).
 if [ ! -d /usr/lib/qt6/qml/Quickshell ]; then
-    echo "lint: Quickshell QML modules not found, skipping QML type lint" >&2
+    echo "SKIP: Quickshell QML modules not found, no QML type lint" >&2
     exit 0
 fi
 
@@ -52,7 +52,7 @@ for module in config components modules windows services dev; do
     for file in "$ROOT/$module"/*.qml; do
         name="$(basename "$file" .qml)"
         ln -s "$file" "$SHIM/qs/$module/$name.qml"
-        if head -n2 "$file" | grep -q '^pragma Singleton'; then
+        if grep -q '^pragma Singleton' < <(head -n2 "$file"); then
             printf 'singleton %s 1.0 %s.qml\n' "$name" "$name" >>"$SHIM/qs/$module/qmldir"
         else
             printf '%s 1.0 %s.qml\n' "$name" "$name" >>"$SHIM/qs/$module/qmldir"
@@ -68,7 +68,7 @@ while IFS= read -r types; do
     dir="$(dirname "$types")"
     rel="${dir#/usr/lib/qt6/qml/}"
     mkdir -p "$SHIM/$(dirname "$rel")"
-    cp -r "$dir" "$SHIM/$rel"
+    cp -R "$dir" "$SHIM/$rel"
     module="${rel//\//.}"
     printf 'import QtQuick.tooling 1.2\nModule {\n    Component { file: "lint.h"; name: "QsLintPlaceholder"; accessSemantics: "none"; exports: ["%s/QsLintPlaceholder 0.0"]; exportMetaObjectRevisions: [0] }\n}\n' "$module" >"$SHIM/$rel/$(basename "$types")"
 done < <(find /usr/lib/qt6/qml/Quickshell -name '*.qmltypes')

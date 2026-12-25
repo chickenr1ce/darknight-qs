@@ -308,7 +308,7 @@ grep -q 'SettingsLogic\.matches(' "$FILTER" \
     || fail "SettingsFilter.matches does not call SettingsLogic.matches"
 grep -q 'SettingsLogic\.sectionMatches(' "$FILTER" \
     || fail "SettingsFilter.sectionMatches does not call SettingsLogic.sectionMatches"
-if grep -rn --include='*.qml' 'includes(root.filter' "$ROOT/windows" "$ROOT/services" | grep -q .; then
+if grep -q . < <(grep -rn --include='*.qml' 'includes(root.filter' "$ROOT/windows" "$ROOT/services"); then
     fail "a settings view copies the filter predicate instead of using SettingsFilter"
 fi
 
@@ -381,7 +381,7 @@ PYEOF
 
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}"
 if [ ! -x "$QMLTESTRUNNER" ]; then
-    echo "settings: qmltestrunner not found, skipping the offscreen section test" >&2
+    echo "SKIP: qmltestrunner not found, no offscreen section test" >&2
 else
     SECTION_OUT="$(mktemp)"
     if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \

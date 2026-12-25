@@ -30,7 +30,7 @@ elif [ "$rc" -gt 1 ]; then
 fi
 
 if ! command -v shellcheck >/dev/null 2>&1; then
-    echo "lint-shell: shellcheck not installed, skipping (install package: shellcheck)"
+    echo "SKIP: shellcheck not installed (install package: shellcheck)"
     exit 0
 fi
 

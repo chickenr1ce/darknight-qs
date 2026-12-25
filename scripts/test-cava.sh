@@ -15,13 +15,13 @@ if grep -q 'styleMode === 0 ?' "$ROOT/modules/Cava.qml"; then
     fail "style ternary is back in Cava.qml"
 fi
 CAVASVC="$ROOT/services/CavaService.qml"
-grep -A1 'function settingsEdited(' "$CAVASVC" | grep -q 'if (idSettingsState.loading || !idSettingsState.loaded)' \
+grep -q 'if (idSettingsState.loading || !idSettingsState.loaded)' < <(grep -A1 'function settingsEdited(' "$CAVASVC") \
     || fail "CavaService settingsEdited is not guarded on the StateFile loading/loaded flags"
 for key in Sensitivity AutoSensitivity BarCount StyleMode MaxHeight; do
-    grep -A3 "on${key}Changed:" "$CAVASVC" | grep -q 'root.settingsEdited(' \
+    grep -q 'root.settingsEdited(' < <(grep -A3 "on${key}Changed:" "$CAVASVC") \
         || fail "on${key}Changed does not save through settingsEdited"
 done
-grep -A1 'onBarCountChanged: {' "$CAVASVC" | grep -q 'root.levels = root.flatLevels();' \
+grep -q 'root.levels = root.flatLevels();' < <(grep -A1 'onBarCountChanged: {' "$CAVASVC") \
     || fail "CavaService onBarCountChanged no longer resets levels before the guard"
 
 # --- 21. cava restart backoff: exponential, capped, crash-only ---
@@ -42,11 +42,11 @@ fi
 onexit_body="$(awk '/^        onExited: exitCode =>/,/^        }$/' "$CAVASVC")"
 test -n "$onexit_body" || fail "could not extract CavaService onExited"
 intentional_branch="$(printf '%s\n' "$onexit_body" | awk '/if \(root.intentionalStop\)/,/^            }$/')"
-printf '%s\n' "$intentional_branch" | grep -q 'root.intentionalStop = false' \
+grep -q 'root.intentionalStop = false' <<<"$intentional_branch" \
     || fail "onExited intentional branch does not clear the flag"
-printf '%s\n' "$intentional_branch" | grep -q 'return;' \
+grep -q 'return;' <<<"$intentional_branch" \
     || fail "onExited intentional branch does not return before the backoff"
-if printf '%s\n' "$intentional_branch" | grep -q 'idCavaRestartTimer'; then
+if grep -q 'idCavaRestartTimer' <<<"$intentional_branch"; then
     fail "onExited intentional branch schedules the restart timer"
 fi
 # restartAnalyser's deferred block must set running=true with no !running guard:
@@ -55,9 +55,9 @@ fi
 restart_body="$(awk '/^    function restartAnalyser/,/^    }$/' "$CAVASVC")"
 test -n "$restart_body" || fail "could not extract CavaService restartAnalyser"
 deferred="$(printf '%s\n' "$restart_body" | awk '/Qt\.callLater/,/^        }\);$/')"
-printf '%s\n' "$deferred" | grep -q 'idCavaProcess.running = true' \
+grep -q 'idCavaProcess.running = true' <<<"$deferred" \
     || fail "restartAnalyser does not relaunch cava after the stop"
-if printf '%s\n' "$deferred" | grep -q '!idCavaProcess.running'; then
+if grep -q '!idCavaProcess.running' <<<"$deferred"; then
     fail "restartAnalyser guards the relaunch on !running; it skips while the old process is alive"
 fi
 

@@ -74,7 +74,7 @@ NODEEOF
 
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}"
 if [ ! -x "$QMLTESTRUNNER" ]; then
-    echo "fonts: qmltestrunner not found, skipping the icon centering test" >&2
+    echo "SKIP: qmltestrunner not found, no icon centering test" >&2
 else
     ICON_OUT="$(mktemp)"
     if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
@@ -100,16 +100,16 @@ if [ -x "$QMLTESTRUNNER" ]; then
 fi
 
 # A font installed while the real FontService runs is listed and selectable.
-NEW_FONT="$(fc-list -f '%{family[0]}\t%{file}\n' 2>/dev/null | grep -m1 '\.ttf$' || true)"
+NEW_FONT="$(grep -m1 '\.ttf$' < <(fc-list -f '%{family[0]}\t%{file}\n' 2>/dev/null) || true)"
 if ! command -v qs >/dev/null 2>&1 || [ -z "$NEW_FONT" ]; then
-    echo "fonts: qs or a .ttf font not found, skipping the FontService test" >&2
+    echo "SKIP: qs or a .ttf font not found, no FontService test" >&2
 else
     FS_DIR="$(mktemp -d)"
     trap 'rm -rf "${FS_DIR:?}"' EXIT
     mkdir "$FS_DIR/shell" "$FS_DIR/fonts" "$FS_DIR/home"
     # fontconfig misses a font added in the same second as its last scan.
     touch -d '1 minute ago' "$FS_DIR/fonts"
-    cp -r "$ROOT/services" "$ROOT/config" "$ROOT/components" "$FS_DIR/shell/"
+    cp -R "$ROOT/services" "$ROOT/config" "$ROOT/components" "$FS_DIR/shell/"
     cp "$ROOT/tests/fixtures/font-service/shell.qml" "$FS_DIR/shell/"
     printf '<fontconfig><dir>%s</dir><cachedir>%s</cachedir></fontconfig>\n' \
         "$FS_DIR/fonts" "$FS_DIR/home/fontconfig" > "$FS_DIR/fonts.conf"

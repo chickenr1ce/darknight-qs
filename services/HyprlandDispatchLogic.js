@@ -46,7 +46,7 @@ function focusWorkspace(id) {
 }
 
 // One expression, since the IPC wraps it as `return hl.dispatch(<expr>)`; the
-// why is in docs/dev/CODING_STANDARDS.md.
+// why is in docs/dev/input-traps.md.
 function focusWorkspaceInPlace(id) {
     const workspace = workspaceId(id);
     if (workspace < 1)

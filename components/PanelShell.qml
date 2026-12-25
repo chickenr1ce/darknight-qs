@@ -196,7 +196,7 @@ PanelWindow {
         Keys.onReleased: event => root.applyKeyboardStep(PanelKeyboardLogic.keyReleased(root.keyboardState, event.key === Qt.Key_Escape, event.isAutoRepeat), event)
 
         // Inverted ternaries: the Behavior starts before these bindings
-        // refresh (CODING_STANDARDS.md), so they read the previous state.
+        // refresh (qml-traps.md), so they read the previous state.
         Behavior on reveal {
             NumberAnimation {
                 duration: {

@@ -54,7 +54,7 @@ grep -q 'hasTheme(root.defaultThemeName)' "$SVC" \
     || fail "the default theme is not gated on catalog membership"
 grep -q 'ThemeParsers.isSelectionObject' "$SVC" \
     || fail "ThemeService does not distinguish a saved selection from a corrupt one"
-grep -A8 'function applyDefaultTheme' "$SVC" | grep -q 'selectionKnown' \
+grep -q 'selectionKnown' < <(grep -A8 'function applyDefaultTheme' "$SVC") \
     || fail "applyDefaultTheme does not respect a restored selection"
 grep -q 'function isSelectionObject' "$PARSE" \
     || fail "ThemeParsers has no selection-object predicate"
@@ -338,15 +338,15 @@ test -f "$DATA/quickshell/themes/tokyo-night/colors.toml" \
     || fail "install did not land the theme with the shell down"
 
 # --- 12. the IPC verbs print the shell's result ---
-sh "$CLI" list | grep -q 'tokyo-night' \
+out="$(sh "$CLI" list)" && grep -q 'tokyo-night' <<<"$out" \
     || fail "list did not print the catalog"
-sh "$CLI" list | grep -q '^\* tokyo-night' \
+out="$(sh "$CLI" list)" && grep -q '^\* tokyo-night' <<<"$out" \
     || fail "list did not mark the active theme"
-sh "$CLI" current | grep -q '^tokyo-night$' \
+out="$(sh "$CLI" current)" && grep -q '^tokyo-night$' <<<"$out" \
     || fail "current did not print the active theme"
-sh "$CLI" set nord | grep -q '^nord$' \
+out="$(sh "$CLI" set nord)" && grep -q '^nord$' <<<"$out" \
     || fail "set did not report the new theme"
-sh "$CLI" background /themes/x/2-swirl.webp | grep -q '^2-swirl.webp$' \
+out="$(sh "$CLI" background /themes/x/2-swirl.webp)" && grep -q '^2-swirl.webp$' <<<"$out" \
     || fail "background did not report the stored name"
 if sh "$CLI" set nope 2>"$WORK/err"; then
     fail "set accepted an unknown theme"
@@ -428,7 +428,7 @@ write_theme "$CAT/real"
 write_theme "$CAT/$CTRLNAME"
 write_theme "$CAT/pipe|name"
 out=$(sh "$SCAN" "$CAT" 262144)
-printf '%s\n' "$out" | grep -q '^real|' \
+grep -q '^real|' <<<"$out" \
     || fail "the catalog scan dropped a valid theme"
 test "$(printf '%s\n' "$out" | wc -l)" -eq 1 \
     || fail "the catalog scan emitted a control or pipe name"
@@ -459,9 +459,9 @@ test -f "$ADD/quickshell/themes/tokyo-night/backgrounds/art.JPG" \
 
 # The picker's scan sees the added images.
 scan_out=$(sh "$ROOT/scripts/theme-backgrounds-scan.sh" "$ADD/quickshell/themes/tokyo-night/backgrounds" 33554432 | LC_ALL=C sort)
-printf '%s\n' "$scan_out" | grep -q '^art.JPG$' \
+grep -q '^art.JPG$' <<<"$scan_out" \
     || fail "the scan missed the added JPG"
-printf '%s\n' "$scan_out" | grep -q '^photo.png$' \
+grep -q '^photo.png$' <<<"$scan_out" \
     || fail "the scan missed the added PNG"
 
 # An unlisted extension is refused.

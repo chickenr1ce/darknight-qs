@@ -23,7 +23,7 @@ WINDOW="$ROOT/windows/TrayMenu.qml"
 
 # --- 1. structure ---
 # No return to the platform popup: the menu is drawn in-shell.
-if grep -rn --include='*.qml' 'QsMenuAnchor' "$ROOT/modules" "$ROOT/windows" "$ROOT/services" "$ROOT/components" | grep -q .; then
+if grep -q . < <(grep -rn --include='*.qml' 'QsMenuAnchor' "$ROOT/modules" "$ROOT/windows" "$ROOT/services" "$ROOT/components"); then
     fail "the native QsMenuAnchor popup is back"
 fi
 # One owner of the tray menu: the bar hands the click to TrayMenuService, and the

@@ -2,6 +2,8 @@
 # Headless verification gate. Runs every static gate and reports all failures
 # before exiting nonzero. The toast smoke gate is deliberately separate: it
 # boots its own instance and claims the notification bus.
+# A gate that cannot run something prints a line starting `SKIP: ` with the
+# reason; the report shows it as `skip`, never as `ok`, and counts it at the end.
 # A failed check's full output is kept at ${TMPDIR:-/tmp}/qs-check-<label>.log
 # (override the directory with QS_CHECK_KEEP_DIR), because $TMP is deleted on
 # exit and a one-off failure otherwise leaves nothing to diagnose.
@@ -103,11 +105,18 @@ run "live log" ./scripts/check-live-log.sh
 wait
 
 FAILED=()
+SKIPPED=()
 for label in "${LABELS[@]}"; do
     out="$TMP/${label// /-}"
     # A gate killed before it wrote a code counts as failed.
     if [[ "$(cat "$out.rc" 2>/dev/null)" == 0 ]]; then
-        echo "ok   $label"
+        if grep -q '^SKIP: ' "$out"; then
+            echo "skip $label"
+            sed -n 's/^SKIP: /     /p' "$out"
+            SKIPPED+=("$label")
+        else
+            echo "ok   $label"
+        fi
         continue
     fi
     echo "FAIL $label"
@@ -126,4 +135,8 @@ if [[ ${#FAILED[@]} -gt 0 ]]; then
     echo "check: FAIL (${FAILED[*]})"
     exit 1
 fi
-echo "check: all gates ok"
+if [[ ${#SKIPPED[@]} -gt 0 ]]; then
+    echo "check: no failures, but ${#SKIPPED[@]} gate(s) skipped checks (${SKIPPED[*]})"
+else
+    echo "check: all gates ok"
+fi

@@ -3,7 +3,7 @@
 Docs are organized by audience, and a new doc goes in the folder matching its
 reader. `user/` holds end-user setup and how-to pages (linked from the README);
 `dev/` holds agent and contributor reference. Cross-cutting records — ADRs, the
-glossary, plans — stay at the root.
+glossary — stay at the root.
 
 ## User docs — [`user/`](user/)
 
@@ -33,7 +33,10 @@ from its Documentation section.
 
 Reference for contributors and agents.
 
-- [`dev/CODING_STANDARDS.md`](dev/CODING_STANDARDS.md) — QML + shell rules; read before writing or reviewing code.
+- [`dev/CODING_STANDARDS.md`](dev/CODING_STANDARDS.md) — QML + shell rules, enforced in review.
+- [`dev/qml-traps.md`](dev/qml-traps.md) — layout, binding, animation, glyph and service-API behaviour that surprises.
+- [`dev/input-traps.md`](dev/input-traps.md) — keyboard focus, pointer, wheel and Hyprland behaviour that surprises.
+- [`dev/lint-notes.md`](dev/lint-notes.md) — what the QML linters see, and `qmldir` module resolution.
 - [`dev/debugging-quickshell.md`](dev/debugging-quickshell.md) — live debugging: instance pid/log, geometry, IPC probing.
 - [`dev/quickshell-io-notes.md`](dev/quickshell-io-notes.md) — `Io` behavior: `Process` lifecycle, polling, file cache.
 - [`dev/settings-sections.md`](dev/settings-sections.md) — adding a settings section.
@@ -46,5 +49,7 @@ Reference for contributors and agents.
   `scripts/next-adr.sh`, which reads every branch and worktree.
 - [`agents/`](agents/) — issue tracker, triage labels, and delegated-work rules.
 - [`incidents/`](incidents/) — one-off incident write-ups.
-- [`plans/`](plans/) — frozen migration and design plan artifacts ([index](plans/README.md)).
+- Design plans and architecture reviews are working files: once the work ships,
+  promote the decisions to an ADR or the roadmap's Declined list and delete the
+  file. Plans 01–17 are in git history (`git log --stat -- docs/plans`).
 - [`../CONTEXT.md`](../CONTEXT.md) — domain glossary.

@@ -18,6 +18,9 @@ is `docs/README.md`.
 - Verify with `scripts/check.sh` (the headless gate) and, for any change the
   shell loads (`.qml`, `qmldir`, settings), `scripts/boot-check.sh <worktree>`;
   the gate and review rules live in `docs/dev/CODING_STANDARDS.md`.
+- Visual change: capture every surface it touches with `scripts/capture.sh`, open
+  the PNG, and compare it with a sibling panel before handing off. The user
+  should never be the first to see it.
 - Live-test hand-off: after any change the shell loads, run
   `scripts/boot-check.sh <worktree>` and confirm it reports `loaded` before
   ending the reply, then end with a paste-ready `bash` block booting *this*
@@ -29,13 +32,16 @@ is `docs/README.md`.
 
 | Task | Doc |
 | --- | --- |
-| QML or `scripts/*.sh` change | `docs/dev/CODING_STANDARDS.md` (read first) |
+| QML layout, bindings, animation, glyphs, service APIs | `docs/dev/qml-traps.md` |
+| Keyboard focus, pointer, wheel, Hyprland dispatch | `docs/dev/input-traps.md` |
+| New panel, component or `scripts/*.sh`; any review | `docs/dev/CODING_STANDARDS.md` |
+| Unexpected lint result, new `qmldir` module | `docs/dev/lint-notes.md` |
 | Live behavior, IPC probing, geometry, screenshots | `docs/dev/debugging-quickshell.md` |
 | Fullscreen game, focus, or input-grab bug (self-reproduce with injected input first) | `docs/dev/debugging-quickshell.md` § Fullscreen game and input-grab bugs |
 | Quickshell `Io` (`Process` lifecycle, polling, `FileView` cache) | `docs/dev/quickshell-io-notes.md` |
 | Adding a settings section | `docs/dev/settings-sections.md` |
 | Feature tickets and ticket conventions | `docs/agents/issue-tracker.md` |
 | Briefing an implementer or reviewer subagent | `docs/agents/delegated-work.md` |
-| Current context, roadmap, domain terms, why-decisions | `docs/dev/roadmap.md`, `docs/plans/README.md`, `CONTEXT.md`, `docs/adr/` (read the ADRs touching an area before changing it) |
+| Current context, roadmap, domain terms, why-decisions | `docs/dev/roadmap.md` (open and declined), `CONTEXT.md`, `docs/adr/` (read the ADRs touching an area before changing it) |
 | Research a Quickshell component | https://quickshell.org/docs/v0.3.2/guide/ |
 | Qt 6 API details | `qt-docs` MCP (`qt_documentation_search` → `qt_documentation_read`), the server's default 6.12 matches the installed Qt 6.12.1 |
