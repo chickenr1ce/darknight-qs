@@ -453,7 +453,7 @@ grep -q 'attachedToBar ? -Globals.panelSeamOverlap : Globals.panelTopGap' "$ROOT
 
 # Dashboard card layout follows the reference card: tab row plus block grid
 # with stub content in palette tokens. Live data arrives in later tickets.
-for block in DashboardWeatherBlock DashboardSystemBlock DashboardCpuBlock DashboardVolumeBlock DashboardPlayerBlock DashboardThemeBlock; do
+for block in DashboardWeatherBlock DashboardSystemBlock DashboardCpuBlock DashboardVolumeBlock DashboardPlayerBlock DashboardThemeBlock DashboardCardSlot DashboardPetriBlock; do
     test -f "$ROOT/windows/$block.qml" \
         || fail "windows/$block.qml is missing"
     if grep -qnE '#[0-9a-fA-F]{3,8}' "$ROOT/windows/$block.qml"; then

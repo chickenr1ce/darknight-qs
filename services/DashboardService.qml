@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.config
 import qs.services
 import "Json.js" as Json
+import "StateParsers.js" as StateParsers
 
 Singleton {
     id: root
@@ -17,6 +18,11 @@ Singleton {
         { key: "workspaces", title: qsTr("Workspaces") }
     ]
 
+    readonly property var cards: [
+        { key: "petri", title: qsTr("Petri dish") },
+        { key: "volume", title: qsTr("Volume") }
+    ]
+
     property alias dashboardVisible: idPanelState.visible
     property alias anchorScreen: idPanelState.anchorScreen
     property alias anchorCenterX: idPanelState.anchorCenterX
@@ -25,6 +31,8 @@ Singleton {
     property bool keyboardOpened: false
     property bool ipcRequest: false
     property int junctionRadius: Globals.junctionRadiusDefault
+
+    property string cardKey: "petri"
 
     onJunctionRadiusChanged: root.saveJunctionRadius()
 
@@ -37,6 +45,13 @@ Singleton {
 
         name: "dashboard-junction"
         onParsed: text => root.applyJunctionRadius(text)
+    }
+
+    StateFile {
+        id: idCardState
+
+        name: "dashboard-card"
+        onParsed: text => root.cardKey = StateParsers.parseDashboardCard(text, root.cards.map(card => card.key)) || root.cardKey
     }
 
     IpcHandler {
@@ -137,6 +152,13 @@ Singleton {
 
     function closeDashboardFromOutside(): void {
         idPanelState.closeFromOutside()
+    }
+
+    function setCard(key: string): void {
+        if (!root.cards.some(card => card.key === key))
+            return;
+        root.cardKey = key;
+        idCardState.saveJson({ card: key });
     }
 
     function setJunctionRadius(value): void {

@@ -1,0 +1,9 @@
+module qs.services
+singleton AudioService 1.0 AudioService.qml
+singleton DashboardService 1.0 DashboardService.qml
+singleton SystemMonitor 1.0 SystemMonitor.qml
+singleton MonitorService 1.0 MonitorService.qml
+singleton SettingsService 1.0 SettingsService.qml
+singleton StateFiles 1.0 StateFiles.qml
+PanelState 1.0 PanelState.qml
+StateFile 1.0 StateFile.qml

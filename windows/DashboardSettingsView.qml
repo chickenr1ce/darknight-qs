@@ -19,6 +19,31 @@ SettingsSection {
         text: qsTr("Seam radius")
     }
 
+    SettingsLabel {
+        id: idCardSearch
+
+        section: root
+        text: qsTr("Dashboard card")
+    }
+
+    SettingsDropdownRow {
+        Layout.fillWidth: true
+
+        visible: idCardSearch.shown
+        label: idCardSearch.text
+        options: DashboardService.cards.map(card => card.title)
+        currentIndex: DashboardService.cards.findIndex(card => card.key === DashboardService.cardKey)
+        onSelected: index => DashboardService.setCard(DashboardService.cards[index].key)
+    }
+
+    HintText {
+        Layout.fillWidth: true
+
+        visible: idCardSearch.shown
+        wrapMode: Text.WordWrap
+        text: qsTr("Fills the bottom right of the dashboard. Right-clicking the card switches it too.")
+    }
+
     SettingsSliderRow {
         Layout.fillWidth: true
 

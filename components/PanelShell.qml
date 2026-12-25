@@ -34,6 +34,8 @@ PanelWindow {
     // The panel's current slide offset (negative mid-slide, 0 when settled),
     // so a host can measure positions against the settled layout.
     readonly property real slideOffset: idPanel.y
+    // Focus here lets Escape close the panel; for content drawn outside the card.
+    readonly property Item focusItem: idPanel
 
     // Focus mode, keyboard latch and Escape rules: PanelKeyboardLogic.js.
     property bool keyboardTaken: false

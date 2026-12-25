@@ -50,7 +50,7 @@ grep -q 'AppLogic.menuAction(item, row)' "$SVC" \
 
 # --- 4e. the hanging menu reaches the input mask; its geometry and keys are
 #     covered by tests/context-menu.qml below ---
-if ! grep -q 'idDashboardAppsView.menu.inputBox' < <(grep -A2 'inputOverlay:' "$ROOT/windows/DashboardCenter.qml"); then
+if ! grep -q 'idDashboardAppsView.menu.inputBox' < <(grep -A6 'inputOverlay:' "$ROOT/windows/DashboardCenter.qml"); then
     fail "the hanging Apps menu is not in the dashboard input mask"
 fi
 grep -q 'intersection: Intersection.Combine' < <(grep -A1 'item: root.inputOverlay' "$ROOT/components/PanelShell.qml") \

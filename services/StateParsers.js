@@ -122,6 +122,12 @@ function visibilityPreferences(moduleKeys, visible, changes) {
     return out;
 }
 
+// The saved card, or "" when it is missing or not one of `keys`.
+function parseDashboardCard(jsonText, keys) {
+    const card = Json.object(jsonText)?.card;
+    return keys.includes(card) ? card : "";
+}
+
 function parseNotificationSettings(jsonText) {
     const parsed = Json.object(jsonText);
     return parsed && { dnd: parsed.dnd === true };

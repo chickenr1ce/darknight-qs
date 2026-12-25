@@ -45,6 +45,8 @@ An entry is one or two sentences (term, meaning, owning file) and changes only w
 * Performance timeline: the dashboard's Performance tab, `windows/DashboardPerformanceView.qml`, showing recent per-metric history on a shared time axis from `services/PerformanceHistory.qml` (`docs/user/performance-tab.md`).
 * Workspace overview: the dashboard's Workspaces tab, maps of each monitor's workspaces and windows, `windows/DashboardWorkspacesView.qml` plus `services/WorkspaceService.qml` (ADR 0019).
 * Dashboard: the card attached under the bar, `windows/DashboardCenter.qml` plus `services/DashboardService.qml`. It lives outside the Panels registry, so a quick panel opens beside it (ADR 0008).
+* Dashboard card slot: the one swappable card at the bottom right of the Dashboard tab, `windows/DashboardCardSlot.qml`, showing the card picked in `services/DashboardService.qml` (ADR 0024).
+* Petri dish: the default dashboard card, a Game of Life fed by CPU load, `windows/DashboardPetriBlock.qml` plus `windows/PetriLogic.js`.
 * Dashboard junction: the concave fillet where the dashboard card's top edge meets the bar, so both read as one surface (ADR 0005).
 * Junction radius: the user-adjustable fillet radius of the dashboard junction, labelled "Seam radius" in Settings (`services/DashboardService.qml`).
 * Quick panel mirror: the rule that the settings view and the quick panels bind the same service properties, so no state is duplicated (`windows/SettingsView.qml`).

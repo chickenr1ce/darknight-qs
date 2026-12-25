@@ -16,6 +16,10 @@ function item(kind, extra) {
     }, extra);
 }
 
+function radioItem(id, text, checked) {
+    return item("item", { id: id, text: text, check: "radio", checked: checked });
+}
+
 function separator() {
     return item("separator");
 }

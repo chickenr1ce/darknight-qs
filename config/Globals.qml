@@ -52,6 +52,8 @@ QtObject {
     readonly property int dashboardMaxHeight: root.px(600)
     readonly property real dashboardAppsMaxFraction: 0.8
     readonly property int dashboardUsageWidth: root.px(320)
+    readonly property int petriCellSize: root.px(5)
+    readonly property int petriStepMs: 140
     readonly property int workspacesRefreshMs: 80
     readonly property int workspaceTileCompactWidth: root.px(100)
     readonly property real workspaceWindowGap: 2

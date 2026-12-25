@@ -25,6 +25,7 @@ from its Documentation section.
 - [`user/bluetooth.md`](user/bluetooth.md) — the Bluetooth module and panel: power, connect, scan and pair, and the Settings section.
 - [`user/keyboard.md`](user/keyboard.md) — switching the keyboard layout from Settings or a keybind.
 - [`user/audio.md`](user/audio.md) — the audio card: output, input with a level meter, per-app volume, and the mouse map.
+- [`user/dashboard-card.md`](user/dashboard-card.md) — the swappable card on the Dashboard tab: picking one, and the Petri dish.
 - [`user/performance-tab.md`](user/performance-tab.md) — the dashboard Performance tab: reading the lanes, the time range, and hover.
 - [`user/workspaces-tab.md`](user/workspaces-tab.md) — the dashboard Workspaces tab: the workspace maps, the mouse actions, and the window menu.
 - [`user/lock.md`](user/lock.md) — the native lock screen: how to lock, the PAM password check, the power card, and the crash recovery steps.

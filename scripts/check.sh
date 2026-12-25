@@ -93,6 +93,7 @@ run "seed-btop-theme" ./scripts/test-seed-btop-theme.sh
 run "wire-themed-apps" ./scripts/test-wire-themed-apps.sh
 run "dashboard data" ./scripts/test-dashboard-data.sh
 run "performance" ./scripts/test-performance.sh
+run "dashboard card" ./scripts/test-dashboard-card.sh
 run "spotify connect" ./scripts/test-spotify-connect.sh
 run "calendar clock" ./scripts/test-calendar-clock.sh
 run "calendar fetch" ./scripts/test-calendar-fetch.sh

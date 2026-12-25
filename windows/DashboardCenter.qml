@@ -31,9 +31,13 @@ PanelShell {
     attachedToBar: true
     instantReveal: DashboardService.keyboardOpened
     junctionRadius: DashboardService.junctionRadius
-    inputOverlay: DashboardService.activeTab === "workspaces"
-        ? idDashboardWorkspacesView.menu.inputBox
-        : idDashboardAppsView.menu.inputBox
+    inputOverlay: {
+        if (DashboardService.activeTab === "workspaces")
+            return idDashboardWorkspacesView.menu.inputBox;
+        if (DashboardService.activeTab === "apps")
+            return idDashboardAppsView.menu.inputBox;
+        return idDashboardCard.menuInputBox;
+    }
     // Own namespace so Hyprland can skip its layer fade (no_anim layer rule);
     // the slide in PanelShell is the only motion; keyboard opens skip the opening slide.
     WlrLayershell.namespace: "quickshell-dashboard"
@@ -49,7 +53,7 @@ PanelShell {
         DevGeometry.register("dashboard.player", idDashboardPlayer);
         DevGeometry.register("dashboard.theme", idDashboardTheme);
         DevGeometry.register("dashboard.cpu", idDashboardCpu);
-        DevGeometry.register("dashboard.volume", idDashboardVolume);
+        DevGeometry.register("dashboard.card", idDashboardCard);
         DevGeometry.register("dashboard.settings", idDashboardSettingsView);
         DevGeometry.register("dashboard.performance", idDashboardPerformanceView);
         idDashboardAppsView.registerProbe();
@@ -138,12 +142,16 @@ PanelShell {
             Layout.fillHeight: true
         }
 
-        DashboardVolumeBlock {
-            id: idDashboardVolume
+        DashboardCardSlot {
+            id: idDashboardCard
 
             Layout.preferredWidth: 0
             Layout.fillWidth: true
             Layout.fillHeight: true
+
+            menuHost: root.contentItem
+            focusHome: root.focusItem
+            menuSideInset: root.effectiveJunctionRadius
         }
     }
 

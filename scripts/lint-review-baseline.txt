@@ -98,6 +98,10 @@ services/WifiService.qml BND-2 Imperative '=' on 'root.failedKey' destroys its b
 services/WorkspaceService.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 services/WorkspaceService.qml BND-2 Imperative '=' on 'root.model' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 tests/context-menu.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+tests/fixtures/dashboard-card/qs/services/AudioService.qml BND-5 list<> property has no granular change signals -- add/move/remove won't notify; consider a ListModel or notify manually
+tests/fixtures/dashboard-card/qs/services/PanelState.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+tests/fixtures/dashboard-card/qs/services/StateFiles.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
+tests/fixtures/dashboard-card/Quickshell/Singleton.qml BND-5 list<> property has no granular change signals -- add/move/remove won't notify; consider a ListModel or notify manually
 tests/fixtures/performance/qs/services/PerformanceHistory.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 tests/fixtures/performance/Quickshell/Singleton.qml BND-5 list<> property has no granular change signals -- add/move/remove won't notify; consider a ListModel or notify manually
 tests/fixtures/queued-process/shell.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
@@ -108,6 +112,7 @@ windows/DashboardAppsView.qml BND-1 property var -- use a typed property (int, s
 windows/DashboardAppsView.qml BND-2 Imperative '=' on 'root.query' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 windows/DashboardAppsView.qml BND-2 Imperative '=' on 'root.query' destroys its binding -- use Qt.binding() to restore, or verify this is intentional
 windows/DashboardAppsView.qml PRF-3 clip: true disables scene graph batching -- verify this is needed (acceptable on ListView)
+windows/DashboardPetriBlock.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 windows/DashboardWorkspacesView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 windows/DashboardWorkspacesView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety
 windows/DashboardWorkspacesView.qml BND-1 property var -- use a typed property (int, string, etc.) for qmlsc compilation and type safety

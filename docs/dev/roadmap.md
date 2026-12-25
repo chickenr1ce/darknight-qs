@@ -35,6 +35,13 @@ laptop modules was verified over SSH on 2026-12-11:
 - Bluetooth: pair, connect and disconnect a device, adapter off and on.
 - Mirroring, with an external display attached.
 
+### Dashboard cards from a user folder
+
+Step 2 of the dashboard card slot (ADR 0024): the slot also lists cards the user
+drops into a folder, with a starter template and a short guide. Find out first
+whether a QML file outside the config can import `qs.components` and
+`qs.services`; if not, the folder has to live inside the config.
+
 ## Declined
 
 Raise one of these again only when its reason no longer holds.
