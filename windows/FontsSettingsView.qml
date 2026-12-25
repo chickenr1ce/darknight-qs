@@ -29,6 +29,10 @@ SettingsSection {
             placeholder: qsTr("Search fonts…")
             accessibleName: qsTr("Choose %1 font").arg(idFontRoleSearch.text)
             options: FontService.familiesFor(idFontRole.modelData.key)
+            onExpandedChanged: {
+                if (idFontRole.expanded)
+                    FontService.refresh();
+            }
             onSelected: family => FontService.setFamily(idFontRole.modelData.key, family)
 
             SettingsLabel {

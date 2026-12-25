@@ -5,12 +5,16 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import qs.services
+import "FontLogic.js" as FontLogic
 import "StateParsers.js" as StateParsers
 
 Singleton {
     id: root
 
-    readonly property var families: [...new Set(Qt.fontFamilies())].sort((a, b) => a.localeCompare(b))
+    property int scanRevision: 0
+
+    readonly property var startupFamilies: Qt.fontFamilies()
+    readonly property var families: root.readFamilies(root.scanRevision)
     readonly property var iconFamilies: root.families.filter(family => family.includes("Nerd Font"))
 
     // token is the Globals property a role drives, saved its key in the state file.
@@ -25,6 +29,46 @@ Singleton {
 
         name: "font-settings"
         onParsed: text => root.applySettings(text)
+    }
+
+    QueuedProcess {
+        id: idFontScan
+
+        command: ["fc-list", "-f", "%{family}\t%{file}\n"]
+        onDone: ok => {
+            if (ok)
+                root.applyScan(idFontScan.text);
+        }
+    }
+
+    Instantiator {
+        id: idAddedFonts
+
+        model: []
+
+        delegate: FontLoader {
+            required property string modelData
+
+            source: FontLogic.fileUrl(modelData)
+        }
+    }
+
+    function readFamilies(revision: int): var {
+        return [...new Set(Qt.fontFamilies())].sort((a, b) => a.localeCompare(b));
+    }
+
+    // Qt reads the installed fonts once per process, so newer ones are loaded
+    // by file.
+    function refresh(): void {
+        idFontScan.request();
+    }
+
+    function applyScan(text: string): void {
+        const files = FontLogic.missingFiles(text, root.startupFamilies);
+        if (StateParsers.sameStringList(files, idAddedFonts.model))
+            return;
+        idAddedFonts.model = files;
+        root.scanRevision += 1;
     }
 
     function familiesFor(key: string): var {

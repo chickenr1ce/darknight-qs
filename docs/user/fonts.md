@@ -14,3 +14,8 @@ instead of glyphs, so install it.
 The families and their fallbacks are editable under Settings → Fonts
 (`services/FontService.qml`), which writes the three role properties on
 `config/Globals.qml`.
+
+A newly installed font family needs no restart: opening a picker looks for new
+families. If the picker is already open, close it and open it again. Two changes
+do need a shell restart: new weights of a family that was already installed, and
+removing a font.
