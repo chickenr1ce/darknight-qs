@@ -45,25 +45,14 @@ SettingsSection {
         text: qsTr("Preferred player")
     }
 
-    RowLayout {
+    SettingsDropdownRow {
         Layout.fillWidth: true
 
         visible: root.preferredRelevant
-        spacing: Globals.rowSpacing
-
-        UiText {
-            Layout.fillWidth: true
-
-            elide: Text.ElideRight
-            text: idPreferredSearch.text
-        }
-
-        Dropdown {
-            options: root.preferredOptions
-            currentIndex: root.preferredIndex
-            accessibleName: idPreferredSearch.text
-            onSelected: index => root.selectPreferred(index)
-        }
+        label: idPreferredSearch.text
+        options: root.preferredOptions
+        currentIndex: root.preferredIndex
+        onSelected: index => root.selectPreferred(index)
     }
 
     HintText {

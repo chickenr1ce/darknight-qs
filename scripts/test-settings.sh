@@ -383,15 +383,14 @@ QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}"
 if [ ! -x "$QMLTESTRUNNER" ]; then
     echo "SKIP: qmltestrunner not found, no offscreen section test" >&2
 else
-    SECTION_OUT="$(mktemp)"
-    if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \
-        "$QMLTESTRUNNER" -import "$ROOT/tests/fixtures/settings-sections" -input "$ROOT/tests/settings-sections.qml" >"$SECTION_OUT" 2>&1; then
-        rm -f "$SECTION_OUT"
-    else
-        cat "$SECTION_OUT" >&2
-        rm -f "$SECTION_OUT"
-        fail "the offscreen section test failed"
-    fi
+    run_qml_test() {
+        local out
+        out="$(env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \
+            "$QMLTESTRUNNER" -import "$ROOT/tests/fixtures/$1" -input "$ROOT/tests/$2.qml" 2>&1)" \
+            || { echo "$out" >&2; fail "the offscreen test tests/$2.qml failed"; }
+    }
+    run_qml_test settings-sections settings-sections
+    run_qml_test search-picker settings-dropdown
 fi
 
 # The filter predicate and the section predicate (title or any option) live in

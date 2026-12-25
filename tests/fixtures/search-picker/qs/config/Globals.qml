@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 
-// The tokens SearchPickerRow, ContextMenu and their children read.
+// The tokens SearchPickerRow, ContextMenu, SettingsDropdownRow and their children read.
 
 QtObject {
     id: root
@@ -53,4 +53,8 @@ QtObject {
     readonly property real workspaceWindowBorderMix: 0.55
     readonly property int workspaceDragThreshold: 4
     readonly property int radius: 5
+
+    function px(size: real): int {
+        return size;
+    }
 }

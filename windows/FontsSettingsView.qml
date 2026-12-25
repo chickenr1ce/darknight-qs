@@ -19,30 +19,14 @@ SettingsSection {
         text: qsTr("Interface scale")
     }
 
-    RowLayout {
+    SettingsDropdownRow {
         Layout.fillWidth: true
 
         visible: idScaleSearch.shown
-        spacing: Globals.rowSpacing
-
-        UiText {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-            Layout.preferredHeight: idScaleDropdown.triggerHeight
-
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            text: idScaleSearch.text
-        }
-
-        Dropdown {
-            id: idScaleDropdown
-
-            options: FontService.scales.map(scale => qsTr("%1%").arg(Math.round(scale * 100)))
-            currentIndex: FontService.scales.indexOf(Globals.uiScale)
-            accessibleName: idScaleSearch.text
-            onSelected: index => FontService.setScale(FontService.scales[index])
-        }
+        label: idScaleSearch.text
+        options: FontService.scales.map(scale => qsTr("%1%").arg(Math.round(scale * 100)))
+        currentIndex: FontService.scales.indexOf(Globals.uiScale)
+        onSelected: index => FontService.setScale(FontService.scales[index])
     }
 
     HintText {

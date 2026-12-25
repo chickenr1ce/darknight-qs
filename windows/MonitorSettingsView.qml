@@ -59,25 +59,14 @@ SettingsSection {
         items: MonitorService.screenNames
     }
 
-    RowLayout {
+    SettingsDropdownRow {
         Layout.fillWidth: true
 
         visible: root.primaryVisible
-        spacing: Globals.rowSpacing
-
-        UiText {
-            Layout.fillWidth: true
-
-            elide: Text.ElideRight
-            text: idPrimarySearch.text
-        }
-
-        Dropdown {
-            options: root.primaryOptions
-            currentIndex: root.primaryIndex
-            accessibleName: idPrimarySearch.text
-            onSelected: index => root.selectPrimary(index)
-        }
+        label: idPrimarySearch.text
+        options: root.primaryOptions
+        currentIndex: root.primaryIndex
+        onSelected: index => root.selectPrimary(index)
     }
 
     HintText {
@@ -163,29 +152,16 @@ SettingsSection {
                 text: idMirrorRow.modelData
             }
 
-            RowLayout {
+            SettingsDropdownRow {
+                id: idMirrorDropdown
+
                 Layout.fillWidth: true
 
-                spacing: Globals.rowSpacing
-
-                UiText {
-                    id: idMirrorLabel
-
-                    Layout.fillWidth: true
-
-                    elide: Text.ElideRight
-                    text: qsTr("%1 shows").arg(idMirrorRow.modelData)
-                }
-
-                Dropdown {
-                    id: idMirrorDropdown
-
-                    enabled: !MonitorService.toggleBusy && idMirrorRow.mirroredBy === ""
-                    options: idMirrorRow.choices
-                    currentIndex: idMirrorRow.source === "" ? 0 : Math.max(0, idMirrorRow.choices.indexOf(idMirrorRow.source))
-                    accessibleName: idMirrorLabel.text
-                    onSelected: index => MonitorService.setMirror(idMirrorRow.modelData, index <= 0 ? "" : idMirrorRow.choices[index])
-                }
+                enabled: !MonitorService.toggleBusy && idMirrorRow.mirroredBy === ""
+                label: qsTr("%1 shows").arg(idMirrorRow.modelData)
+                options: idMirrorRow.choices
+                currentIndex: idMirrorRow.source === "" ? 0 : Math.max(0, idMirrorRow.choices.indexOf(idMirrorRow.source))
+                onSelected: index => MonitorService.setMirror(idMirrorRow.modelData, index <= 0 ? "" : idMirrorRow.choices[index])
             }
 
             HintText {
