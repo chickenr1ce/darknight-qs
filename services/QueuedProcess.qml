@@ -32,7 +32,7 @@ Process {
     }
 
     onExited: code => {
-        idRun.finished(code === 0);
+        idRun.finished(true);
         root.done(code === 0);
     }
 
