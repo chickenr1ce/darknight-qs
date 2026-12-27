@@ -86,7 +86,7 @@ the session without authentication. Reboot to Windows is not listed: it needs
 The lock is a Wayland session lock: the compositor keeps the screen covered
 until the locker unlocks it or dies with the compositor. If the shell crashes
 while locked, the session stays locked and Hyprland shows its lock-dead screen.
-hyprlock is still installed for this case.
+Install `hyprlock` for this case; it is optional, and normal locking never uses it.
 
 Enable `misc:allow_session_lock_restore` in the Hyprland config **before** this
 happens, so the compositor accepts a replacement locker. With the Lua config:

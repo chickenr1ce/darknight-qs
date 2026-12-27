@@ -1,5 +1,7 @@
 # darknight-qs
 
+![A tour of the shell: the dashboard opens from the bar, the launcher filters apps, the workspace map shows every window, and the whole shell switches between three themes](assets/showcase/tour.webp)
+
 A Quickshell bar and desktop shell for a Hyprland desktop. It replaces waybar
 with one unified slab: workspaces, tray, media and audio, CPU, a dashboard,
 quick panels, notifications, and a power menu. Hold a bar module for about
@@ -8,13 +10,42 @@ Reset bar order restores the default.
 
 Please note that this project was mostly vibecoded.
 
-![The desktop shell with dashboard open](assets/desktop.png)
-
 This is personal-use software. Some modules assume my hardware and habits, so
 read the [monitor](docs/user/monitors.md) and
 [notification](docs/user/notifications.md) notes before you rely on it. MIT
 licensed, see [LICENSE](LICENSE); third-party notices and the Omarchy trademark
 disclaimer are in [NOTICE](NOTICE).
+
+## A closer look
+
+The calendar, messages, and music shown are demo data.
+
+| Performance | Settings |
+| --- | --- |
+| ![Performance tab with five minutes of CPU, GPU, RAM, disk, and network history](assets/showcase/performance.webp) | ![Settings tab on the Theme section, listing six themes with their color swatches](assets/showcase/settings.webp) |
+| **Workspaces** | **App launcher** |
+| ![Workspaces tab with a live map of the windows on each workspace](assets/showcase/workspaces.webp) | ![Apps tab filtering installed apps as you type](assets/showcase/apps.webp) |
+
+| Calendar and world clock | Notifications | Per-app volume |
+| --- | --- | --- |
+| ![Calendar panel with a month grid, the day's events, and world clocks](assets/showcase/calendar.webp) | ![Four notification toasts under the bar](assets/showcase/notifications.webp) | ![Sound panel with output, input, and app volume](assets/showcase/audio.webp) |
+
+The lock screen is part of the shell and follows the current background:
+
+![Lock screen with a large clock and media controls over the blurred background](assets/showcase/lock.webp)
+
+### Themes
+
+Every surface recolors live, in light and dark. `darknight` is bundled;
+[`qs-theme`](docs/user/qs-theme.md) installs Omarchy v4 themes from a git URL.
+
+| Haven | Outpost |
+| --- | --- |
+| ![The dashboard in Haven, a light ivory and copper theme](assets/showcase/theme-haven.webp) | ![The dashboard in Outpost, a dark petroleum and bronze theme](assets/showcase/theme-outpost.webp) |
+
+[Haven](https://github.com/simoz/omarchy-haven-theme) and
+[Outpost](https://github.com/simoz/omarchy-outpost-theme) are by Simone Merli, MIT
+licensed.
 
 ## Requirements
 
@@ -38,7 +69,7 @@ disclaimer are in [NOTICE](NOTICE).
 | `gcalcli` | the opt-in multi-calendar backend (see [Calendar setup](docs/user/calendar.md)) |
 | `awww` | applies theme backgrounds |
 | [`kitty`](https://sw.kovidgoyal.net/kitty/) | the default terminal for terminal apps and the launcher's Run row |
-| one of `hyprlock`, `betterlockscreen`, `i3lock` | the power menu's Lock action |
+| `hyprlock` | a way back in if the shell crashes while locked; needs a Hyprland option set beforehand (see [lock screen](docs/user/lock.md#recovery-if-the-shell-dies-while-locked)) |
 
 Every optional tool degrades one feature when absent; the shell still starts.
 
@@ -54,7 +85,7 @@ sudo pacman -S quickshell hyprland pipewire wireplumber cava curl python \
   otf-geist-mono-nerd ttc-iosevka
 
 # optional, official
-sudo pacman -S playerctl mpc awww hyprlock i3lock
+sudo pacman -S playerctl mpc awww hyprlock
 
 # AUR: Geist UI font, gcalcli
 paru -S otf-geist gcalcli
@@ -149,7 +180,8 @@ or endorsed by the Omarchy project or 37signals.
 `services/ThemeParsers.js` ports the color cascade from Omarchy's
 `bin/omarchy-theme-color`; Omarchy is MIT licensed and its notice is kept in
 [NOTICE](NOTICE). Imported themes are third-party content with their own
-licenses, downloaded by the user and not redistributed by this repository.
+licenses, downloaded by the user and not redistributed by this repository, apart
+from the Haven and Outpost screenshots credited in [NOTICE](NOTICE).
 
 The two background images bundled with the `darknight` theme are third-party
 artwork, credited to their authors in [NOTICE](NOTICE), not covered by this

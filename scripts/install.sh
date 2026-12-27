@@ -100,17 +100,14 @@ check_optional() {
 
 has_hyprland() { have hyprland || have hyprctl; }
 
-# The power menu's Lock action needs exactly one of these, so the trio is a
-# single check and reads as "one of".
-check_lockscreen() {
-    local found
-    for found in hyprlock betterlockscreen i3lock; do
-        if have "$found"; then
-            ok "lock screen ($found)"
-            return
-        fi
-    done
-    warn "no lock screen tool (optional) — install one of: hyprlock (official), betterlockscreen (AUR), i3lock (official)"
+# The shell locks the session itself; hyprlock only recovers a session whose
+# shell crashed while locked (docs/user/lock.md).
+check_lock_recovery() {
+    if have hyprlock; then
+        ok "hyprlock (lock recovery; needs allow_session_lock_restore, see docs/user/lock.md)"
+    else
+        warn "hyprlock not found (optional) — install package: hyprlock; recovers a session whose shell crashed while locked, setup in docs/user/lock.md"
+    fi
 }
 
 # Quickshell 0.3.2 is the floor named in the README. Parse the version and
@@ -334,7 +331,7 @@ check_optional "playerctl" "playerctl" have playerctl
 check_optional "mpc" "mpc" have mpc
 check_optional "gcalcli" "gcalcli (AUR)" have gcalcli
 check_optional "awww" "awww" have awww
-check_lockscreen
+check_lock_recovery
 
 echo
 echo "install: checking fonts"
