@@ -341,7 +341,10 @@ an unresolved type name), style lint (`scripts/lint-review.sh`), shell lint
 own structure rules (`scripts/lint-conventions.sh`, which lists them), the headless
 `scripts/test-*.sh` gates, and `scripts/check-live-log.sh` (skips when no
 instance is running). A gate that could not run something reports `skip` with the
-reason, never `ok`; say so at hand-off. The style linter is vendored at
+reason, never `ok`; say so at hand-off. CI runs the gate in an Arch container
+with `QS_CHECK_STRICT=1`, which fails a skip unless `ALLOWED_SKIPS` in
+`scripts/check.sh` names the gate; a check that needs a new tool adds its package
+to `.github/workflows/check.yml`. The style linter is vendored at
 `scripts/qt_qml_lint.py` (BSD-3-Clause, The Qt Company). `scripts/check.sh`
 never boots an instance, so a change the shell loads also needs
 `scripts/boot-check.sh <config>`: it boots the config in a throwaway instance

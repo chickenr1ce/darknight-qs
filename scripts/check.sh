@@ -4,6 +4,8 @@
 # boots its own instance and claims the notification bus.
 # A gate that cannot run something prints a line starting `SKIP: ` with the
 # reason; the report shows it as `skip`, never as `ok`, and counts it at the end.
+# QS_CHECK_STRICT=1 (set in CI) fails a gate that skips, unless ALLOWED_SKIPS
+# below names it.
 # A failed check's full output is kept at ${TMPDIR:-/tmp}/qs-check-<label>.log
 # (override the directory with QS_CHECK_KEEP_DIR), because $TMP is deleted on
 # exit and a one-off failure otherwise leaves nothing to diagnose.
@@ -43,6 +45,19 @@ JOBS="${QS_CHECK_JOBS:-$(nproc)}"
 ((JOBS > 0)) || JOBS=1
 LABELS=()
 
+STRICT="${QS_CHECK_STRICT:-0}"
+# Gates that may skip in strict mode: CI has no running shell to read a log from.
+ALLOWED_SKIPS=("live log")
+
+skip_allowed() {
+    local allowed
+    [[ "$STRICT" == 0 ]] && return 0
+    for allowed in "${ALLOWED_SKIPS[@]}"; do
+        [[ "$allowed" == "$1" ]] && return 0
+    done
+    return 1
+}
+
 run() {
     local label="$1"
     shift
@@ -59,6 +74,7 @@ run() {
 
 run "type lint" ./scripts/lint.sh
 run "review lint" ./scripts/lint-review.sh
+run "review lint test" ./scripts/test-lint-review.sh
 run "shell lint" ./scripts/lint-shell.sh
 run "conventions" ./scripts/lint-conventions.sh
 run "conventions test" ./scripts/test-lint-conventions.sh
@@ -111,16 +127,20 @@ for label in "${LABELS[@]}"; do
     out="$TMP/${label// /-}"
     # A gate killed before it wrote a code counts as failed.
     if [[ "$(cat "$out.rc" 2>/dev/null)" == 0 ]]; then
-        if grep -q '^SKIP: ' "$out"; then
+        if ! grep -q '^SKIP: ' "$out"; then
+            echo "ok   $label"
+            continue
+        fi
+        if skip_allowed "$label"; then
             echo "skip $label"
             sed -n 's/^SKIP: /     /p' "$out"
             SKIPPED+=("$label")
-        else
-            echo "ok   $label"
+            continue
         fi
-        continue
+        echo "FAIL $label (skipped in strict mode)"
+    else
+        echo "FAIL $label"
     fi
-    echo "FAIL $label"
     sed 's/^/     /' "$out"
     keep="${QS_CHECK_KEEP_DIR:-${TMPDIR:-/tmp}}/qs-check-${label// /-}.log"
     if mkdir -p "$(dirname "$keep")" 2>/dev/null && cp "$out" "$keep" 2>/dev/null; then

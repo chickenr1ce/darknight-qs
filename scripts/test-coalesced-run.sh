@@ -158,10 +158,12 @@ else
     QP_DIR="$(mktemp -d)"
     trap 'rm -rf "${QP_DIR:?}"' EXIT
     mkdir "$QP_DIR/services"
+    mkdir -m 700 "$QP_DIR/run"
     cp "$ROOT/tests/fixtures/queued-process/shell.qml" "$QP_DIR/"
     cp "$ROOT/services/QueuedProcess.qml" "$ROOT/services/CoalescedRun.qml" "$LOGIC" "$QP_DIR/services/"
     printf 'CoalescedRun 1.0 CoalescedRun.qml\nQueuedProcess 1.0 QueuedProcess.qml\n' > "$QP_DIR/services/qmldir"
-    QP_OUT="$(env -u WAYLAND_DISPLAY -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen timeout --foreground 15 qs -p "$QP_DIR" --no-color 2>&1 || true)"
+    QP_OUT="$(env -u WAYLAND_DISPLAY -u QT_QPA_PLATFORMTHEME XDG_RUNTIME_DIR="$QP_DIR/run" \
+        QT_QPA_PLATFORM=offscreen timeout --foreground 15 qs -p "$QP_DIR" --no-color 2>&1 || true)"
     if grep -q 'queued FAIL' <<<"$QP_OUT" || ! grep -q 'queued done' <<<"$QP_OUT"; then
         echo "$QP_OUT" >&2
         fail "the QueuedProcess test failed"

@@ -159,7 +159,7 @@ if ! command -v qs >/dev/null 2>&1; then
 else
     LIVE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/qs-panels-XXXXXX")"
     trap 'rm -rf "${LIVE_DIR:?}"' EXIT
-    cp -r "$ROOT/tests/fixtures/panels/." "$LIVE_DIR/"
+    cp -R "$ROOT/tests/fixtures/panels/." "$LIVE_DIR/"
     mkdir "$LIVE_DIR/config" "$LIVE_DIR/bin"
     mkdir -m 700 "$LIVE_DIR/run"
     cp "$ROOT/config/Globals.qml" "$ROOT/config/ScreenLogic.js" "$LIVE_DIR/config/"

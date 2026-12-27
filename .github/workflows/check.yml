@@ -9,14 +9,28 @@ on:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    container: archlinux:latest
     steps:
+      # Before the checkout, which needs git to make a real clone.
+      - name: Install the gate's tools
+        run: |
+          pacman -Syu --noconfirm --needed \
+            dbus diffutils fontconfig git jq nodejs otf-geist-mono-nerd \
+            python qt6-declarative quickshell shellcheck ttf-dejavu
+
+      # Arch is rolling: when a run turns red without a code change, compare
+      # these with the last green run.
+      - name: Show versions
+        run: pacman -Q quickshell qt6-base qt6-declarative nodejs python shellcheck
+
       - uses: actions/checkout@v4
 
-      - name: Install shellcheck
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck
+      # The checkout belongs to the runner's user, not to root. System-wide,
+      # because some tests replace HOME.
+      - name: Trust the checkout
+        run: git config --system --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Run the gate
-        run: |
-          ./scripts/check.sh
+        env:
+          QS_CHECK_STRICT: 1
+        run: ./scripts/check.sh
