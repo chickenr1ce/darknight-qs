@@ -205,6 +205,7 @@ Text and small controls have one component per role. Set only what differs:
 | `Caption` | spaced label naming the value beside it |
 | `SectionLabel` | heading inside a panel |
 | `BarText`, `BarReadout` | bar label; glyph plus reserved-width value |
+| `BarTooltip` | hover readout below a bar module; never Qt Quick Controls' `ToolTip` |
 | `InputField` | single-line text field with a placeholder |
 | `ScrollArea` | vertical scroll container with the shared bar and wheel |
 | `WidestText` | slot width that must not move when its text changes |

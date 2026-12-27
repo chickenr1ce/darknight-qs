@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import qs.config
 import qs.components
 import qs.services
@@ -14,14 +13,9 @@ PanelModule {
 
     onClicked: root.togglePanel()
 
-    ToolTip {
-        visible: idBatteryHover.hovered && root.visible && !BatteryService.panelState.visible
-        delay: Globals.tooltipDelayMs
+    BarTooltip {
+        module: root
         text: BatteryService.tooltipText
-    }
-
-    HoverHandler {
-        id: idBatteryHover
     }
 
     BarReadout {

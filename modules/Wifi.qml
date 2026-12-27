@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import qs.config
 import qs.components
@@ -15,14 +14,9 @@ PanelModule {
 
     onClicked: mouse => mouse.button === Qt.LeftButton ? root.togglePanel() : WifiService.toggleEnabled()
 
-    ToolTip {
-        visible: idWifiHover.hovered && root.visible
-        delay: Globals.tooltipDelayMs
+    BarTooltip {
+        module: root
         text: WifiService.tooltipText
-    }
-
-    HoverHandler {
-        id: idWifiHover
     }
 
     Icon {
