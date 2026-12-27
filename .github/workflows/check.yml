@@ -16,12 +16,12 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed \
             dbus diffutils fontconfig git jq nodejs otf-geist-mono-nerd \
-            python qt6-declarative quickshell shellcheck ttf-dejavu
+            python qt6-declarative ttf-dejavu
 
       # Arch is rolling: when a run turns red without a code change, compare
       # these with the last green run.
       - name: Show versions
-        run: pacman -Q quickshell qt6-base qt6-declarative nodejs python shellcheck
+        run: pacman -Q qt6-base qt6-declarative nodejs python
 
       - uses: actions/checkout@v4
 
