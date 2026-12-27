@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import "ScreenLogic.js" as ScreenLogic
 
 QtObject {
     id: root
@@ -242,22 +243,11 @@ QtObject {
     readonly property int bodyScrollMin: root.px(160)
     readonly property real uiLetterSpacing: 0.6
 
-    readonly property var screensByPosition: {
-        const ordered = [];
-        for (let i = 0; i < Quickshell.screens.length; i++)
-            ordered.push(Quickshell.screens[i]);
-        ordered.sort((a, b) => a.x - b.x || a.y - b.y
-            || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)));
-        return ordered;
-    }
+    readonly property var screensByPosition: ScreenLogic.byPosition(Quickshell.screens)
 
     property string primaryMonitorOverride: ""
 
-    readonly property bool primaryMonitorValid: root.screensByPosition.some(screen => screen.name === root.primaryMonitorOverride)
-
-    readonly property string primaryMonitor: root.primaryMonitorValid
-        ? root.primaryMonitorOverride
-        : (root.screensByPosition.length > 0 ? root.screensByPosition[0].name : "")
+    readonly property string primaryMonitor: ScreenLogic.primaryName(root.screensByPosition, root.primaryMonitorOverride)
 
     function px(value: real): int {
         return Math.round(value * root.uiScale);
@@ -268,6 +258,6 @@ QtObject {
     }
 
     function onPrimaryMonitor(monitorName: string): bool {
-        return monitorName === "" || monitorName === root.primaryMonitor;
+        return ScreenLogic.isPrimary(monitorName, root.primaryMonitor);
     }
 }

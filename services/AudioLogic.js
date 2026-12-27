@@ -70,6 +70,10 @@ function orderedNodes(nodes, orderKeys) {
     return placed.concat(rest.sort((a, b) => compareText(rawLabelFor(a), rawLabelFor(b))));
 }
 
+function withoutKeys(nodes, keys) {
+    return nodes.filter(node => !keys.includes(keyFor(node)));
+}
+
 function indexOfKey(entries, key) {
     return (entries || []).findIndex(entry => entry?.key === key);
 }

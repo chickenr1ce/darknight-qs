@@ -9,6 +9,7 @@ import qs.config
 import qs.dev
 import qs.services
 import "PanelKeyboardLogic.js" as PanelKeyboardLogic
+import "PanelPlacementLogic.js" as PanelPlacementLogic
 
 // qmllint disable uncreatable-type
 PanelWindow {
@@ -51,12 +52,13 @@ PanelWindow {
     }
 
     readonly property int anchorScreenWidth: root.anchorScreen ? root.anchorScreen.width : root.panelWidth + 2 * Globals.panelEdgeMargin
-    readonly property real anchorPanelWidth: Math.min(root.panelWidth, root.anchorScreenWidth - 2 * Globals.panelEdgeMargin)
-    readonly property int windowWidth: root.anchorPanelWidth + 2 * root.effectiveJunctionRadius
-
-    readonly property real anchorLeft: root.clampLeft(root.anchorCenterX - root.anchorPanelWidth / 2, root.anchorPanelWidth)
-
-    readonly property int windowLeft: Math.round(root.clampLeft(root.anchorLeft - root.effectiveJunctionRadius, root.windowWidth))
+    readonly property var placement: PanelPlacementLogic.placement({
+        screenWidth: root.anchorScreenWidth,
+        panelWidth: root.panelWidth,
+        centerX: root.anchorCenterX,
+        junctionRadius: root.effectiveJunctionRadius,
+        edgeMargin: Globals.panelEdgeMargin
+    })
 
     // The card outline when it joins the bar, from the right junction curve down
     // and around to the left one. The fill also closes it along the top.
@@ -83,10 +85,10 @@ PanelWindow {
 
     margins {
         top: Globals.barHeight + Globals.barTopMargin + (root.attachedToBar ? -Globals.panelSeamOverlap : Globals.panelTopGap)
-        left: root.windowLeft
+        left: root.placement.windowLeft
     }
 
-    implicitWidth: root.windowWidth
+    implicitWidth: root.placement.windowWidth
     implicitHeight: root.windowHeight
     visible: root.panelVisible || idPanel.reveal > 0
 
@@ -260,11 +262,6 @@ PanelWindow {
 
             spacing: Globals.spacing
         }
-    }
-
-    function clampLeft(raw: real, width: real): real {
-        const maxLeft = root.anchorScreenWidth - width - Globals.panelEdgeMargin;
-        return Math.min(Math.max(raw, Globals.panelEdgeMargin), Math.max(maxLeft, Globals.panelEdgeMargin));
     }
 
     function keyboardFocusFor(mode) {

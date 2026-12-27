@@ -409,6 +409,7 @@ check('keys/reverse-dns-two', al.entryKeys({ id: 'org.mozilla.firefox' }), ['org
 check('match/single', al.classMatches('spotify', 'spotify'), true);
 check('match/single-in-reverse', al.classMatches('com.spotify.client', 'spotify'), true);
 check('match/reverse-last', al.classMatches('spectacle', 'org.kde.spectacle'), true);
+check('match/reverse-both', al.classMatches('org.kde.spectacle', 'org.kde.spectacle'), true);
 check('match/prefix-guard', al.classMatches('org.kde.okular', 'org.kde.spectacle'), false);
 check('match/generic-prefix', al.classMatches('org', 'org.gnome.files'), false);
 check('match/none', al.classMatches('firefox', 'spotify'), false);

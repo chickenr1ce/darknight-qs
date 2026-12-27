@@ -359,25 +359,29 @@ JS file beside its service: `services/WeatherLogic.js`, `SpotifyLogic.js`,
 `SettingsLogic.js`, `CalendarLogic.js`, `PowerLogic.js`, `LockLogic.js`,
 `CoalescedRunLogic.js`, `AppLogic.js`, plus the shared
 `services/StateParsers.js`, `services/ThemeParsers.js`, `services/Json.js` and
-`services/MenuLogic.js`. A logic file pulls in another with `.import`. The QML service
+`services/MenuLogic.js`. `config/ScreenLogic.js` and
+`components/PanelPlacementLogic.js` do the same beside `Globals` and
+`PanelShell`. A logic file pulls in another with `.import`. The QML service
 imports it and keeps its public functions as one-line delegates; a binding that
 reads service state passes that state in as an argument so it stays reactive.
 The delegates stay because they are the service's interface, not to satisfy a
 grep.
 
 Its tests run the real file under node through `tests/qmljs.js`, not a Python
-copy of the logic, so a broken shipped file fails the gate. Keep a Python oracle
-only for logic still bound to a QML timer, process, or type that node cannot
-load. `tests/mutation-probe.sh` plants one bug at a time and reports which checks
-catch it; run it by hand, it is not a gate.
+copy of the logic, so a broken shipped file fails the gate. Logic bound to a QML
+timer, process, or type that node cannot load runs as the shipped type over
+stubbed neighbours: `tests/fixtures/panels` under an offscreen `qs`, or
+`tests/dashboard-card.qml` under `qmltestrunner`. `tests/mutation-probe.sh`
+plants one bug at a time and reports which checks catch it; run it by hand, it
+is not a gate.
 
 Behaviour is tested at the interface: a `*Logic.js` file under node through
-`tests/qmljs.js`, a live type through `qmltestrunner`, a `scripts/*.sh` change
-through a fixture run. Text greps stay only for structure rules — a single owner
-of a concern, a forbidden dependency, a registry or self-import, a trust
-boundary. Do not grep for a property name, binding text, a function body, or a
-call count: `qmllint` and `boot-check.sh` already catch a rename or a load
-failure, and anything visual needs a live test.
+`tests/qmljs.js`, a live type through `qmltestrunner` or an offscreen `qs`, a
+`scripts/*.sh` change through a fixture run. Text greps stay only for structure
+rules — a single owner of a concern, a forbidden dependency, a registry or
+self-import, a trust boundary. Do not grep for a property name, binding text, a
+function body, or a call count: `qmllint` and `boot-check.sh` already catch a
+rename or a load failure, and anything visual needs a live test.
 
 Review fanout: default to one spec pass plus one QML pass over the final diff,
 each starting from `git diff` and the ticket rather than re-reading the codebase,

@@ -1,0 +1,4 @@
+PanelState 1.0 PanelState.qml
+singleton HyprlandFocus 1.0 HyprlandFocus.qml
+singleton HyprlandDispatch 1.0 HyprlandDispatch.qml
+singleton PanelGrab 1.0 PanelGrab.qml

@@ -116,7 +116,7 @@ for surface in "$SINFO" "$SMON" "$ASVC" "$WSVC" "$SBLOCK" "$CBLOCK" "$VBLOCK" "$
     fi
 done
 
-# AudioLogic mirrors the AudioService discovery pipeline: every real sink
+# AudioLogic holds the AudioService discovery pipeline: every real sink
 # (isSink, not a stream, non-null audio) is discovered, then a saved order
 # puts known keys first and the rest sort by label; hidden keys drop out.
 node - "$ROOT/tests/qmljs.js" "$ROOT/services/AudioLogic.js" <<'NODEEOF'
@@ -137,22 +137,11 @@ check('sink/no-flag', al.isSinkNode({ audio: {} }), false);
 check('sink/key-prefers-name', al.keyFor(PEBBLE), PEBBLE.name);
 check('sink/key-falls-back', al.keyFor({ description: 'Fallback', id: 7 }), 'Fallback');
 
-// The service composes discovery + ordering + the hidden filter into sinks.
-function visibleSinks(nodes, hidden, order) {
-    hidden = hidden || [];
-    order = order || [];
-    const out = [];
-    const ordered = al.orderedNodes(nodes.filter(al.isSinkNode), order);
-    for (let i = 0; i < ordered.length; i++) {
-        const key = al.keyFor(ordered[i]);
-        if (hidden.indexOf(key) !== -1)
-            continue;
-        out.push({ key: key, label: al.rawLabelFor(ordered[i]) });
-    }
-    return out;
-}
+const visibleSinks = (nodes, hidden, order) => al.withoutKeys(al.orderedNodes(nodes.filter(al.isSinkNode), order || []), hidden || [])
+    .map(node => ({ key: al.keyFor(node), label: al.rawLabelFor(node) }));
 check('sink/discover-all', visibleSinks([PEBBLE, HDMI, JADE]).map(s => s.label), [JADE.description, HDMI.description, PEBBLE.description]);
 check('sink/hidden-drops', visibleSinks([JADE, EASY, PEBBLE], [al.keyFor(EASY)]).map(s => s.key), [al.keyFor(JADE), al.keyFor(PEBBLE)]);
+check('sink/hidden-unnamed', visibleSinks([{ isSink: true, audio: {}, description: 'Unnamed' }], ['Unnamed']), []);
 check('sink/saved-order', visibleSinks([JADE, PEBBLE, HDMI], [], [al.keyFor(PEBBLE), al.keyFor(JADE)]).map(s => s.key), [al.keyFor(PEBBLE), al.keyFor(JADE), al.keyFor(HDMI)]);
 check('sink/drops-non-sinks', visibleSinks([{ isSink: false, isStream: false, audio: {}, name: 'mic' }]), []);
 

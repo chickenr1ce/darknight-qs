@@ -137,6 +137,40 @@ TestCase {
         compare(file.saved, saved, "or saving it");
     }
 
+    function test_junction_radius_data(): var {
+        return [
+            { tag: "high", value: 40, want: 32 },
+            { tag: "low", value: -3, want: 0 },
+            { tag: "rounds", value: 7.5, want: 8 },
+            { tag: "zero", value: 0, want: 0 },
+            { tag: "numeric text", value: "20", want: 20 },
+            { tag: "text keeps", value: "nope", want: 16 },
+            { tag: "missing keeps", value: undefined, want: 16 },
+            { tag: "null", value: null, want: 0 },
+            { tag: "empty", value: "", want: 0 },
+            { tag: "whitespace", value: "  ", want: 0 },
+            { tag: "infinite", value: Infinity, want: 32 },
+            { tag: "negative infinite", value: -Infinity, want: 0 }
+        ];
+    }
+
+    function test_junction_radius(row): void {
+        DashboardService.junctionRadius = 16;
+        DashboardService.setJunctionRadius(row.value);
+        compare(DashboardService.junctionRadius, row.want);
+    }
+
+    function test_junction_radius_is_remembered(): void {
+        const file = StateFiles.byName["dashboard-junction"];
+        DashboardService.setJunctionRadius(20);
+        const saved = file.saved;
+        DashboardService.setJunctionRadius(5);
+        file.parsed(saved);
+        compare(DashboardService.junctionRadius, 20, "what the slider saves is what a load restores");
+        file.parsed("{nope");
+        compare(DashboardService.junctionRadius, 20, "a broken file changes nothing");
+    }
+
     function test_menu_stays_inside_the_inset(): void {
         mouseClick(idSlot, 455, 50, Qt.RightButton);
         const box = root.menu().inputBox;

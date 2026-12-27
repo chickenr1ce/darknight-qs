@@ -34,8 +34,7 @@ PanelService {
 
     readonly property var sourceNodes: AudioLogic.orderedNodes(root.discoveredSourceNodes, [])
 
-    readonly property var sinks: root.sinkNodes
-        .filter(node => !root.hiddenKeys.includes(root.keyFor(node)))
+    readonly property var sinks: AudioLogic.withoutKeys(root.sinkNodes, root.hiddenKeys)
         .map(node => root.entryFor(node, root.isDefaultNode(node)))
     readonly property var sources: root.sourceNodes.map(node => root.entryFor(node, root.isDefaultSourceNode(node)))
 

@@ -215,45 +215,6 @@ if grep -qnE '#[0-9a-fA-F]{3,8}' "$DVIEW" "$ROOT/components/SettingsSliderRow.qm
     fail "dashboard settings surface carries raw hex; palette tokens only"
 fi
 
-# Oracle for DashboardService.clampJunctionRadius: round, clamp to 0..max,
-# and keep the fallback when the value is not numeric. JS Number(null) is 0.
-python3 - <<'EOF'
-import math
-import sys
-
-def check(name, got, want):
-    if got != want:
-        print(f"settings FAIL: {name}: got {got!r}, want {want!r}", file=sys.stderr)
-        sys.exit(1)
-
-def clamp_radius(value, fallback, maximum=32):
-    if value is None or (isinstance(value, str) and value.strip() == ""):
-        value = 0
-    try:
-        n = float(value)
-    except (TypeError, ValueError):
-        return fallback
-    if math.isnan(n):
-        return fallback
-    if math.isinf(n):
-        return 0 if n < 0 else maximum
-    n = math.floor(n + 0.5)
-    return max(0, min(maximum, n))
-
-check("radius/high", clamp_radius(40, 16), 32)
-check("radius/low", clamp_radius(-3, 16), 0)
-check("radius/round", clamp_radius(7.5, 16), 8)
-check("radius/zero", clamp_radius(0, 16), 0)
-check("radius/numeric-text", clamp_radius("20", 16), 20)
-check("radius/text", clamp_radius("nope", 16), 16)
-check("radius/empty", clamp_radius("", 16), 0)
-check("radius/whitespace", clamp_radius("  ", 16), 0)
-check("radius/null", clamp_radius(None, 16), 0)
-check("radius/infinite", clamp_radius(float("inf"), 16), 32)
-check("radius/negative-infinite", clamp_radius(float("-inf"), 16), 0)
-check("radius/missing", clamp_radius(float("nan"), 16), 16)
-EOF
-
 # Audio section: every detected output is listed with a visibility toggle and
 # reorder arrows, all through AudioService. The dashboard list and the bar
 # cycle read the same service.

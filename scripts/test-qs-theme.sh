@@ -59,84 +59,43 @@ grep -q 'selectionKnown' < <(grep -A8 'function applyDefaultTheme' "$SVC") \
 grep -q 'function isSelectionObject' "$PARSE" \
     || fail "ThemeParsers has no selection-object predicate"
 
-# --- 2. backgroundName boundary oracle (mirror of services/ThemeParsers.js) ---
-ORACLE_MANIFEST="$WORK/oracle-names.json" python3 - <<'EOF'
-import json
-import os
-import re
-import sys
-
-CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-
-def check(name, got, want):
-    if got != want:
-        print(f"qs-theme FAIL: backgroundName {name}: got {got!r}, want {want!r}", file=sys.stderr)
-        sys.exit(1)
-
-# Mirror of ThemeParsers.backgroundName (services/ThemeParsers.js): take the
-# last path segment, reject an empty name, a leading dot, any ".." in the
-# basename, a pipe, and a missing or unlisted extension (jpg, jpeg, png, webp,
-# bmp, case-insensitive). A directory part is dropped, so a path can never
-# escape the backgrounds directory.
-SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
-
-def background_name(value):
-    if not isinstance(value, str):
-        return ""
-    text = value.strip()
-    slash = max(text.rfind("/"), text.rfind("\\"))
-    base = text[slash + 1:] if slash >= 0 else text
-    if base == "" or base[0] == "." or ".." in base or "|" in base:
-        return ""
-    if CONTROL.search(base):
-        return ""
-    dot = base.rfind(".")
-    if dot <= 0:
-        return ""
-    if base[dot:].lower() not in SUFFIXES:
-        return ""
-    return base
-
-check("plain", background_name("swirl.png"), "swirl.png")
-check("path", background_name("/x/y.webp"), "y.webp")
-check("nested-path", background_name("backgrounds/a/b.jpeg"), "b.jpeg")
-check("backslash-path", background_name("a\\b.bmp"), "b.bmp")
-check("case-extension", background_name("art.JPG"), "art.JPG")
-check("pad", background_name("  pad.png  "), "pad.png")
-check("traversal-path", background_name("../escape.png"), "escape.png")
-check("inner-dotdot", background_name("a..png"), "")
-check("inner-dotdot-mid", background_name("a..b.png"), "")
-check("pipe", background_name("a|b.png"), "")
-check("hidden", background_name(".hidden.png"), "")
-check("no-extension", background_name("noext"), "")
-check("other-extension", background_name("anim.gif"), "")
-check("empty", background_name(""), "")
-check("trailing-slash", background_name("dir/"), "")
-check("non-string", background_name(None), "")
-check("leading-dot-extension", background_name(".png"), "")
-check("embedded-newline", background_name("a\n.png"), "")
-check("ansi-escape", background_name("\x1b]0;evil\x07.png"), "")
-check("embedded-tab", background_name("a\tb.png"), "")
-
-# Hand the same inputs and the oracle's verdict to the shell parity check
-# (section 22), so the CLI's own name rule cannot drift from this mirror
-# unnoticed. The inputs are the check() calls above; the verifier is the same
-# background_name, so only a change to the rule moves both.
-manifest = os.environ.get("ORACLE_MANIFEST")
-if manifest:
-    with open(manifest, "w") as handle:
-        json.dump([
-            {"value": value, "accept": background_name(value) != ""}
-            for value in (
-                "swirl.png", "/x/y.webp", "backgrounds/a/b.jpeg", "a\\b.bmp",
-                "art.JPG", "  pad.png  ", "../escape.png", "a..png", "a..b.png",
-                "a|b.png", ".hidden.png", "noext", "anim.gif", "", "dir/", ".png",
-                "a\n.png", "\x1b]0;evil\x07.png", "a\tb.png",
-                "star*.png", "-dash.png",
-            )
-        ], handle)
-EOF
-echo "qs-theme: backgroundName oracle ok"
+# --- 2. ThemeParsers.backgroundName ---
+# Takes the last path segment, so a path never escapes the backgrounds
+# directory. The verdicts go to the shell parity check (section 22).
+node - "$ROOT/tests/qmljs.js" "$PARSE" "$WORK/background-names.json" <<'NODEEOF'
+const fs = require('fs');
+const qmljs = require(process.argv[2]);
+const check = qmljs.checker('qs-theme');
+const tp = qmljs.load(process.argv[3]);
+const CASES = [
+    ['swirl.png', 'swirl.png'],
+    ['/x/y.webp', 'y.webp'],
+    ['backgrounds/a/b.jpeg', 'b.jpeg'],
+    ['a\\b.bmp', 'b.bmp'],
+    ['art.JPG', 'art.JPG'],
+    ['  pad.png  ', 'pad.png'],
+    ['../escape.png', 'escape.png'],
+    ['a..png', ''],
+    ['a..b.png', ''],
+    ['a|b.png', ''],
+    ['.hidden.png', ''],
+    ['noext', ''],
+    ['anim.gif', ''],
+    ['', ''],
+    ['dir/', ''],
+    ['.png', ''],
+    ['a\n.png', ''],
+    ['\x1b]0;evil\x07.png', ''],
+    ['a\tb.png', ''],
+    ['star*.png', 'star*.png'],
+    ['-dash.png', '-dash.png']
+];
+for (const [value, want] of CASES)
+    check('backgroundName ' + JSON.stringify(value), tp.backgroundName(value), want);
+check('backgroundName null', tp.backgroundName(null), '');
+fs.writeFileSync(process.argv[4], JSON.stringify(CASES.map(([value]) => ({ value: value, accept: tp.backgroundName(value) !== '' }))));
+NODEEOF
+echo "qs-theme: backgroundName ok"
 
 # --- fixtures and a stub shell ---
 STUBDIR="$WORK/bin"
@@ -747,21 +706,21 @@ fi
 grep -q 'has no backgrounds' "$WORK/err" \
     || fail "the no-backgrounds refusal did not explain itself"
 
-# --- 22. the shell name rule agrees with the JS oracle (section 2) ---
+# --- 22. the shell name rule agrees with ThemeParsers (section 2) ---
 # backgroundName lives in three live places (ThemeParsers.js, qs-theme.sh's
 # background_name_of, theme-backgrounds-scan.sh). This drives the CLI's copy
-# over the oracle's input table, so the CLI rejecting a name the picker would
+# over section 2's input table, so the CLI rejecting a name the picker would
 # list (or the reverse) fails the gate.
 PARITY="$WORK/data-parity"
 mkdir -p "$PARITY/quickshell/themes/parity/backgrounds"
 write_theme "$PARITY/quickshell/themes/parity"
-CLI="$CLI" ORACLE_MANIFEST="$WORK/oracle-names.json" PARITY="$PARITY" python3 - <<'EOF'
+CLI="$CLI" NAME_CASES="$WORK/background-names.json" PARITY="$PARITY" python3 - <<'EOF'
 import json
 import os
 import subprocess
 import sys
 
-with open(os.environ["ORACLE_MANIFEST"]) as handle:
+with open(os.environ["NAME_CASES"]) as handle:
     cases = json.load(handle)
 
 env = dict(os.environ, XDG_DATA_HOME=os.environ["PARITY"], QS_THEME_STUB="down")
@@ -779,12 +738,12 @@ for case in cases:
 if mismatches:
     for value, accept, err in mismatches:
         print(
-            f"qs-theme FAIL: shell name rule disagrees with the oracle for {value!r}: "
-            f"oracle accept={accept}, cli stderr={err!r}",
+            f"qs-theme FAIL: shell name rule disagrees with ThemeParsers for {value!r}: "
+            f"ThemeParsers accept={accept}, cli stderr={err!r}",
             file=sys.stderr,
         )
     sys.exit(1)
 EOF
-echo "qs-theme: shell name rule matches the JS oracle"
+echo "qs-theme: shell name rule matches ThemeParsers"
 
 echo "qs-theme: all ok"

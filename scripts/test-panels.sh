@@ -4,15 +4,14 @@
 # dashboard shell, the dev probe, the shared focus grab, the panel keyboard
 # policy, the bar anchor plus PanelTrigger seam, and the scroll chrome.
 #
-# A full QML boot needs a compositor, so this gate does not boot one. It runs:
+# A full QML boot needs a compositor, so this gate does not boot the shell. It runs:
 #   1. structural assertions over the QML, so the mesh cannot silently grow
 #      back (each rule lives in exactly one place);
-#   2. python oracles mirroring the pure QML helpers that still live inline
-#      (anchor clamp, primary monitor resolution, debounce, focus queue and
-#      class matching). Each oracle cites its QML source; change the source
-#      and update the mirror in the same commit;
-#   3. node runs of the real MonitorLogic.js, HyprlandDispatchLogic.js and
-#      PanelKeyboardLogic.js through tests/qmljs.js.
+#   2. node runs of the real PanelPlacementLogic.js, ScreenLogic.js,
+#      MonitorLogic.js, HyprlandDispatchLogic.js and PanelKeyboardLogic.js
+#      through tests/qmljs.js;
+#   3. the real PanelState, HyprlandFocus and Globals under an offscreen
+#      quickshell, with the compositor calls stubbed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -109,119 +108,73 @@ for pill in components/NotificationToast.qml components/NotificationRow.qml; do
     fi
 done
 
-# --- 6. python oracles for the pure helpers ---
-python3 - <<'EOF'
-import re
-import sys
+# --- 6. panel placement and the primary monitor under node ---
+node - "$ROOT/tests/qmljs.js" "$ROOT/components/PanelPlacementLogic.js" "$ROOT/config/ScreenLogic.js" <<'NODEEOF'
+const qmljs = require(process.argv[2]);
+const check = qmljs.checker('panels');
+const place = qmljs.load(process.argv[3]);
+const screen = qmljs.load(process.argv[4]);
 
-def check(name, got, want):
-    if got != want:
-        print(f"panels FAIL: {name}: got {got!r}, want {want!r}", file=sys.stderr)
-        sys.exit(1)
+// A 380 wide panel kept 10 from the edges, centred under its trigger.
+const at = (screenWidth, centerX, junctionRadius = 0, panelWidth = 380) => {
+    const { windowWidth, windowLeft } = place.placement({ screenWidth, panelWidth, centerX, junctionRadius, edgeMargin: 10 });
+    return [windowLeft, windowWidth];
+};
+check('place/centered', at(1920, 960), [770, 380]);
+check('place/near-left', at(1920, 201), [11, 380]);
+check('place/left-edge', at(1920, 100), [10, 380]);
+check('place/right-edge', at(1920, 1900), [1530, 380]);
+check('place/bell-case', at(1920, 1700), [1510, 380]);
+check('place/narrow-shrinks', at(300, 150), [10, 280]);
+check('place/rounds-left', at(1920, 960.5), [771, 380]);
+check('place/whole-width', at(1920, 960, 0, 379.5), [770, 379]);
+// Joined to the bar, the window also holds a junction curve on each side.
+check('place/junction-centered', at(1920, 960, 16, 720), [584, 752]);
+check('place/junction-left-edge', at(1920, 100, 16), [10, 412]);
+check('place/junction-right-edge', at(1920, 1900, 16), [1498, 412]);
+check('place/junction-wider-than-screen', at(300, 150, 16), [10, 312]);
 
-# Mirror of PanelShell.anchorLeft (components/PanelShell.qml):
-# panelWidth = min(centerWidth=380, screenW - 2*edge), edge = panelEdgeMargin = 10.
-def anchor_left(screen_w, center_x):
-    panel_w = min(380, screen_w - 20)
-    raw = center_x - panel_w / 2
-    max_left = screen_w - panel_w - 10
-    return min(max(raw, 10), max(max_left, 10))
+const SCREENS = [{ name: 'DP-2', x: 1920, y: 0 }, { name: 'DP-1', x: 0, y: 0 }];
+const primary = (screens, override) => screen.primaryName(screen.byPosition(screens), override);
+const names = screens => screen.byPosition(screens).map(entry => entry.name);
+check('monitor/x-order', names([{ name: 'A', x: 1, y: 0 }, { name: 'B', x: 0, y: 1 }]), ['B', 'A']);
+check('monitor/y-order', names([{ name: 'A', x: 0, y: 1 }, { name: 'B', x: 0, y: 0 }]), ['B', 'A']);
+check('monitor/name-order', names([{ name: 'B', x: 0, y: 0 }, { name: 'A', x: 0, y: 0 }]), ['A', 'B']);
+check('monitor/input-untouched', SCREENS.map(entry => entry.name), ['DP-2', 'DP-1']);
+check('monitor/override-wins', primary(SCREENS, 'DP-2'), 'DP-2');
+check('monitor/auto-first', primary(SCREENS, ''), 'DP-1');
+check('monitor/no-screens', primary([], ''), '');
+check('monitor/no-screens-unknown', primary([], 'DP-1'), '');
+// A stored override whose screen is away falls back, and returns on reconnect.
+check('monitor/override-falls-back', primary(SCREENS, 'HDMI-A-1'), 'DP-1');
+check('monitor/override-returns', primary(SCREENS.concat([{ name: 'HDMI-A-1', x: 3840, y: 0 }]), 'HDMI-A-1'), 'HDMI-A-1');
+check('monitor/empty-is-primary', screen.isPrimary('', 'DP-1'), true);
+check('monitor/primary-matches', screen.isPrimary('DP-2', 'DP-2'), true);
+check('monitor/other-hides', screen.isPrimary('DP-1', 'DP-2'), false);
+NODEEOF
 
-check("clamp/centered", anchor_left(1920, 200), 10)
-check("clamp/left-edge", anchor_left(1920, 100), 10)
-check("clamp/right-edge", anchor_left(1920, 1900), 1530)
-check("clamp/bell-case", anchor_left(1920, 1700), 1510)
-check("clamp/narrow", anchor_left(400, 200), 10)
-check("clamp/tiny", anchor_left(300, 150), 10)
-
-# Mirror of Globals.screensByPosition and Globals.primaryMonitor
-# (config/Globals.qml): the screens sort by x, then y, then name; the stored
-# override wins only when it names a connected screen, otherwise the first
-# screen, otherwise "". onPrimaryMonitor still treats an empty name as primary.
-def resolve_primary(screens, override):
-    ordered = sorted(screens, key=lambda s: (s["x"], s["y"], s["name"]))
-    names = [s["name"] for s in ordered]
-    if override in names:
-        return override
-    return names[0] if names else ""
-
-def on_primary(monitor, primary):
-    return monitor == "" or monitor == primary
-
-SCREENS = [
-    {"name": "DP-2", "x": 1920, "y": 0},
-    {"name": "DP-1", "x": 0, "y": 0},
-]
-check("monitor/override-wins", resolve_primary(SCREENS, "DP-2"), "DP-2")
-check("monitor/auto-first", resolve_primary(SCREENS, ""), "DP-1")
-check("monitor/unknown-falls-back", resolve_primary(SCREENS, "HDMI-A-1"), "DP-1")
-check("monitor/x-order", resolve_primary([{"name": "B", "x": 1, "y": 0}, {"name": "A", "x": 0, "y": 0}], ""), "A")
-check("monitor/y-order", resolve_primary([{"name": "B", "x": 0, "y": 1}, {"name": "A", "x": 0, "y": 0}], ""), "A")
-check("monitor/name-order", resolve_primary([{"name": "B", "x": 0, "y": 0}, {"name": "A", "x": 0, "y": 0}], ""), "A")
-check("monitor/no-screens", resolve_primary([], ""), "")
-check("monitor/no-screens-unknown", resolve_primary([], "DP-1"), "")
-check("monitor/empty-primary", on_primary("", resolve_primary(SCREENS, "")), True)
-check("monitor/override-primary", on_primary("DP-2", resolve_primary(SCREENS, "DP-2")), True)
-check("monitor/other-hides", on_primary("DP-1", resolve_primary(SCREENS, "DP-2")), False)
-# A stored override for a screen that is away is kept, not cleared; the bar
-# falls back to the first screen and the choice returns on reconnect.
-RECONNECTED = SCREENS + [{"name": "HDMI-A-1", "x": 3840, "y": 0}]
-check("monitor/override-falls-back", resolve_primary(SCREENS, "HDMI-A-1"), "DP-1")
-check("monitor/override-returns", resolve_primary(RECONNECTED, "HDMI-A-1"), "HDMI-A-1")
-
-# Mirror of PanelState.toggle debounce (services/PanelState.qml): 300 ms.
-def toggle(visible, last_close_at, now):
-    if not visible and now - last_close_at < 300:
-        return visible
-    return not visible
-
-check("debounce/swallowed", toggle(False, 1000, 1100), False)
-check("debounce/boundary", toggle(False, 1000, 1300), True)
-check("debounce/open-toggles", toggle(True, 1000, 1100), False)
-
-# Mirror of HyprlandFocus queueing (services/HyprlandFocus.qml): concurrent
-# clicks queue behind the in-flight read and dispatch in order.
-queue = []
-dispatched = []
-queue = queue + ["0xaaa"]
-queue = queue + ["0xbbb"]
-while queue:
-    active = queue[0]
-    queue = queue[1:]
-    dispatched.append(f"focus {active}")
-    dispatched.append("restore cursor")
-check("queue/order", dispatched,
-      ["focus 0xaaa", "restore cursor", "focus 0xbbb", "restore cursor"])
-
-# Mirror of HyprlandFocus.keysFor/classMatches (services/HyprlandFocus.qml): the
-# token is kept whole (never collapsed to its first segment), a single-segment
-# token matches any class segment, and a reverse-DNS token matches the class's
-# last segment so it cannot collapse to a generic prefix.
-def keys_for(tokens):
-    keys = []
-    for token in tokens:
-        norm = str(token or "").lower().strip()
-        if norm and norm not in keys:
-            keys.append(norm)
-    return keys
-
-def class_matches(source, key):
-    source_parts = [part for part in re.split(r"[^a-z0-9]+", source.lower()) if part]
-    key_parts = [part for part in re.split(r"[^a-z0-9]+", key.lower()) if part]
-    if not source_parts or not key_parts:
-        return False
-    if len(key_parts) == 1:
-        return key_parts[0] in source_parts
-    return source_parts[-1] == key_parts[-1]
-
-check("focus/keys-whole", keys_for(["org.kde.spectacle", "Spectacle"]), ["org.kde.spectacle", "spectacle"])
-check("focus/single-segment", class_matches("spotify", "spotify"), True)
-check("focus/single-in-reverse-dns", class_matches("com.spotify.client", "spotify"), True)
-check("focus/reverse-dns", class_matches("org.kde.spectacle", "org.kde.spectacle"), True)
-check("focus/reverse-dns-last", class_matches("spectacle", "org.kde.spectacle"), True)
-check("focus/reverse-dns-prefix-guard", class_matches("org.kde.okular", "org.kde.spectacle"), False)
-check("focus/no-match", class_matches("firefox", "spotify"), False)
-EOF
+# --- 7. the toggle debounce and the focus queue under a real quickshell ---
+if ! command -v qs >/dev/null 2>&1; then
+    echo "SKIP: qs not found, no panel state or focus queue test" >&2
+else
+    LIVE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/qs-panels-XXXXXX")"
+    trap 'rm -rf "${LIVE_DIR:?}"' EXIT
+    cp -r "$ROOT/tests/fixtures/panels/." "$LIVE_DIR/"
+    mkdir "$LIVE_DIR/config" "$LIVE_DIR/bin"
+    mkdir -m 700 "$LIVE_DIR/run"
+    cp "$ROOT/config/Globals.qml" "$ROOT/config/ScreenLogic.js" "$LIVE_DIR/config/"
+    cp "$ROOT"/services/{PanelState.qml,HyprlandFocus.qml,AppLogic.js,Json.js,MenuLogic.js,HyprlandDispatchLogic.js} "$LIVE_DIR/services/"
+    printf '#!/bin/sh\necho "10, 20"\n' >"$LIVE_DIR/bin/hyprctl"
+    chmod +x "$LIVE_DIR/bin/hyprctl"
+    LIVE_OUT="$(env -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u QT_QPA_PLATFORMTHEME -u QS_CONFIG_NAME -u QT_LOGGING_RULES \
+        XDG_RUNTIME_DIR="$LIVE_DIR/run" PATH="$LIVE_DIR/bin:$PATH" \
+        QT_QPA_PLATFORM="offscreen:configfile=$LIVE_DIR/screens.json" timeout --foreground 15 qs -p "$LIVE_DIR" --no-color 2>&1 || true)"
+    if grep -q 'panels FAIL' <<<"$LIVE_OUT" || ! grep -q 'panels done' <<<"$LIVE_OUT"; then
+        echo "$LIVE_OUT" >&2
+        fail "the live panel state and focus queue test failed"
+    fi
+    rm -rf "$LIVE_DIR"
+fi
 
 # Monitor logic runs under node: MonitorLogic.parseMonitorSettings and
 # clampWorkspacesPerMonitor keep a string primary verbatim, ignore a non-string one,
