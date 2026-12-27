@@ -79,6 +79,10 @@ else
     ICON_OUT="$(mktemp)"
     if env -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
         "$QMLTESTRUNNER" -import "$ROOT/tests/fixtures/icon" -input "$ROOT/tests/icon-centering.qml" >"$ICON_OUT" 2>&1; then
+        # QtTest counts its own skips as a pass and prints them as `SKIP   : `.
+        if grep -q '^SKIP  *: ' "$ICON_OUT"; then
+            echo "SKIP: the default icon font is not installed, no icon centering test" >&2
+        fi
         rm -f "$ICON_OUT"
     else
         cat "$ICON_OUT" >&2
