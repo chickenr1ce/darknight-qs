@@ -386,4 +386,5 @@ rename or a load failure, and anything visual needs a live test.
 Review fanout: default to one spec pass plus one QML pass over the final diff,
 each starting from `git diff` and the ticket rather than re-reading the codebase,
 and verify any shell-semantics claim, and any Qt API claim through `qt-docs`,
-before reporting it. Add a round only when a review reports a High finding.
+before reporting it. Fix every High and Medium finding, then review the final
+diff again with fresh reviewers, until a round reports neither.
