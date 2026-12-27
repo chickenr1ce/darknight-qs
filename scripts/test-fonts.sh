@@ -107,6 +107,7 @@ else
     FS_DIR="$(mktemp -d)"
     trap 'rm -rf "${FS_DIR:?}"' EXIT
     mkdir "$FS_DIR/shell" "$FS_DIR/fonts" "$FS_DIR/home"
+    mkdir -m 700 "$FS_DIR/run"
     # fontconfig misses a font added in the same second as its last scan.
     touch -d '1 minute ago' "$FS_DIR/fonts"
     cp -R "$ROOT/services" "$ROOT/config" "$ROOT/components" "$FS_DIR/shell/"
@@ -114,7 +115,7 @@ else
     printf '<fontconfig><dir>%s</dir><cachedir>%s</cachedir></fontconfig>\n' \
         "$FS_DIR/fonts" "$FS_DIR/home/fontconfig" > "$FS_DIR/fonts.conf"
     FS_OUT="$(env -u WAYLAND_DISPLAY -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen \
-        XDG_STATE_HOME="$FS_DIR/home" XDG_CACHE_HOME="$FS_DIR/home" XDG_CONFIG_HOME="$FS_DIR/home" \
+        XDG_RUNTIME_DIR="$FS_DIR/run" XDG_STATE_HOME="$FS_DIR/home" XDG_CACHE_HOME="$FS_DIR/home" XDG_CONFIG_HOME="$FS_DIR/home" \
         FONTCONFIG_FILE="$FS_DIR/fonts.conf" FONT_DIR="$FS_DIR/fonts" \
         FONT_FAMILY="${NEW_FONT%%$'\t'*}" FONT_FILE="${NEW_FONT#*$'\t'}" \
         timeout --foreground 25 qs -p "$FS_DIR/shell" --no-color 2>&1 || true)"

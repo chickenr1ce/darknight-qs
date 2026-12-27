@@ -17,6 +17,9 @@ gates="$(sed -nE 's|^run ".*" \./(scripts/.*\.sh)$|\1|p' "$TMP/scripts/check.sh"
 stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$TMP/$1"; chmod +x "$TMP/$1"; }
 while read -r gate; do stub "$gate" 'exit 0'; done <<<"$gates"
 
+# CI runs this gate in strict mode; each case below picks its own.
+unset QS_CHECK_STRICT
+
 check() {
     rc=0
     out="$(QS_CHECK_KEEP_DIR="$TMP/kept" QS_CHECK_JOBS="${1:-4}" timeout 20 "$TMP/scripts/check.sh" 2>&1)" || rc=$?
@@ -30,7 +33,18 @@ stub scripts/lint-shell.sh 'echo "SKIP: no shellcheck"'
 check
 [[ $rc == 0 && "$out" != *"all gates ok"* ]] || fail "a skipped gate passes as ok: rc $rc"
 grep -q '^skip shell lint$' <<<"$out" && grep -q '^     no shellcheck$' <<<"$out" || fail "a skip is not reported with its reason"
+
+export QS_CHECK_STRICT=1
+check
+[[ $rc == 1 && "$out" == *"check: FAIL (shell lint)"* ]] || fail "strict mode accepts a skip: rc $rc"
+[[ "$out" == *"SKIP: no shellcheck"* ]] || fail "strict mode hides the reason for the skip"
 stub scripts/lint-shell.sh 'exit 0'
+
+stub scripts/check-live-log.sh 'echo "SKIP: no running instance"'
+check
+[[ $rc == 0 && "$out" == *"skipped checks (live log)"* ]] || fail "strict mode rejects the allowed skip: rc $rc"
+stub scripts/check-live-log.sh 'exit 0'
+unset QS_CHECK_STRICT
 
 check 0
 [[ $rc == 0 ]] || fail "QS_CHECK_JOBS=0: rc $rc"
