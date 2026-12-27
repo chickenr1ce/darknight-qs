@@ -45,8 +45,14 @@ RAW="$(mktemp "${TMPDIR:-/tmp}/qs-lint-review-XXXXXX")"
 CURRENT="$(mktemp "${TMPDIR:-/tmp}/qs-lint-review-XXXXXX")"
 trap 'rm -f "$RAW" "$CURRENT"' EXIT
 
-# Exit 1 means findings, not failure; an empty file means clean.
-python3 "$LINTER" "${FILES[@]}" >"$RAW" 2>/dev/null || true
+# Exit 1 means findings, but a crashed linter exits 1 too, without printing any.
+rc=0
+python3 "$LINTER" "${FILES[@]}" >"$RAW" 2>"$CURRENT" || rc=$?
+if [[ $rc -gt 1 || ( $rc -eq 1 && ! -s "$RAW" ) ]]; then
+    cat "$CURRENT" >&2
+    echo "lint-review: the linter did not run (exit $rc)" >&2
+    exit 2
+fi
 # Keep duplicate lines: the comparison below is multiset-aware, so an increased
 # count of an already-baselined FILE RULE-ID MESSAGE is a new finding.
 sed 's/^\([^:]*\):[0-9]* /\1 /' "$RAW" | sort >"$CURRENT"

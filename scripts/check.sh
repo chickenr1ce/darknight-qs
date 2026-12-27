@@ -74,6 +74,7 @@ run() {
 
 run "type lint" ./scripts/lint.sh
 run "review lint" ./scripts/lint-review.sh
+run "review lint test" ./scripts/test-lint-review.sh
 run "shell lint" ./scripts/lint-shell.sh
 run "conventions" ./scripts/lint-conventions.sh
 run "conventions test" ./scripts/test-lint-conventions.sh
