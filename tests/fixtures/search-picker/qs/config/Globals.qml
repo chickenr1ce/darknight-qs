@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 
-// The tokens SearchPickerRow, ContextMenu, SettingsDropdownRow and their children read.
+// The tokens SearchPickerRow, ContextMenu, SettingsDropdownRow, ScrollArea and their children read.
 
 QtObject {
     id: root
@@ -18,6 +18,9 @@ QtObject {
     readonly property int menuLabelHeight: 20
     readonly property int menuSubmenuGap: 2
     readonly property int scrollbarWidth: 6
+    readonly property int scrollbarRadius: 3
+    readonly property int wheelMs: 160
+    readonly property int wheelStep: 240
     readonly property int appIconSize: 28
     readonly property int hoverMs: 0
     readonly property int armedEdgeWidth: 2

@@ -8,3 +8,5 @@ ContextMenu 1.0 ../../../../../components/ContextMenu.qml
 WorkspaceWindow 1.0 ../../../../../components/WorkspaceWindow.qml
 AppIcon 1.0 ../../../../../components/AppIcon.qml
 SettingsDropdownRow 1.0 ../../../../../components/SettingsDropdownRow.qml
+ScrollArea 1.0 ../../../../../components/ScrollArea.qml
+SmoothWheel 1.0 ../../../../../components/SmoothWheel.qml

@@ -11,7 +11,9 @@ import "SmoothWheelLogic.js" as SmoothWheelLogic
 // proportionally, and rapid notches accumulate into one target. A finger
 // source (a touchpad, ScrollBegin or ScrollUpdate) scrolls 1:1 on pixelDelta.
 // A user drag cancels the glide; keyboard scrolling stops it through stop()
-// before positionViewAtIndex.
+// before positionViewAtIndex. A view that overflows keeps every wheel event, even
+// at an edge or with no delta: one that reached the Flickable below would drag it
+// back to where the gesture began (docs/dev/input-traps.md).
 Item {
     id: root
 
@@ -52,6 +54,7 @@ Item {
     function handleWheel(event): void {
         if (!root.flickable)
             return;
+        event.accepted = root.flickable.contentHeight > root.flickable.height;
         const mode = SmoothWheelLogic.wheelMode(event.angleDelta.y, event.pixelDelta.y,
             root.isContinuousScroll(event));
         if (mode === "pixel") {
@@ -63,7 +66,6 @@ Item {
                 return;
             root.jumpTo(next);
             root.wheelStarted();
-            event.accepted = true;
             return;
         }
         if (mode !== "angle")
@@ -77,7 +79,6 @@ Item {
             return;
         root.moveTo(result.target);
         root.wheelStarted();
-        event.accepted = true;
     }
 
     MouseArea {

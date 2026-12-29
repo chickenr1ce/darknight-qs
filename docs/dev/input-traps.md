@@ -55,6 +55,14 @@ with the pattern that works. To reproduce one live, see
   `axis_source_continuous` device (a free-spin wheel) also reports
   `NoScrollPhase`, so it takes the stepped path; QML exposes no axis source to
   tell the two apart.
+- **A wheel overlay must consume the whole touchpad gesture**: `Flickable` handles
+  wheel events itself, and a `ScrollBegin` (often with no delta) makes it record
+  a press position. If a later event of that gesture leaks too, such as one at an
+  edge where the overlay has nothing to move, it drags from that stale position
+  and the view jumps back to where the gesture began. `SmoothWheel` accepts every
+  wheel event while its view overflows (reproduced offscreen 2026-12-29 with
+  phased `QWheelEvent`s marked `MouseEventSynthesizedBySystem`; without that
+  source `Flickable` takes its angle path and the jump does not show).
 - **A pointer handler above a `MouseArea` starves it**: a handler in an overlay
   `Item` stacked over a module takes the press, so the module's `MouseArea`
   never sees a click. A `TapHandler` or `PointHandler` on the parent never fires

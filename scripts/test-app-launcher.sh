@@ -97,7 +97,7 @@ run_qml_test() {
 if [ ! -x "$QMLTESTRUNNER" ]; then
     echo "SKIP: qmltestrunner not found, no offscreen tests" >&2
 else
-    for name in app-launcher-wheel app-launcher-menu-keys context-menu workspace-window; do
+    for name in app-launcher-wheel scroll-area-wheel app-launcher-menu-keys context-menu workspace-window; do
         run_qml_test "$name"
     done
 fi
@@ -934,8 +934,8 @@ check('phase/nan', sl.isContinuousPhase(NaN, 0), false);
 
 // wheelStep: the composed decision. It seeds from the in-flight target while
 // the glide runs and from contentY otherwise, clamps against the view bounds,
-// and reports whether the position actually moves so the caller leaves the
-// event unaccepted at a pinned edge or on a view that does not overflow.
+// and reports whether the position actually moves so the caller skips the glide
+// at a pinned edge or on a view that does not overflow.
 // Bounds 0..800 model a 1000-high content in a 200 view.
 check('step/inside', sl.wheelStep(0, 0, false, -120, 144, 0, 800), { target: 144, moved: true });
 check('step/accumulate', sl.wheelStep(0, 144, true, -120, 144, 0, 800), { target: 288, moved: true });
